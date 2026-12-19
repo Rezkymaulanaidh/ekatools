@@ -1,0 +1,25 @@
+{
+  "name": "@ekatools/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "eka": "./src/index.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./src/index.ts": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun --bun vitest run test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@clack/prompts": "~1.9.0",
+    "@ekatools/core": "workspace:*",
+    "@ekatools/server": "workspace:*",
+    "@ekatools/shared": "workspace:*",
+    "commander": "~15.1.0",
+    "picocolors": "~1.1.1"
+  }
+}

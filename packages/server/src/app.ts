@@ -1,0 +1,103 @@
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { createDb, type LlmClientFactory, runMigrations } from "@ekatools/core";
+import { APP_VERSION, EKATOOLS_DIR } from "@ekatools/shared";
+import { Hono } from "hono";
+import { authMiddleware, csrfCookieMiddleware, csrfMiddleware, isApiPath } from "./middleware/auth";
+import { originMiddleware } from "./middleware/cors";
+import { handleError, handleNotFound, requestIdMiddleware } from "./middleware/errors";
+import { registerArtifactRoutes } from "./routes/artifacts";
+import { registerConfigRoutes } from "./routes/config";
+import type { RouteContext } from "./routes/context";
+import { registerExportRoutes } from "./routes/export";
+import { registerHealthRoutes } from "./routes/health";
+import { registerPlanRoutes } from "./routes/plan";
+import { registerProjectRoutes } from "./routes/projects";
+import { registerProviderRoutes } from "./routes/providers";
+import { registerTaskRoutes } from "./routes/tasks";
+import { createStaticHandler } from "./static";
+
+export interface AppOptions {
+  projectRoot: string;
+  token: string;
+  csrfToken: string;
+  webDistPath?: string;
+  env?: Record<string, string | undefined>;
+  homeDir?: string;
+  llmFactory?: LlmClientFactory;
+  fetchImpl?: typeof fetch;
+  version?: string;
+  now?: () => number;
+}
+
+export interface AppHandle {
+  app: Hono;
+  close(): void;
+  db: RouteContext["db"];
+}
+
+export function createApp(opts: AppOptions): AppHandle {
+  const projectRoot = resolve(opts.projectRoot);
+  const ekatoolsDir = join(projectRoot, EKATOOLS_DIR);
+  mkdirSync(ekatoolsDir, { recursive: true });
+
+  const dbHandle = createDb(join(ekatoolsDir, "state.db"));
+  try {
+    runMigrations(dbHandle.raw);
+  } catch (error) {
+    dbHandle.close();
+    throw error;
+  }
+
+  const ctx: RouteContext = {
+    db: dbHandle.db,
+    projectRoot,
+    env: opts.env ?? process.env,
+    homeDir: opts.homeDir ?? homedir(),
+    now: opts.now ?? Date.now,
+    token: opts.token,
+    csrfToken: opts.csrfToken,
+    version: opts.version ?? APP_VERSION,
+    ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
+    ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
+  };
+
+  const app = new Hono();
+  app.onError(handleError);
+  app.notFound(handleNotFound);
+
+  app.use("*", requestIdMiddleware(ctx.now));
+  app.use("*", originMiddleware());
+  app.use("*", csrfCookieMiddleware(opts.csrfToken));
+
+  registerHealthRoutes(app, ctx);
+
+  app.use("/api/*", authMiddleware(opts.token));
+  app.use("/api/*", csrfMiddleware(opts.csrfToken));
+
+  registerProjectRoutes(app, ctx);
+  registerPlanRoutes(app, ctx);
+  registerArtifactRoutes(app, ctx);
+  registerTaskRoutes(app, ctx);
+  registerConfigRoutes(app, ctx);
+  registerProviderRoutes(app, ctx);
+  registerExportRoutes(app, ctx);
+
+  const staticHandler = createStaticHandler(opts.webDistPath);
+  app.get("*", (c, next) => {
+    if (isApiPath(c.req.path)) return next();
+    return staticHandler(c);
+  });
+
+  let closed = false;
+  return {
+    app,
+    db: dbHandle.db,
+    close(): void {
+      if (closed) return;
+      closed = true;
+      dbHandle.close();
+    },
+  };
+}
