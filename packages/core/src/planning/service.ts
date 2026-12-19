@@ -1,0 +1,456 @@
+import {
+  type ArtifactDto,
+  EkaError,
+  type PlanResult,
+  type PrdArtifact,
+  prdSchema,
+  type StackArtifact,
+  stackSchema,
+  type TaskArtifact,
+  type TaskDto,
+  type TasksArtifact,
+  validateArtifactContent,
+} from "@ekatools/shared";
+import { getArtifactByKind, saveArtifactVersion } from "../db/repositories/artifacts";
+import { getSetting } from "../db/repositories/settings";
+import { listTasks, markTasksStale, replaceTasksForProject } from "../db/repositories/tasks";
+import { createLlmClient } from "../llm/providers";
+import { resolveModelName } from "../llm/router";
+import type { LlmClient, LlmClientFactory } from "../llm/types";
+import { createUsageAccumulator } from "../llm/usage";
+import { openProject } from "../projects/config";
+import { detectProject } from "../projects/detect";
+import { topologicalOrder, validateTaskGraph } from "./graph";
+import { generatePrd, type PlanDeps, type PromptRunSummary } from "./prd";
+import { generateStack } from "./stack";
+import { computeStaleTaskIds, diffRequirementIds } from "./stale";
+import { generateTasks } from "./tasks";
+
+export interface PlanProjectOptions {
+  projectRoot: string;
+  model?: string;
+  regenerate?: boolean;
+  idea?: string;
+  env?: Record<string, string | undefined>;
+  homeDir?: string;
+  llmFactory?: LlmClientFactory;
+  onProgress?: (stage: string) => void;
+  signal?: AbortSignal;
+  now?: () => number;
+}
+
+export interface UpdateArtifactResult {
+  artifact: ArtifactDto;
+  tasks?: TaskDto[];
+  staleTaskIds: string[];
+}
+
+export interface RegenerateArtifactOptions {
+  model?: string;
+  env?: Record<string, string | undefined>;
+  homeDir?: string;
+  llmFactory?: LlmClientFactory;
+  signal?: AbortSignal;
+}
+
+function missingArtifactError(kind: "prd" | "stack" | "tasks"): EkaError {
+  return new EkaError("NOT_FOUND", `Missing ${kind} artifact`, {
+    remediation: "Run `eka plan` to generate the planning artifacts first.",
+  });
+}
+
+function parsePrdArtifact(artifact: ArtifactDto): PrdArtifact {
+  const result = prdSchema.safeParse(artifact.content);
+  if (!result.success) {
+    throw new EkaError("VALIDATION_ERROR", "Stored PRD artifact is invalid", {
+      details: {
+        issues: result.error.issues.map(
+          (issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`,
+        ),
+      },
+      remediation: "Regenerate the PRD with `eka plan --regenerate`.",
+    });
+  }
+  return result.data;
+}
+
+function parsePrdOrNull(artifact: ArtifactDto | undefined): PrdArtifact | null {
+  if (!artifact) return null;
+  const result = prdSchema.safeParse(artifact.content);
+  return result.success ? result.data : null;
+}
+
+function parseStackArtifact(artifact: ArtifactDto): StackArtifact {
+  const result = stackSchema.safeParse(artifact.content);
+  if (!result.success) {
+    throw new EkaError("VALIDATION_ERROR", "Stored stack artifact is invalid", {
+      details: {
+        issues: result.error.issues.map(
+          (issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`,
+        ),
+      },
+      remediation: "Regenerate the stack with `eka plan --regenerate`.",
+    });
+  }
+  return result.data;
+}
+
+function assertValidTaskGraph(tasks: TaskArtifact[], requirementIds: string[]): void {
+  const issues = validateTaskGraph(tasks, requirementIds);
+  if (issues.length > 0) {
+    throw new EkaError("VALIDATION_ERROR", "Task graph validation failed", {
+      details: { issues: issues.map((issue) => issue.message) },
+      remediation: "Fix task IDs, dependencies, or requirement coverage and retry.",
+    });
+  }
+}
+
+function mergeRunUsage(
+  accumulator: ReturnType<typeof createUsageAccumulator>,
+  result: PromptRunSummary,
+): void {
+  accumulator.merge({
+    promptTokens: result.promptTokens,
+    outputTokens: result.outputTokens,
+    costUsd: result.costUsd,
+    calls: result.calls,
+  });
+}
+
+function resolveIdea(raw: string | undefined, ideaSetting: string | undefined): string {
+  const idea = (raw ?? ideaSetting ?? "").trim();
+  if (idea.length === 0) {
+    throw new EkaError(
+      "VALIDATION_ERROR",
+      "No idea provided. Pass --idea or initialize the project with an idea.",
+      {
+        remediation: 'Pass `--idea "..."` or re-run `eka init --idea "..."`.',
+      },
+    );
+  }
+  return idea;
+}
+
+function createLlm(
+  factory: LlmClientFactory | undefined,
+  opts: {
+    model: string;
+    projectRoot: string;
+    env?: Record<string, string | undefined>;
+    homeDir?: string;
+  },
+): LlmClient {
+  return (factory ?? createLlmClient)(opts);
+}
+
+export async function planProject(opts: PlanProjectOptions): Promise<PlanResult> {
+  const opened = openProject(opts.projectRoot, { env: opts.env, homeDir: opts.homeDir });
+  try {
+    const { dbHandle, project, config, rootPath } = opened;
+    const db = dbHandle.db;
+    const outputLanguage = project.outputLanguage;
+
+    const idea = resolveIdea(opts.idea, await getSetting(db, "idea"));
+    const model = resolveModelName({
+      config,
+      role: "planner",
+      override: opts.model,
+      projectRoot: rootPath,
+      env: opts.env,
+      homeDir: opts.homeDir,
+    });
+
+    const existingPrd = await getArtifactByKind(db, project.id, "prd");
+    const existingStack = await getArtifactByKind(db, project.id, "stack");
+    const existingTasks = await getArtifactByKind(db, project.id, "tasks");
+
+    if (!opts.regenerate && existingPrd && existingStack && existingTasks) {
+      const taskRows = await listTasks(db, project.id);
+      return {
+        projectId: project.id,
+        model,
+        artifacts: { prd: existingPrd, stack: existingStack, tasks: existingTasks },
+        tasks: taskRows,
+        topologicalOrder: topologicalOrder(taskRows),
+        staleTaskIds: taskRows
+          .filter((task) => task.stale)
+          .map((task) => task.id)
+          .sort(),
+        usage: createUsageAccumulator().summary(),
+        generated: false,
+      };
+    }
+
+    const detectedStack = detectProject(rootPath);
+    const llm = createLlm(opts.llmFactory, {
+      model,
+      projectRoot: rootPath,
+      env: opts.env,
+      homeDir: opts.homeDir,
+    });
+    const deps: PlanDeps = {
+      db,
+      llm,
+      model,
+      projectRoot: rootPath,
+      onProgress: opts.onProgress,
+      signal: opts.signal,
+    };
+    const usage = createUsageAccumulator();
+    let prdArtifact = existingPrd;
+    let stackArtifact = existingStack;
+    let tasksArtifact = existingTasks;
+    let generated = false;
+
+    if (opts.regenerate) {
+      const prdRun = await generatePrd(deps, {
+        idea,
+        detectedStack,
+        outputLanguage,
+      });
+      prdArtifact = prdRun.artifact;
+      mergeRunUsage(usage, prdRun.result);
+      generated = true;
+
+      const stackRun = await generateStack(deps, {
+        prd: parsePrdArtifact(prdArtifact),
+        detectedStack,
+        outputLanguage,
+      });
+      stackArtifact = stackRun.artifact;
+      mergeRunUsage(usage, stackRun.result);
+
+      const tasksRun = await generateTasks(deps, {
+        prd: parsePrdArtifact(prdArtifact),
+        stack: parseStackArtifact(stackArtifact),
+        detectedStack,
+        outputLanguage,
+      });
+      tasksArtifact = tasksRun.artifact;
+      mergeRunUsage(usage, tasksRun.result);
+    } else {
+      if (!prdArtifact) {
+        const prdRun = await generatePrd(deps, {
+          idea,
+          detectedStack,
+          outputLanguage,
+        });
+        prdArtifact = prdRun.artifact;
+        mergeRunUsage(usage, prdRun.result);
+        generated = true;
+      }
+      if (!stackArtifact) {
+        if (!prdArtifact) throw missingArtifactError("prd");
+        const stackRun = await generateStack(deps, {
+          prd: parsePrdArtifact(prdArtifact),
+          detectedStack,
+          outputLanguage,
+        });
+        stackArtifact = stackRun.artifact;
+        mergeRunUsage(usage, stackRun.result);
+        generated = true;
+      }
+      if (!tasksArtifact) {
+        if (!prdArtifact) throw missingArtifactError("prd");
+        if (!stackArtifact) throw missingArtifactError("stack");
+        const tasksRun = await generateTasks(deps, {
+          prd: parsePrdArtifact(prdArtifact),
+          stack: parseStackArtifact(stackArtifact),
+          detectedStack,
+          outputLanguage,
+        });
+        tasksArtifact = tasksRun.artifact;
+        mergeRunUsage(usage, tasksRun.result);
+        generated = true;
+      }
+    }
+
+    if (!prdArtifact) throw missingArtifactError("prd");
+    if (!stackArtifact) throw missingArtifactError("stack");
+    if (!tasksArtifact) throw missingArtifactError("tasks");
+
+    const taskRows = await listTasks(db, project.id);
+    return {
+      projectId: project.id,
+      model,
+      artifacts: { prd: prdArtifact, stack: stackArtifact, tasks: tasksArtifact },
+      tasks: taskRows,
+      topologicalOrder: topologicalOrder(taskRows),
+      staleTaskIds: taskRows
+        .filter((task) => task.stale)
+        .map((task) => task.id)
+        .sort(),
+      usage: usage.summary(),
+      generated,
+    };
+  } finally {
+    opened.dbHandle.close();
+  }
+}
+
+export async function updateArtifactContent(
+  projectRoot: string,
+  kind: "prd" | "stack" | "tasks",
+  content: unknown,
+  opts: { env?: Record<string, string | undefined>; homeDir?: string } = {},
+): Promise<UpdateArtifactResult> {
+  const validation = validateArtifactContent(kind, content);
+  if (!validation.success) {
+    throw new EkaError("VALIDATION_ERROR", `Invalid ${kind} artifact content`, {
+      details: { issues: validation.issues },
+      remediation: "Fix the artifact content to match the schema and retry.",
+    });
+  }
+
+  const opened = openProject(projectRoot, { env: opts.env, homeDir: opts.homeDir });
+  try {
+    const { dbHandle, project } = opened;
+    const db = dbHandle.db;
+    const projectId = project.id;
+
+    if (kind === "prd") {
+      const newPrd = validation.data as PrdArtifact;
+      const existing = await getArtifactByKind(db, projectId, "prd");
+      const oldPrd = parsePrdOrNull(existing);
+      const diff = diffRequirementIds(oldPrd, newPrd);
+      const artifact = await saveArtifactVersion(db, {
+        projectId,
+        kind: "prd",
+        content: newPrd,
+        source: "user",
+      });
+      const tasksBefore = await listTasks(db, projectId);
+      let staleTaskIds: string[];
+      if (diff.added.length > 0 || diff.removed.length > 0) {
+        staleTaskIds = await markTasksStale(db, projectId, "all");
+      } else {
+        const candidates = computeStaleTaskIds(tasksBefore, diff);
+        staleTaskIds = await markTasksStale(db, projectId, candidates);
+      }
+      const tasks = await listTasks(db, projectId);
+      return { artifact, tasks, staleTaskIds };
+    }
+
+    if (kind === "stack") {
+      const newStack = validation.data as StackArtifact;
+      const artifact = await saveArtifactVersion(db, {
+        projectId,
+        kind: "stack",
+        content: newStack,
+        source: "user",
+      });
+      const staleTaskIds = await markTasksStale(db, projectId, "all");
+      const tasks = await listTasks(db, projectId);
+      return { artifact, tasks, staleTaskIds };
+    }
+
+    const newTasks = validation.data as TasksArtifact;
+    const prdArtifact = await getArtifactByKind(db, projectId, "prd");
+    if (!prdArtifact) {
+      throw new EkaError("VALIDATION_ERROR", "Cannot save tasks without a PRD", {
+        details: { issues: ["prd: PRD artifact is required before tasks"] },
+        remediation: "Create the PRD with `eka plan` first.",
+      });
+    }
+    const prd = parsePrdArtifact(prdArtifact);
+    assertValidTaskGraph(
+      newTasks.tasks,
+      prd.requirements.map((requirement) => requirement.id),
+    );
+
+    const artifact = await saveArtifactVersion(db, {
+      projectId,
+      kind: "tasks",
+      content: newTasks,
+      source: "user",
+    });
+    const tasks = await replaceTasksForProject(db, projectId, newTasks.tasks);
+    return { artifact, tasks, staleTaskIds: [] };
+  } finally {
+    opened.dbHandle.close();
+  }
+}
+
+export async function regenerateArtifact(
+  projectRoot: string,
+  kind: "prd" | "stack" | "tasks",
+  opts: RegenerateArtifactOptions = {},
+): Promise<UpdateArtifactResult> {
+  const opened = openProject(projectRoot, { env: opts.env, homeDir: opts.homeDir });
+  try {
+    const { dbHandle, project, config, rootPath } = opened;
+    const db = dbHandle.db;
+    const projectId = project.id;
+    const outputLanguage = project.outputLanguage;
+    const model = resolveModelName({
+      config,
+      role: "planner",
+      override: opts.model,
+      projectRoot: rootPath,
+      env: opts.env,
+      homeDir: opts.homeDir,
+    });
+    const llm = createLlm(opts.llmFactory, {
+      model,
+      projectRoot: rootPath,
+      env: opts.env,
+      homeDir: opts.homeDir,
+    });
+    const detectedStack = detectProject(rootPath);
+    const deps: PlanDeps = {
+      db,
+      llm,
+      model,
+      projectRoot: rootPath,
+      signal: opts.signal,
+    };
+
+    if (kind === "prd") {
+      const idea = resolveIdea(undefined, await getSetting(db, "idea"));
+      const previousArtifact = await getArtifactByKind(db, projectId, "prd");
+      const previousPrd = parsePrdOrNull(previousArtifact);
+      const tasksBefore = await listTasks(db, projectId);
+      const prdRun = await generatePrd(deps, {
+        idea,
+        detectedStack,
+        outputLanguage,
+      });
+      const diff = diffRequirementIds(previousPrd, parsePrdArtifact(prdRun.artifact));
+      let staleTaskIds: string[];
+      if (diff.added.length > 0 || diff.removed.length > 0) {
+        staleTaskIds = await markTasksStale(db, projectId, "all");
+      } else {
+        staleTaskIds = await markTasksStale(db, projectId, computeStaleTaskIds(tasksBefore, diff));
+      }
+      const tasks = await listTasks(db, projectId);
+      return { artifact: prdRun.artifact, tasks, staleTaskIds };
+    }
+
+    if (kind === "stack") {
+      const prdArtifact = await getArtifactByKind(db, projectId, "prd");
+      if (!prdArtifact) throw missingArtifactError("prd");
+      const stackRun = await generateStack(deps, {
+        prd: parsePrdArtifact(prdArtifact),
+        detectedStack,
+        outputLanguage,
+      });
+      const staleTaskIds = await markTasksStale(db, projectId, "all");
+      const tasks = await listTasks(db, projectId);
+      return { artifact: stackRun.artifact, tasks, staleTaskIds };
+    }
+
+    const prdArtifact = await getArtifactByKind(db, projectId, "prd");
+    if (!prdArtifact) throw missingArtifactError("prd");
+    const stackArtifact = await getArtifactByKind(db, projectId, "stack");
+    if (!stackArtifact) throw missingArtifactError("stack");
+    const tasksRun = await generateTasks(deps, {
+      prd: parsePrdArtifact(prdArtifact),
+      stack: parseStackArtifact(stackArtifact),
+      detectedStack,
+      outputLanguage,
+    });
+    return { artifact: tasksRun.artifact, tasks: tasksRun.tasks, staleTaskIds: [] };
+  } finally {
+    opened.dbHandle.close();
+  }
+}
