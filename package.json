@@ -1,0 +1,26 @@
+{
+  "name": "ekatools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "bun --bun vitest run --coverage",
+    "build:web": "bun --filter @ekatools/web build",
+    "build:binary": "bun run scripts/build-binary.ts",
+    "build": "bun run build:web && bun run build:binary"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/bun": "1.5.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "~5.9.3",
+    "vitest": "5.1.2"
+  }
+}

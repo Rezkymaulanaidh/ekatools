@@ -1,0 +1,17 @@
+{
+  "name": "@ekatools/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./src/index.ts": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun --bun vitest run test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "~4.6.7"
+  }
+}
