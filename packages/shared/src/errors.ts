@@ -50,6 +50,7 @@ const UNPROCESSABLE_CODES: ReadonlySet<string> = new Set([
   "POLICY_SECRET_DETECTED",
   "AGENT_FAILED",
   "LLM_REQUEST_FAILED",
+  "PLAN_PROMPT_INVALID",
 ]);
 
 const RATE_LIMIT_CODES: ReadonlySet<string> = new Set(["BUDGET_EXCEEDED", "RATE_LIMITED"]);

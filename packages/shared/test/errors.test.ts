@@ -17,6 +17,7 @@ describe("errorHttpStatus", () => {
     { code: "POLICY_SECRET_DETECTED", status: 422 },
     { code: "AGENT_FAILED", status: 422 },
     { code: "LLM_REQUEST_FAILED", status: 422 },
+    { code: "PLAN_PROMPT_INVALID", status: 422 },
     { code: "BUDGET_EXCEEDED", status: 429 },
     { code: "RATE_LIMITED", status: 429 },
     { code: "INTERNAL_ERROR", status: 500 },
