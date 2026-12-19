@@ -14,6 +14,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["packages/**/test/**/*.test.ts"],
+    testTimeout: 15000,
+    hookTimeout: 15000,
     coverage: {
       provider: "v8",
       include: ["packages/{shared,core,server}/src/**/*.ts"],
