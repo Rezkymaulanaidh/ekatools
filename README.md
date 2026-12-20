@@ -4,7 +4,17 @@ ekatools is a local-first, source-available planning and build studio for softwa
 
 ## Status
 
-Phase 0 + Phase 1 (foundation and planning) is in progress. This repository currently contains the monorepo tooling, shared contracts, and core storage layer; the `eka` CLI and the local API arrive in later tasks.
+Phase 0 + Phase 1 (foundation and planning) are implemented: monorepo tooling, shared contracts, SQLite persistence, local API server, `eka` CLI (including a compiled binary build), fake-provider-testable planning pipeline (PRD, stack, tasks), Markdown/JSON export, and the React plan UI. Execution, review, preview, and deploy arrive in later phases.
+
+## Development
+
+```bash
+bun install
+bun run lint
+bun run typecheck
+bun run test
+bun run build
+```
 
 ## Install
 
@@ -28,7 +38,15 @@ Generate a plan (PRD, stack, and tasks) with your configured model provider:
 eka plan
 ```
 
-These commands are placeholders until the CLI lands. See `plan.md` for the full product plan.
+Open the local studio and export the plan:
+
+```bash
+eka config set-key openai
+eka export --format markdown
+eka open
+```
+
+See `plan.md` for the full product plan.
 
 ## License
 

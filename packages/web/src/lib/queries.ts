@@ -1,0 +1,246 @@
+import type {
+  ArtifactDto,
+  ArtifactVersionMeta,
+  DetectionReport,
+  ExportResult,
+  PlanResult,
+  ProjectConfig,
+  ProjectDto,
+  TaskDto,
+} from "@ekatools/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch, getSessionToken } from "./api";
+
+export interface HealthResponse {
+  status: "ok";
+  name: string;
+  version: string;
+  schemaVersion: number;
+}
+
+export interface ProjectsResponse {
+  projects: ProjectDto[];
+}
+
+export interface ProjectResponse {
+  project: ProjectDto;
+  config: ProjectConfig;
+}
+
+export interface ArtifactsResponse {
+  artifacts: ArtifactDto[];
+}
+
+export interface TasksResponse {
+  tasks: TaskDto[];
+}
+
+export interface ArtifactDetailsResponse {
+  artifact: ArtifactDto;
+  versions: ArtifactVersionMeta[];
+}
+
+export interface ArtifactVersionResponse {
+  meta: ArtifactVersionMeta;
+  content: unknown;
+}
+
+export interface ArtifactMutationResult {
+  artifact: ArtifactDto;
+  tasks: TaskDto[];
+  staleTaskIds: string[];
+}
+
+export interface CreateProjectRequest {
+  name: string;
+  idea?: string;
+  path?: string;
+  outputLanguage?: "en" | "id" | "auto";
+}
+
+export interface CreateProjectResponse {
+  project: ProjectDto;
+  detection: DetectionReport;
+  config: ProjectConfig;
+}
+
+export type UpdateConfigRequest = Partial<Omit<ProjectConfig, "schemaVersion" | "id">>;
+
+export interface PlanVariables {
+  model?: string;
+  regenerate?: boolean;
+  idea?: string;
+}
+
+export interface UpdateArtifactVariables {
+  artifactId: string;
+  content: unknown;
+}
+
+export interface RegenerateArtifactVariables {
+  artifactId: string;
+  model?: string;
+}
+
+export interface ExportVariables {
+  format: "markdown" | "json";
+  outDir?: string;
+  dryRun?: boolean;
+}
+
+export function useHealth() {
+  return useQuery({
+    queryKey: ["health"],
+    queryFn: () => apiFetch<HealthResponse>("/health"),
+  });
+}
+
+export function useProjects() {
+  const enabled = getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["projects"],
+    queryFn: () => apiFetch<ProjectsResponse>("/projects"),
+    enabled,
+  });
+}
+
+export function useProject(projectId: string | null | undefined) {
+  const id = projectId ?? "";
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["project", id],
+    queryFn: () => apiFetch<ProjectResponse>(`/projects/${encodeURIComponent(id)}`),
+    enabled,
+  });
+}
+
+export function useArtifacts(projectId: string | null | undefined) {
+  const id = projectId ?? "";
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["artifacts", id],
+    queryFn: () => apiFetch<ArtifactsResponse>(`/projects/${encodeURIComponent(id)}/artifacts`),
+    enabled,
+  });
+}
+
+export function useTasks(projectId: string | null | undefined) {
+  const id = projectId ?? "";
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["tasks", id],
+    queryFn: () => apiFetch<TasksResponse>(`/projects/${encodeURIComponent(id)}/tasks`),
+    enabled,
+  });
+}
+
+export function useConfig() {
+  const enabled = getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["config"],
+    queryFn: () => apiFetch<{ config: ProjectConfig }>("/config"),
+    enabled,
+  });
+}
+
+export function useArtifactDetails(artifactId: string | null | undefined) {
+  const id = artifactId ?? "";
+  const enabled = Boolean(artifactId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["artifact", id],
+    queryFn: () => apiFetch<ArtifactDetailsResponse>(`/artifacts/${encodeURIComponent(id)}`),
+    enabled,
+  });
+}
+
+export function usePlanMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: PlanVariables) =>
+      apiFetch<PlanResult>(`/projects/${encodeURIComponent(projectId)}/plan`, {
+        method: "POST",
+        body: variables,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        queryClient.invalidateQueries({ queryKey: ["project", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["artifacts", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["artifact"] }),
+        queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),
+      ]);
+    },
+  });
+}
+
+export function useUpdateArtifactMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: UpdateArtifactVariables) =>
+      apiFetch<ArtifactMutationResult>(`/artifacts/${encodeURIComponent(variables.artifactId)}`, {
+        method: "PUT",
+        body: { content: variables.content },
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["artifacts"] }),
+        queryClient.invalidateQueries({ queryKey: ["artifact"] }),
+        queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+      ]);
+    },
+  });
+}
+
+export function useRegenerateArtifactMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: RegenerateArtifactVariables) =>
+      apiFetch<ArtifactMutationResult>(
+        `/artifacts/${encodeURIComponent(variables.artifactId)}/regenerate`,
+        {
+          method: "POST",
+          body: variables.model !== undefined ? { model: variables.model } : {},
+        },
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["artifacts"] }),
+        queryClient.invalidateQueries({ queryKey: ["artifact"] }),
+        queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+      ]);
+    },
+  });
+}
+
+export function useExportMutation() {
+  return useMutation({
+    mutationFn: (variables: ExportVariables) =>
+      apiFetch<ExportResult>("/export", { method: "POST", body: variables }),
+  });
+}
+
+export function useUpdateConfigMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: UpdateConfigRequest) =>
+      apiFetch<{ config: ProjectConfig }>("/config", { method: "PUT", body: patch }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["config"] }),
+        queryClient.invalidateQueries({ queryKey: ["project"] }),
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+      ]);
+    },
+  });
+}
+
+export function useCreateProjectMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateProjectRequest) =>
+      apiFetch<CreateProjectResponse>("/projects", { method: "POST", body: input }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+}
