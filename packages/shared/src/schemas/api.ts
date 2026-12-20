@@ -127,3 +127,11 @@ export type UpdateTaskRequest = z.infer<typeof updateTaskRequestSchema>;
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
 export type UpdateConfigRequest = z.infer<typeof updateConfigRequestSchema>;
 export type PatchProjectRequest = z.infer<typeof patchProjectRequestSchema>;
+
+export {
+  approveTaskRequestSchema,
+  rejectTaskRequestSchema,
+  requestChangesRequestSchema,
+  startTaskRequestSchema,
+  workspacePrepareRequestSchema,
+} from "./workspace";

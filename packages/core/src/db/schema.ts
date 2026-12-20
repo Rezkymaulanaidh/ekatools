@@ -115,11 +115,20 @@ export interface FileChangesTable {
 export interface ApprovalsTable {
   id: string;
   taskId: string;
-  runId: string;
+  runId: string | null;
   scope: string;
   decision: "approved" | "rejected" | "partial";
   notes: string | null;
   mergeSha: string | null;
+  createdAt: Generated<string>;
+}
+
+export interface AuditEventsTable {
+  id: string;
+  projectId: string;
+  taskId: string | null;
+  type: string;
+  payload: string;
   createdAt: Generated<string>;
 }
 
@@ -200,6 +209,7 @@ export interface Database {
   toolCalls: ToolCallsTable;
   fileChanges: FileChangesTable;
   approvals: ApprovalsTable;
+  auditEvents: AuditEventsTable;
   previews: PreviewsTable;
   deployments: DeploymentsTable;
   envVars: EnvVarsTable;

@@ -39,6 +39,7 @@ const TABLE_NAMES = [
   "tool_calls",
   "file_changes",
   "approvals",
+  "audit_events",
   "previews",
   "deployments",
   "env_vars",
@@ -52,13 +53,13 @@ describe("runMigrations", () => {
     const handle = open(freshDbPath());
 
     const first = runMigrations(handle.raw);
-    expect(first.applied).toEqual([1]);
-    expect(first.currentVersion).toBe(1);
+    expect(first.applied).toEqual([1, 2]);
+    expect(first.currentVersion).toBe(2);
 
     const versionRow = handle.raw
       .query("SELECT value FROM settings WHERE key = 'schema_version'")
       .get() as { value: string } | null;
-    expect(versionRow?.value).toBe("1");
+    expect(versionRow?.value).toBe("2");
 
     const rows = handle.raw
       .query("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -70,7 +71,7 @@ describe("runMigrations", () => {
 
     const second = runMigrations(handle.raw);
     expect(second.applied).toEqual([]);
-    expect(second.currentVersion).toBe(1);
+    expect(second.currentVersion).toBe(2);
   });
 
   it("enables WAL journaling and foreign keys on the connection", () => {
@@ -87,7 +88,7 @@ describe("runMigrations", () => {
     runMigrations(handle.raw);
 
     const bad = {
-      version: 2,
+      version: 3,
       name: "bad",
       sql: "CREATE TABLE ok (id TEXT); THIS IS INVALID;",
     };
@@ -96,7 +97,7 @@ describe("runMigrations", () => {
     const versionRow = handle.raw
       .query("SELECT value FROM settings WHERE key = 'schema_version'")
       .get() as { value: string } | null;
-    expect(versionRow?.value).toBe("1");
+    expect(versionRow?.value).toBe("2");
     const okTable = handle.raw
       .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ok'")
       .get();

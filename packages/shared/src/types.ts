@@ -138,3 +138,140 @@ export interface DoctorReport {
   version: string;
   checks: DoctorCheck[];
 }
+
+export type MergeStrategy = "squash" | "merge" | "rebase" | "patch-only";
+
+export interface DiffHunk {
+  id: string;
+  header: string;
+  oldStart: number;
+  oldLines: number;
+  newStart: number;
+  newLines: number;
+  lines: string[];
+}
+
+export interface DiffFile {
+  path: string;
+  oldPath: string | null;
+  change: "added" | "modified" | "deleted" | "renamed";
+  binary: boolean;
+  sizeBytes: number | null;
+  additions: number;
+  deletions: number;
+  hunks: DiffHunk[];
+}
+
+export interface TaskDiff {
+  taskId: string;
+  branch: string;
+  baseSha: string;
+  targetBranch: string;
+  targetSha: string;
+  targetMoved: boolean;
+  files: DiffFile[];
+  additions: number;
+  deletions: number;
+}
+
+export interface WorkspaceInfo {
+  rootPath: string;
+  isGitRepo: boolean;
+  baseBranch: string;
+  baseSha: string;
+  headSha: string;
+  dirty: boolean;
+  dirtyFiles: string[];
+  warnings: string[];
+}
+
+export interface TaskWorktreeInfo {
+  taskId: string;
+  branch: string;
+  worktreePath: string;
+  baseSha: string;
+  created: boolean;
+}
+
+export interface TaskBoardItem extends TaskDto {
+  boardStatus: TaskStatus;
+  blockedBy: Array<{ id: string; title: string; status: TaskStatus }>;
+}
+
+export interface TaskBoard {
+  projectId: string;
+  counts: Record<TaskStatus, number>;
+  progress: { done: number; total: number; percent: number };
+  tasks: TaskBoardItem[];
+}
+
+export interface AuditEventDto {
+  id: string;
+  projectId: string;
+  taskId: string | null;
+  type: string;
+  payload: unknown;
+  createdAt: string;
+}
+
+export interface ApprovalDecision {
+  path: string;
+  hunks: "all" | string[];
+}
+
+export interface ApproveTaskRequest {
+  decisions?: ApprovalDecision[];
+  mergeStrategy?: MergeStrategy;
+  deleteWorktree?: boolean;
+  deleteBranch?: boolean;
+  message?: string;
+}
+
+export interface ApproveTaskResponse {
+  taskId: string;
+  status: TaskStatus;
+  mergeSha: string | null;
+  rejected: string[];
+  strategy: MergeStrategy;
+  branchDeleted: boolean;
+  worktreeRemoved: boolean;
+  patchPath?: string;
+  alreadyApproved?: boolean;
+}
+
+export interface RejectTaskRequest {
+  note?: string;
+  deleteBranch?: boolean;
+}
+
+export interface RejectTaskResponse {
+  taskId: string;
+  status: TaskStatus;
+  branchDeleted: boolean;
+  worktreeRemoved: boolean;
+}
+
+export interface RequestChangesRequest {
+  notes: string[];
+}
+
+export interface RequestChangesResponse {
+  taskId: string;
+  status: TaskStatus;
+  notes: string[];
+  iteration: number;
+}
+
+export interface StartTaskRequest {
+  base?: string;
+}
+
+export interface StartTaskResponse {
+  task: TaskDto;
+  worktree: TaskWorktreeInfo;
+  warnings: string[];
+}
+
+export interface WorkspacePrepareResponse {
+  workspace: WorkspaceInfo;
+}

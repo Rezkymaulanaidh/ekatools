@@ -8,4 +8,5 @@ export * from "./schemas/artifacts";
 export * from "./schemas/common";
 export * from "./schemas/export";
 export * from "./schemas/project";
+export * from "./schemas/workspace";
 export * from "./types";

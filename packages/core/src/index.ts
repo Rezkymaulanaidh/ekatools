@@ -3,6 +3,7 @@ export * from "./config/secrets";
 export * from "./db/client";
 export * from "./db/migrations";
 export * from "./db/repositories/artifacts";
+export * from "./db/repositories/audit";
 export * from "./db/repositories/projects";
 export * from "./db/repositories/settings";
 export * from "./db/repositories/tasks";

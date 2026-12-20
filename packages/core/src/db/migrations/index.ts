@@ -203,7 +203,38 @@ CREATE TABLE usage_daily (
 );
 `;
 
-export const migrations: Migration[] = [{ version: 1, name: "init", sql: initSql }];
+const workspaceAuditSql = `
+CREATE TABLE audit_events (
+  id         TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  task_id    TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+  type       TEXT NOT NULL,
+  payload    TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX idx_audit_events_project ON audit_events(project_id, created_at);
+CREATE INDEX idx_audit_events_task ON audit_events(task_id, created_at);
+
+CREATE TABLE approvals_new (
+  id          TEXT PRIMARY KEY,
+  task_id     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  run_id      TEXT REFERENCES runs(id),
+  scope       TEXT NOT NULL,
+  decision    TEXT NOT NULL CHECK (decision IN ('approved','rejected','partial')),
+  notes       TEXT,
+  merge_sha   TEXT,
+  created_at  TEXT NOT NULL
+);
+INSERT INTO approvals_new (id, task_id, run_id, scope, decision, notes, merge_sha, created_at)
+  SELECT id, task_id, run_id, scope, decision, notes, merge_sha, created_at FROM approvals;
+DROP TABLE approvals;
+ALTER TABLE approvals_new RENAME TO approvals;
+`;
+
+export const migrations: Migration[] = [
+  { version: 1, name: "init", sql: initSql },
+  { version: 2, name: "workspace_audit", sql: workspaceAuditSql },
+];
 
 function readSchemaVersion(raw: SqliteDatabase): number {
   const row = raw.query("SELECT value FROM settings WHERE key = 'schema_version'").get() as {
