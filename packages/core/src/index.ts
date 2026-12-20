@@ -32,3 +32,6 @@ export * from "./prompts/registry";
 export * from "./prompts/templates/prd";
 export * from "./prompts/templates/stack";
 export * from "./prompts/templates/tasks";
+export * from "./workspace/git";
+export * from "./workspace/manager";
+export * from "./workspace/slug";
