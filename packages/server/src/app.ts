@@ -16,6 +16,7 @@ import { registerPlanRoutes } from "./routes/plan";
 import { registerProjectRoutes } from "./routes/projects";
 import { registerProviderRoutes } from "./routes/providers";
 import { registerTaskRoutes } from "./routes/tasks";
+import { registerWorkspaceRoutes } from "./routes/workspace";
 import { createStaticHandler } from "./static";
 
 export interface AppOptions {
@@ -80,6 +81,7 @@ export function createApp(opts: AppOptions): AppHandle {
   registerPlanRoutes(app, ctx);
   registerArtifactRoutes(app, ctx);
   registerTaskRoutes(app, ctx);
+  registerWorkspaceRoutes(app, ctx);
   registerConfigRoutes(app, ctx);
   registerProviderRoutes(app, ctx);
   registerExportRoutes(app, ctx);
