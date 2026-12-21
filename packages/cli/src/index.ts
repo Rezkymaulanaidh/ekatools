@@ -2,12 +2,17 @@
 import { homedir } from "node:os";
 import { APP_VERSION, EkaError } from "@ekatools/shared";
 import { Command, CommanderError } from "commander";
+import { registerAuditCommand } from "./commands/audit";
+import { registerBoardCommand } from "./commands/board";
 import { registerConfigCommand } from "./commands/config";
 import { registerDoctorCommand } from "./commands/doctor";
 import { registerExportCommand } from "./commands/export";
 import { registerInitCommand } from "./commands/init";
 import { registerOpenCommand } from "./commands/open";
 import { registerPlanCommand } from "./commands/plan";
+import { registerReviewCommand } from "./commands/review";
+import { registerTaskCommand } from "./commands/task";
+import { registerWorkspaceCommand } from "./commands/workspace";
 import { type CliContext, CliExitError, type CliIO, type ResolvedCliIO } from "./context";
 import { defaultOpenBrowser } from "./daemon";
 
@@ -79,6 +84,11 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerExportCommand(program, ctx);
   registerConfigCommand(program, ctx);
   registerOpenCommand(program, ctx);
+  registerWorkspaceCommand(program, ctx);
+  registerTaskCommand(program, ctx);
+  registerBoardCommand(program, ctx);
+  registerReviewCommand(program, ctx);
+  registerAuditCommand(program, ctx);
 
   try {
     await program.parseAsync(filteredArgv, { from: "user" });
