@@ -325,6 +325,13 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            onClick={() => onNavigate(`/p/${projectId}/board`)}
+            className="eka-button eka-button-secondary"
+          >
+            Board
+          </button>
+          <button
+            type="button"
             onClick={() => void generate()}
             disabled={plan.isPending}
             className="eka-button eka-button-primary"

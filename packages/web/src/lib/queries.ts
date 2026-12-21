@@ -1,11 +1,21 @@
 import type {
+  ApproveTaskRequest,
+  ApproveTaskResponse,
   ArtifactDto,
   ArtifactVersionMeta,
+  AuditEventDto,
   DetectionReport,
   ExportResult,
   PlanResult,
   ProjectConfig,
   ProjectDto,
+  RejectTaskRequest,
+  RejectTaskResponse,
+  RequestChangesRequest,
+  RequestChangesResponse,
+  StartTaskResponse,
+  TaskBoard,
+  TaskDiff,
   TaskDto,
 } from "@ekatools/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -241,6 +251,139 @@ export function useCreateProjectMutation() {
       apiFetch<CreateProjectResponse>("/projects", { method: "POST", body: input }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+}
+
+export interface BoardResponse {
+  board: TaskBoard;
+}
+
+export function useBoard(projectId: string | null | undefined) {
+  const id = projectId ?? "";
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["board", id],
+    queryFn: () => apiFetch<TaskBoard>(`/projects/${encodeURIComponent(id)}/board`),
+    enabled,
+    refetchInterval: 5000,
+  });
+}
+
+export function useTaskDiff(taskId: string | null | undefined, enabled = true) {
+  const id = taskId ?? "";
+  return useQuery({
+    queryKey: ["task-diff", id],
+    queryFn: () => apiFetch<TaskDiff>(`/tasks/${encodeURIComponent(id)}/diff`),
+    enabled: Boolean(taskId) && enabled,
+  });
+}
+
+export interface AuditResponse {
+  events: AuditEventDto[];
+}
+
+export function useTaskAudit(taskId: string | null | undefined) {
+  const id = taskId ?? "";
+  return useQuery({
+    queryKey: ["task-audit", id],
+    queryFn: () => apiFetch<AuditResponse>(`/tasks/${encodeURIComponent(id)}/audit`),
+    enabled: Boolean(taskId),
+  });
+}
+
+export interface StartTaskVariables {
+  taskId: string;
+  base?: string;
+}
+
+export function useStartTask(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: StartTaskVariables) =>
+      apiFetch<StartTaskResponse>(`/tasks/${encodeURIComponent(variables.taskId)}/start`, {
+        method: "POST",
+        body: variables.base !== undefined ? { base: variables.base } : {},
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["board", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["task-diff"] }),
+        queryClient.invalidateQueries({ queryKey: ["task-audit"] }),
+      ]);
+    },
+  });
+}
+
+export interface ApproveTaskVariables {
+  taskId: string;
+  request: ApproveTaskRequest;
+}
+
+export function useApproveTask(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: ApproveTaskVariables) =>
+      apiFetch<ApproveTaskResponse>(`/tasks/${encodeURIComponent(variables.taskId)}/approve`, {
+        method: "POST",
+        body: variables.request,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["board", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["task-diff"] }),
+        queryClient.invalidateQueries({ queryKey: ["task-audit"] }),
+      ]);
+    },
+  });
+}
+
+export interface RejectTaskVariables {
+  taskId: string;
+  request: RejectTaskRequest;
+}
+
+export function useRejectTask(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: RejectTaskVariables) =>
+      apiFetch<RejectTaskResponse>(`/tasks/${encodeURIComponent(variables.taskId)}/reject`, {
+        method: "POST",
+        body: variables.request,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["board", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["task-diff"] }),
+        queryClient.invalidateQueries({ queryKey: ["task-audit"] }),
+      ]);
+    },
+  });
+}
+
+export interface RequestChangesVariables {
+  taskId: string;
+  request: RequestChangesRequest;
+}
+
+export function useRequestChanges(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: RequestChangesVariables) =>
+      apiFetch<RequestChangesResponse>(
+        `/tasks/${encodeURIComponent(variables.taskId)}/request-changes`,
+        { method: "POST", body: variables.request },
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["board", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["task-diff"] }),
+        queryClient.invalidateQueries({ queryKey: ["task-audit"] }),
+      ]);
     },
   });
 }

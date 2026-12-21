@@ -1,20 +1,32 @@
 import { useEffect, useState } from "react";
 import { Layout } from "./components/Layout";
+import { BoardView } from "./routes/BoardView";
 import { PlanView } from "./routes/PlanView";
 import { ProjectOverview } from "./routes/ProjectOverview";
+import { TaskReviewView } from "./routes/TaskReviewView";
 
-export type Route = { name: "overview"; projectId?: string } | { name: "plan"; projectId: string };
+export type Route =
+  | { name: "overview"; projectId?: string }
+  | { name: "plan"; projectId: string }
+  | { name: "board"; projectId: string }
+  | { name: "task"; projectId: string; taskId: string };
 
 export function parseRoute(pathname: string): Route {
   const segments = pathname.split("/").filter((segment) => segment.length > 0);
-  if (segments[0] === "p" && segments[1]) {
-    const projectId = decodeURIComponent(segments[1]);
-    if (segments[2] === "plan") {
-      return { name: "plan", projectId };
-    }
-    return { name: "overview", projectId };
+  if (segments[0] !== "p" || !segments[1]) {
+    return { name: "overview" };
   }
-  return { name: "overview" };
+  const projectId = decodeURIComponent(segments[1]);
+  if (segments[2] === "plan") {
+    return { name: "plan", projectId };
+  }
+  if (segments[2] === "board") {
+    return { name: "board", projectId };
+  }
+  if (segments[2] === "tasks" && segments[3]) {
+    return { name: "task", projectId, taskId: decodeURIComponent(segments[3]) };
+  }
+  return { name: "overview", projectId };
 }
 
 function currentPath(): string {
@@ -39,13 +51,16 @@ export function App() {
 
   const route = parseRoute(path);
 
-  return (
-    <Layout onHome={() => navigate("/")}>
-      {route.name === "plan" ? (
-        <PlanView projectId={route.projectId} onNavigate={navigate} />
-      ) : (
-        <ProjectOverview projectId={route.projectId} onNavigate={navigate} />
-      )}
-    </Layout>
-  );
+  let view = <ProjectOverview projectId={route.projectId} onNavigate={navigate} />;
+  if (route.name === "plan") {
+    view = <PlanView projectId={route.projectId} onNavigate={navigate} />;
+  } else if (route.name === "board") {
+    view = <BoardView projectId={route.projectId} onNavigate={navigate} />;
+  } else if (route.name === "task") {
+    view = (
+      <TaskReviewView projectId={route.projectId} taskId={route.taskId} onNavigate={navigate} />
+    );
+  }
+
+  return <Layout onHome={() => navigate("/")}>{view}</Layout>;
 }
