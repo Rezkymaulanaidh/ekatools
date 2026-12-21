@@ -18,8 +18,9 @@ import { findLatestApprovalForTask, insertApproval } from "../db/repositories/ap
 import { recordAuditEvent } from "../db/repositories/audit";
 import type { ProjectRow } from "../db/repositories/projects";
 import { getSetting, setSetting } from "../db/repositories/settings";
-import { getTaskById, listTasks, updateTask } from "../db/repositories/tasks";
+import { getTaskById, updateTask } from "../db/repositories/tasks";
 import type { Database } from "../db/schema";
+import { promoteReadyTasks } from "./board";
 import { type ApprovedPatchResult, buildApprovedPatch, computeTaskDiff } from "./diff";
 import { getGitStatus, isGitRepository, resolveCommit, runGit, runGitChecked } from "./git";
 import { cleanupTaskWorktree } from "./manager";
@@ -585,7 +586,7 @@ async function finalizeApproval(
       approvalId: approval.id,
     },
   });
-  await promoteUnblockedBacklogTasks(db, project.id);
+  await promoteReadyTasks(db, project.id);
   return {
     taskId: task.id,
     status: "done",
@@ -595,38 +596,6 @@ async function finalizeApproval(
     branchDeleted,
     worktreeRemoved,
   };
-}
-
-async function promoteUnblockedBacklogTasks(
-  db: Kysely<Database>,
-  projectId: string,
-): Promise<string[]> {
-  const tasks = await listTasks(db, projectId);
-  const byId = new Map(tasks.map((task) => [task.id, task]));
-  const promoted: string[] = [];
-  for (const task of tasks) {
-    if (task.status !== "backlog") continue;
-    const blocked = task.dependsOn.some((dependencyId) => {
-      const dependency = byId.get(dependencyId);
-      return dependency?.status !== "done";
-    });
-    if (blocked) continue;
-    const updated = await updateTask(db, task.id, { status: "ready" });
-    if (!updated) continue;
-    await recordAuditEvent(db, {
-      projectId,
-      taskId: task.id,
-      type: "task.status_changed",
-      payload: {
-        taskId: task.id,
-        from: "backlog",
-        to: "ready",
-        reason: "dependencies_satisfied",
-      },
-    });
-    promoted.push(task.id);
-  }
-  return promoted;
 }
 
 export async function approveTaskChanges(input: ApproveTaskInput): Promise<ApproveTaskResponse> {

@@ -34,6 +34,7 @@ export * from "./prompts/templates/prd";
 export * from "./prompts/templates/stack";
 export * from "./prompts/templates/tasks";
 export * from "./workspace/approval";
+export * from "./workspace/board";
 export * from "./workspace/diff";
 export * from "./workspace/git";
 export * from "./workspace/manager";
