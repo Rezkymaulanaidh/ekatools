@@ -28,3 +28,20 @@ export function scanForSecrets(content: string, knownSecrets: string[] = []): Se
 
   return [...findings.values()];
 }
+
+const REDACTED = "[redacted]";
+
+export function redactSecrets(content: string, knownSecrets: string[] = []): string {
+  let redacted = content;
+  for (const known of knownSecrets) {
+    if (known.length >= 8 && redacted.includes(known)) {
+      redacted = redacted.split(known).join(REDACTED);
+    }
+  }
+  for (const { pattern } of SECRET_PATTERNS) {
+    pattern.lastIndex = 0;
+    redacted = redacted.replace(pattern, REDACTED);
+    pattern.lastIndex = 0;
+  }
+  return redacted;
+}

@@ -56,6 +56,27 @@ export type TaskStatus =
   | "failed"
   | "cancelled";
 
+export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "interrupted";
+
+export interface RunDto {
+  id: string;
+  taskId: string;
+  agent: string;
+  model: string | null;
+  status: RunStatus;
+  attempt: number;
+  parentRunId: string | null;
+  promptTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  steps: number;
+  exitCode: number | null;
+  error: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+}
+
 export interface TaskDto {
   id: string;
   projectId: string;

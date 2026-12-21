@@ -25,6 +25,15 @@ export interface CliRunOptions {
   llmFactory?: LlmClientFactory;
   fetchImpl?: typeof fetch;
   openBrowser?: (url: string) => void;
+  runStarter?: (input: {
+    taskId: string;
+    runId: string;
+    agent?: string;
+    model?: string;
+    budgetTokens?: number;
+    signal: AbortSignal;
+    emit: (event: import("@ekatools/shared").RunEvent) => void;
+  }) => Promise<{ status: string; exitCode: number }>;
 }
 
 export interface CliRunResult {
@@ -49,6 +58,7 @@ export async function runEka(argv: string[], opts: CliRunOptions): Promise<CliRu
     ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     ...(opts.openBrowser ? { openBrowser: opts.openBrowser } : {}),
+    ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
   });
   return { code, stdout, stderr };
 }

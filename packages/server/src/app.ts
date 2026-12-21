@@ -15,8 +15,10 @@ import { registerHealthRoutes } from "./routes/health";
 import { registerPlanRoutes } from "./routes/plan";
 import { registerProjectRoutes } from "./routes/projects";
 import { registerProviderRoutes } from "./routes/providers";
+import { registerRunRoutes } from "./routes/runs";
 import { registerTaskRoutes } from "./routes/tasks";
 import { registerWorkspaceRoutes } from "./routes/workspace";
+import { RunRegistry } from "./runs/store";
 import { createStaticHandler } from "./static";
 
 export interface AppOptions {
@@ -30,6 +32,7 @@ export interface AppOptions {
   fetchImpl?: typeof fetch;
   version?: string;
   now?: () => number;
+  runStarter?: RouteContext["runStarter"];
 }
 
 export interface AppHandle {
@@ -62,6 +65,7 @@ export function createApp(opts: AppOptions): AppHandle {
     version: opts.version ?? APP_VERSION,
     ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
+    ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
   };
 
   const app = new Hono();
@@ -82,6 +86,8 @@ export function createApp(opts: AppOptions): AppHandle {
   registerArtifactRoutes(app, ctx);
   registerTaskRoutes(app, ctx);
   registerWorkspaceRoutes(app, ctx);
+  const registry = new RunRegistry(ctx);
+  registerRunRoutes(app, ctx, registry);
   registerConfigRoutes(app, ctx);
   registerProviderRoutes(app, ctx);
   registerExportRoutes(app, ctx);

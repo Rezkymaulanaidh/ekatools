@@ -13,12 +13,17 @@ import type {
   RejectTaskResponse,
   RequestChangesRequest,
   RequestChangesResponse,
+  RunDto,
+  RunEvent,
+  StartRunRequest,
+  StartRunResponse,
   StartTaskResponse,
   TaskBoard,
   TaskDiff,
   TaskDto,
 } from "@ekatools/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { apiFetch, getSessionToken } from "./api";
 
 export interface HealthResponse {
@@ -297,6 +302,11 @@ export interface StartTaskVariables {
   base?: string;
 }
 
+export interface StartRunVariables {
+  taskId: string;
+  request: StartRunRequest;
+}
+
 export function useStartTask(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -368,7 +378,6 @@ export interface RequestChangesVariables {
   taskId: string;
   request: RequestChangesRequest;
 }
-
 export function useRequestChanges(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -385,5 +394,172 @@ export function useRequestChanges(projectId: string) {
         queryClient.invalidateQueries({ queryKey: ["task-audit"] }),
       ]);
     },
+  });
+}
+
+export interface RunEventRecord {
+  runId: string;
+  seq: number;
+  type: string;
+  event: RunEvent;
+}
+
+export interface RunEventsState {
+  events: RunEvent[];
+  status: "connecting" | "live" | "done" | "error";
+  error: string | null;
+}
+
+const TERMINAL_EVENT_TYPES = new Set(["run.finished", "run.failed", "run.cancelled"]);
+
+function parseSseChunk(buffer: string): {
+  frames: Array<{ event: string | null; id: string | null; data: string }>;
+  rest: string;
+} {
+  const frames: Array<{ event: string | null; id: string | null; data: string }> = [];
+  let rest = buffer;
+  let separator = rest.indexOf("\n\n");
+  while (separator !== -1) {
+    const rawFrame = rest.slice(0, separator);
+    rest = rest.slice(separator + 2);
+    let event: string | null = null;
+    let id: string | null = null;
+    const dataLines: string[] = [];
+    for (const line of rawFrame.split("\n")) {
+      if (line.startsWith(":")) continue;
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("id:")) id = line.slice(3).trim();
+      else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+    }
+    if (dataLines.length > 0) frames.push({ event, id, data: dataLines.join("\n") });
+    separator = rest.indexOf("\n\n");
+  }
+  return { frames, rest };
+}
+
+export function useRunEvents(runId: string | null | undefined): RunEventsState {
+  const id = runId ?? "";
+  const enabled = Boolean(runId) && getSessionToken() !== null;
+  const [state, setState] = useState<RunEventsState>({
+    events: [],
+    status: enabled ? "connecting" : "done",
+    error: null,
+  });
+
+  useEffect(() => {
+    if (!enabled || id.length === 0) {
+      setState({ events: [], status: "done", error: null });
+      return;
+    }
+    const controller = new AbortController();
+    let buffer = "";
+    let cancelled = false;
+
+    const run = async () => {
+      try {
+        const token = getSessionToken();
+        const response = await fetch(`/api/runs/${encodeURIComponent(id)}/events`, {
+          headers: token !== null ? { Authorization: `Bearer ${token}` } : {},
+          signal: controller.signal,
+        });
+        if (!response.ok || response.body === null) {
+          setState({
+            events: [],
+            status: "error",
+            error: `Run stream failed with status ${response.status}`,
+          });
+          return;
+        }
+        setState((prev) => ({ ...prev, status: "live" }));
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done || cancelled) break;
+          buffer += decoder.decode(value, { stream: true });
+          const { frames, rest } = parseSseChunk(buffer);
+          buffer = rest;
+          if (frames.length === 0) continue;
+          setState((prev) => {
+            const events = [...prev.events];
+            let status: RunEventsState["status"] = "live";
+            for (const frame of frames) {
+              try {
+                const parsed = JSON.parse(frame.data) as RunEvent;
+                events.push(parsed);
+                if (TERMINAL_EVENT_TYPES.has(parsed.type)) status = "done";
+              } catch {
+                // Skip malformed frames; the server controls the format.
+              }
+            }
+            return { events, status, error: null };
+          });
+          if (
+            frames.some((frame) => frame.event !== null && TERMINAL_EVENT_TYPES.has(frame.event))
+          ) {
+            controller.abort();
+            break;
+          }
+        }
+      } catch (error) {
+        if (!cancelled && !(error instanceof DOMException && error.name === "AbortError")) {
+          setState({
+            events: [],
+            status: "error",
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    };
+
+    void run();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [enabled, id]);
+
+  return state;
+}
+
+export interface RunResponse {
+  run: RunDto;
+}
+
+export function useRun(runId: string | null | undefined) {
+  const id = runId ?? "";
+  const enabled = Boolean(runId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["run", id],
+    queryFn: () => apiFetch<RunResponse>(`/runs/${encodeURIComponent(id)}`),
+    enabled,
+  });
+}
+
+export function useStartRun(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: StartRunVariables) =>
+      apiFetch<StartRunResponse>(`/tasks/${encodeURIComponent(variables.taskId)}/run`, {
+        method: "POST",
+        body: variables.request,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["runs"] }),
+        queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["board", projectId] }),
+      ]);
+    },
+  });
+}
+
+export function useCancelRun() {
+  return useMutation({
+    mutationFn: (runId: string) =>
+      apiFetch<{ runId: string; status: string }>(`/runs/${encodeURIComponent(runId)}/cancel`, {
+        method: "POST",
+        body: {},
+      }),
   });
 }

@@ -3,7 +3,7 @@ const RANDOM_BYTE_LENGTH = 10;
 const TIME_LENGTH = 10;
 const RANDOM_LENGTH = 16;
 
-export type IdPrefix = "prj" | "tsk" | "run" | "dpl" | "art" | "evt" | "aud" | "apr";
+export type IdPrefix = "prj" | "tsk" | "run" | "dpl" | "art" | "evt" | "aud" | "apr" | "tool";
 
 function encodeTime(timestamp: number, length: number): string {
   let remaining = timestamp;

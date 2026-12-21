@@ -118,6 +118,17 @@ export const patchProjectRequestSchema = z.strictObject({
     .optional(),
 });
 
+export const startRunRequestSchema = z.strictObject({
+  agent: nonEmptyString.optional(),
+  model: modelStringSchema.optional(),
+  budgetTokens: z.number().int().positive().optional(),
+});
+
+export const listRunsQuerySchema = z.strictObject({
+  taskId: z.string().min(1).optional(),
+  projectId: z.string().min(1).optional(),
+});
+
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 export type PlanRequest = z.infer<typeof planRequestSchema>;
 export type UpdateArtifactRequest = z.infer<typeof updateArtifactRequestSchema>;
@@ -127,6 +138,15 @@ export type UpdateTaskRequest = z.infer<typeof updateTaskRequestSchema>;
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
 export type UpdateConfigRequest = z.infer<typeof updateConfigRequestSchema>;
 export type PatchProjectRequest = z.infer<typeof patchProjectRequestSchema>;
+export type StartRunRequest = z.infer<typeof startRunRequestSchema>;
+export type ListRunsQuery = z.infer<typeof listRunsQuerySchema>;
+
+export interface StartRunResponse {
+  runId: string;
+  taskId: string;
+  status: "queued" | "running";
+  eventsUrl: string;
+}
 
 export {
   approveTaskRequestSchema,

@@ -4,12 +4,14 @@ import { BoardView } from "./routes/BoardView";
 import { PlanView } from "./routes/PlanView";
 import { ProjectOverview } from "./routes/ProjectOverview";
 import { TaskReviewView } from "./routes/TaskReviewView";
+import { TaskRunView } from "./routes/TaskRunView";
 
 export type Route =
   | { name: "overview"; projectId?: string }
   | { name: "plan"; projectId: string }
   | { name: "board"; projectId: string }
-  | { name: "task"; projectId: string; taskId: string };
+  | { name: "task"; projectId: string; taskId: string }
+  | { name: "run"; projectId: string; taskId: string; runId: string };
 
 export function parseRoute(pathname: string): Route {
   const segments = pathname.split("/").filter((segment) => segment.length > 0);
@@ -22,6 +24,14 @@ export function parseRoute(pathname: string): Route {
   }
   if (segments[2] === "board") {
     return { name: "board", projectId };
+  }
+  if (segments[2] === "tasks" && segments[3] && segments[4] === "run" && segments[5]) {
+    return {
+      name: "run",
+      projectId,
+      taskId: decodeURIComponent(segments[3]),
+      runId: decodeURIComponent(segments[5]),
+    };
   }
   if (segments[2] === "tasks" && segments[3]) {
     return { name: "task", projectId, taskId: decodeURIComponent(segments[3]) };
@@ -59,6 +69,15 @@ export function App() {
   } else if (route.name === "task") {
     view = (
       <TaskReviewView projectId={route.projectId} taskId={route.taskId} onNavigate={navigate} />
+    );
+  } else if (route.name === "run") {
+    view = (
+      <TaskRunView
+        projectId={route.projectId}
+        taskId={route.taskId}
+        runId={route.runId}
+        onNavigate={navigate}
+      />
     );
   }
 

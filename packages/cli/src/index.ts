@@ -4,13 +4,16 @@ import { APP_VERSION, EkaError } from "@ekatools/shared";
 import { Command, CommanderError } from "commander";
 import { registerAuditCommand } from "./commands/audit";
 import { registerBoardCommand } from "./commands/board";
+import { registerBuildCommand } from "./commands/build";
 import { registerConfigCommand } from "./commands/config";
 import { registerDoctorCommand } from "./commands/doctor";
 import { registerExportCommand } from "./commands/export";
 import { registerInitCommand } from "./commands/init";
+import { registerLogsCommand } from "./commands/logs";
 import { registerOpenCommand } from "./commands/open";
 import { registerPlanCommand } from "./commands/plan";
 import { registerReviewCommand } from "./commands/review";
+import { registerRunsCommand } from "./commands/runs";
 import { registerTaskCommand } from "./commands/task";
 import { registerWorkspaceCommand } from "./commands/workspace";
 import { type CliContext, CliExitError, type CliIO, type ResolvedCliIO } from "./context";
@@ -61,6 +64,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     openBrowser: io?.openBrowser ?? defaultOpenBrowser,
     ...(io?.llmFactory ? { llmFactory: io.llmFactory } : {}),
     ...(io?.fetchImpl ? { fetchImpl: io.fetchImpl } : {}),
+    ...(io?.runStarter ? { runStarter: io.runStarter } : {}),
   };
   const ctx: CliContext = { io: resolved, json: jsonMode };
 
@@ -89,6 +93,9 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerBoardCommand(program, ctx);
   registerReviewCommand(program, ctx);
   registerAuditCommand(program, ctx);
+  registerBuildCommand(program, ctx);
+  registerRunsCommand(program, ctx);
+  registerLogsCommand(program, ctx);
 
   try {
     await program.parseAsync(filteredArgv, { from: "user" });

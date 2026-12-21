@@ -348,6 +348,13 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
           >
             Plan
           </button>
+          <button
+            type="button"
+            onClick={() => onNavigate(`/p/${projectId}/tasks/${taskId}/run/latest`)}
+            className="eka-button eka-button-primary"
+          >
+            Run agent
+          </button>
         </div>
       </header>
 

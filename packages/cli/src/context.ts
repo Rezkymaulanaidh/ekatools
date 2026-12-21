@@ -1,4 +1,15 @@
 import type { LlmClientFactory } from "@ekatools/core";
+import type { RunEvent } from "@ekatools/shared";
+
+export type RunStarter = (input: {
+  taskId: string;
+  runId: string;
+  agent?: string;
+  model?: string;
+  budgetTokens?: number;
+  signal: AbortSignal;
+  emit: (event: RunEvent) => void;
+}) => Promise<{ status: string; exitCode: number }>;
 
 export interface CliIO {
   stdout: (chunk: string) => void;
@@ -9,6 +20,7 @@ export interface CliIO {
   llmFactory?: LlmClientFactory;
   openBrowser?: (url: string) => void;
   fetchImpl?: typeof fetch;
+  runStarter?: RunStarter;
   exit?: (code: number) => never;
 }
 
@@ -21,6 +33,7 @@ export interface ResolvedCliIO {
   llmFactory?: LlmClientFactory;
   openBrowser: (url: string) => void;
   fetchImpl?: typeof fetch;
+  runStarter?: RunStarter;
 }
 
 export interface CliContext {

@@ -16,7 +16,7 @@ import type {
   StackArtifact,
   TasksArtifact,
 } from "@ekatools/shared";
-import { type AppHandle, createApp } from "../src/app";
+import { type AppHandle, type AppOptions, createApp } from "../src/app";
 import { prdContent, stackContent, tasksContent } from "./fixtures";
 
 export const TEST_TOKEN = "test-token-0123456789abcdef";
@@ -47,6 +47,7 @@ export interface TestAppOptions {
   llmFactory?: LlmClientFactory;
   fetchImpl?: typeof fetch;
   webDistPath?: string;
+  runStarter?: AppOptions["runStarter"];
 }
 
 export interface TestApp {
@@ -80,6 +81,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     ...(opts.webDistPath ? { webDistPath: opts.webDistPath } : {}),
+    ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
   });
 
   return {
