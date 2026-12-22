@@ -9,12 +9,18 @@ import type {
   TaskDto,
 } from "@ekatools/shared";
 import { useState } from "react";
+import { AdapterPicker } from "../components/AdapterPicker";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { IsolationWarningDialog } from "../components/IsolationWarningDialog";
+import { shouldShowIsolationWarning } from "../lib/adapters";
 import { ApiError, getSessionToken } from "../lib/api";
 import {
+  useAdapterAck,
+  useAdapters,
   useApproveTask,
   useRejectTask,
   useRequestChanges,
+  useStartRun,
   useStartTask,
   useTaskAudit,
   useTaskDiff,
@@ -198,6 +204,12 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
   const [message, setMessage] = useState("");
   const [notes, setNotes] = useState("");
   const [confirmingReject, setConfirmingReject] = useState(false);
+  const [agentId, setAgentId] = useState<string | null>(null);
+  const [confirmingRun, setConfirmingRun] = useState(false);
+  const [, setRunStarted] = useState<string | null>(null);
+  const adapters = useAdapters();
+  const adapterAck = useAdapterAck(projectId);
+  const startRun = useStartRun(projectId);
   const [approved, setApproved] = useState<ApproveTaskResponse | null>(null);
   const [rejected, setRejected] = useState<RejectTaskResponse | null>(null);
   const [requested, setRequested] = useState<RequestChangesResponse | null>(null);
@@ -233,6 +245,34 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
     } catch {
       // Rendered through ErrorBanner.
     }
+  };
+
+  const startRunWithAgent = async () => {
+    setApproved(null);
+    setRejected(null);
+    setRequested(null);
+    setConfirmingRun(false);
+    try {
+      if (agentId !== null) {
+        await adapterAck.mutateAsync({ projectId, acknowledged: true });
+      }
+      const result = await startRun.mutateAsync({
+        taskId,
+        request: agentId !== null ? { agent: agentId } : {},
+      });
+      setRunStarted(result.runId);
+      onNavigate(`/p/${projectId}/tasks/${taskId}/run/${result.runId}`);
+    } catch {
+      // Rendered through ErrorBanner.
+    }
+  };
+
+  const onRunAgent = () => {
+    if (shouldShowIsolationWarning(adapterAck.data?.ok, agentId)) {
+      setConfirmingRun(true);
+      return;
+    }
+    void startRunWithAgent();
   };
 
   const approve = async () => {
@@ -350,10 +390,11 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
           </button>
           <button
             type="button"
-            onClick={() => onNavigate(`/p/${projectId}/tasks/${taskId}/run/latest`)}
+            onClick={onRunAgent}
+            disabled={startRun.isPending || adapterAck.isPending}
             className="eka-button eka-button-primary"
           >
-            Run agent
+            {startRun.isPending || adapterAck.isPending ? "Starting…" : "Run agent"}
           </button>
         </div>
       </header>
@@ -482,6 +523,11 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
               </p>
             </div>
             <div className="flex flex-wrap items-end gap-2">
+              <AdapterPicker
+                adapters={adapters.data?.adapters ?? []}
+                value={agentId}
+                onChange={setAgentId}
+              />
               <label className="block">
                 <span className="eka-kicker">Strategy</span>
                 <select
@@ -603,6 +649,14 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
           <AuditList taskId={taskId} />
         </>
       ) : null}
+
+      <IsolationWarningDialog
+        open={confirmingRun}
+        agentId={agentId ?? "builtin"}
+        onAcknowledge={() => void startRunWithAgent()}
+        onCancel={() => setConfirmingRun(false)}
+        pending={adapterAck.isPending || startRun.isPending}
+      />
     </div>
   );
 }

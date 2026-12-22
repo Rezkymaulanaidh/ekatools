@@ -137,6 +137,11 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
                 {runData.status}
               </span>
               <span className="font-mono">{runData.agent}</span>
+              {runData.agent !== "builtin" ? (
+                <span className="inline-flex items-center rounded-sm border border-status-warn-border bg-status-warn-bg px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-status-warn-text">
+                  adapter
+                </span>
+              ) : null}
               {runData.model ? <span className="font-mono">{runData.model}</span> : null}
             </p>
           ) : null}

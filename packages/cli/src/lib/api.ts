@@ -86,6 +86,10 @@ export class ApiClient {
     });
   }
 
+  listAdapters(): Promise<{ adapters: AdapterDtoLike[] }> {
+    return this.request<{ adapters: AdapterDtoLike[] }>("/api/adapters");
+  }
+
   async listRuns(taskId?: string): Promise<{ runs: RunDtoLike[] }> {
     const query = taskId !== undefined ? `?taskId=${encodeURIComponent(taskId)}` : "";
     return this.request<{ runs: RunDtoLike[] }>(`/api/runs${query}`);
@@ -126,6 +130,14 @@ export interface StartRunResponse {
   taskId: string;
   status: string;
   eventsUrl: string;
+}
+
+export interface AdapterDtoLike {
+  id: string;
+  binary: string;
+  available: boolean;
+  version: string | null;
+  installHint: string;
 }
 
 export interface RunDtoLike {

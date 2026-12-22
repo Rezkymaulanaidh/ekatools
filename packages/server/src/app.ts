@@ -1,12 +1,13 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { createDb, type LlmClientFactory, runMigrations } from "@ekatools/core";
+import { createDb, detectAllAdapters, type LlmClientFactory, runMigrations } from "@ekatools/core";
 import { APP_VERSION, EKATOOLS_DIR } from "@ekatools/shared";
 import { Hono } from "hono";
 import { authMiddleware, csrfCookieMiddleware, csrfMiddleware, isApiPath } from "./middleware/auth";
 import { originMiddleware } from "./middleware/cors";
 import { handleError, handleNotFound, requestIdMiddleware } from "./middleware/errors";
+import { registerAdapterRoutes } from "./routes/adapters";
 import { registerArtifactRoutes } from "./routes/artifacts";
 import { registerConfigRoutes } from "./routes/config";
 import type { RouteContext } from "./routes/context";
@@ -33,6 +34,7 @@ export interface AppOptions {
   version?: string;
   now?: () => number;
   runStarter?: RouteContext["runStarter"];
+  adapterDetector?: RouteContext["adapterDetector"];
 }
 
 export interface AppHandle {
@@ -66,6 +68,7 @@ export function createApp(opts: AppOptions): AppHandle {
     ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
+    ...(opts.adapterDetector ? { adapterDetector: opts.adapterDetector } : {}),
   };
 
   const app = new Hono();
@@ -82,6 +85,7 @@ export function createApp(opts: AppOptions): AppHandle {
   app.use("/api/*", csrfMiddleware(opts.csrfToken));
 
   registerProjectRoutes(app, ctx);
+  registerAdapterRoutes(app, ctx, ctx.adapterDetector ?? (() => detectAllAdapters()));
   registerPlanRoutes(app, ctx);
   registerArtifactRoutes(app, ctx);
   registerTaskRoutes(app, ctx);

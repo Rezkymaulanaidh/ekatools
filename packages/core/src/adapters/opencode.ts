@@ -1,0 +1,157 @@
+import type { RunEvent } from "@ekatools/shared";
+import { ADAPTER_SPECS } from "./detect";
+import { appendAgentLog, buildAdapterEnv, readStreamLines } from "./spawn";
+import type { AdapterInfo, AdapterRunInput, AdapterRunResult, AgentAdapter } from "./types";
+
+const CANCEL_KILL_GRACE_MS = 1_000;
+
+export function createOpencodeAdapter(opts: {
+  binary?: string;
+  pathEnv?: string;
+  homeEnv?: string;
+}): AgentAdapter {
+  const binary = opts.binary ?? "opencode";
+  const id = "opencode" as const;
+  const pathEnv = opts.pathEnv ?? process.env.PATH;
+  return {
+    id,
+    binary,
+    async detect(): Promise<AdapterInfo> {
+      const which = Bun.which(binary, { PATH: pathEnv ?? "" });
+      return {
+        id,
+        binary,
+        available: which !== null,
+        version: null,
+        flags: [],
+        installHint: ADAPTER_SPECS[id].installHint,
+      };
+    },
+    async run(input: AdapterRunInput): Promise<AdapterRunResult> {
+      const started = Date.now();
+      const { proc } = await spawnBinary(
+        [binary, "run", input.prompt],
+        input,
+        pathEnv,
+        opts.homeEnv,
+      );
+      const outcome = await monitorProcess(proc, input);
+      return { ...reportOutcome(outcome, input), durationMs: Date.now() - started };
+    },
+  };
+}
+
+export async function spawnBinary(
+  args: string[],
+  input: AdapterRunInput,
+  pathEnv: string | undefined,
+  homeEnv: string | undefined,
+): Promise<{ proc: Bun.Subprocess<"ignore", "pipe", "pipe">; pid: number }> {
+  const proc = Bun.spawn(args, {
+    cwd: input.worktree,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    detached: true,
+    env: buildAdapterEnv({
+      taskId: input.taskId,
+      runId: input.runId,
+      worktree: input.worktree,
+      pathEnv,
+      homeEnv,
+    }),
+  });
+  return { proc, pid: proc.pid };
+}
+
+export interface ProcessOutcome {
+  status: "succeeded" | "failed" | "cancelled";
+  exitCode: number;
+  cancelled: boolean;
+  stderrTail: string;
+}
+
+export async function monitorProcess(
+  proc: Bun.Subprocess<"ignore", "pipe", "pipe">,
+  input: AdapterRunInput & { onLine?: (line: string) => void },
+): Promise<ProcessOutcome> {
+  const pid = proc.pid;
+  const killGroup = (sig: NodeJS.Signals) => {
+    try {
+      process.kill(-pid, sig);
+    } catch {
+      // already gone
+    }
+  };
+  const signal = input.signal;
+  let cancelled = false;
+  signal?.addEventListener(
+    "abort",
+    () => {
+      cancelled = true;
+      killGroup("SIGTERM");
+      setTimeout(() => killGroup("SIGKILL"), CANCEL_KILL_GRACE_MS).unref();
+    },
+    { once: true },
+  );
+  let stderrBuffer = "";
+  const handleStdout =
+    input.onLine ??
+    ((line: string) => {
+      if (line.length === 0) return;
+      appendAgentLog(input.logDir, `${line}\n`);
+      input.onEvent({
+        type: "agent.message",
+        runId: input.runId,
+        seq: 0,
+        at: new Date().toISOString(),
+        text: line,
+      } satisfies RunEvent);
+    });
+  await Promise.all([
+    readStreamLines(proc.stdout, handleStdout, () => {}),
+    readStreamLines(
+      proc.stderr,
+      (line) => {
+        if (line.length === 0) return;
+        stderrBuffer = `${stderrBuffer}${line}\n`;
+        appendAgentLog(input.logDir, `${line}\n`);
+        input.onEvent({
+          type: "command.output",
+          runId: input.runId,
+          seq: 0,
+          at: new Date().toISOString(),
+          stream: "stderr",
+          chunk: line,
+        } satisfies RunEvent);
+      },
+      () => {},
+    ),
+    proc.exited,
+  ]);
+  const exitCode = (await proc.exited) ?? -1;
+  return {
+    status: "succeeded",
+    exitCode,
+    cancelled: cancelled || (signal?.aborted ?? false),
+    stderrTail: stderrBuffer,
+  };
+}
+
+export function reportOutcome(outcome: ProcessOutcome, input: AdapterRunInput): AdapterRunResult {
+  if (outcome.cancelled) {
+    return { status: "cancelled", exitCode: outcome.exitCode, durationMs: 0 };
+  }
+  if (outcome.exitCode !== 0) {
+    input.onEvent({
+      type: "run.failed",
+      runId: input.runId,
+      seq: 0,
+      at: new Date().toISOString(),
+      status: "failed",
+      error: outcome.stderrTail.slice(-2000),
+    });
+    return { status: "failed", exitCode: outcome.exitCode, durationMs: 0 };
+  }
+  return { status: "succeeded", exitCode: outcome.exitCode, durationMs: 0 };
+}

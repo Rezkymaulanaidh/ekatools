@@ -24,6 +24,7 @@ import type {
 } from "@ekatools/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import type { AdaptersResponse } from "./adapters";
 import { apiFetch, getSessionToken } from "./api";
 
 export interface HealthResponse {
@@ -551,6 +552,28 @@ export function useStartRun(projectId: string) {
         queryClient.invalidateQueries({ queryKey: ["board", projectId] }),
       ]);
     },
+  });
+}
+
+export function useAdapters() {
+  return useQuery({
+    queryKey: ["adapters"],
+    queryFn: () => apiFetch<AdaptersResponse>("/adapters"),
+  });
+}
+
+export interface AdapterAckVariables {
+  projectId: string;
+  acknowledged: boolean;
+}
+
+export function useAdapterAck(_projectId: string) {
+  return useMutation({
+    mutationFn: (variables: AdapterAckVariables) =>
+      apiFetch<{ ok: boolean }>(
+        `/projects/${encodeURIComponent(variables.projectId)}/adapter-ack`,
+        { method: "POST", body: { acknowledged: variables.acknowledged } },
+      ),
   });
 }
 

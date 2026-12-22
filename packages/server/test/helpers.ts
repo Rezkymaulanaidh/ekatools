@@ -48,6 +48,7 @@ export interface TestAppOptions {
   fetchImpl?: typeof fetch;
   webDistPath?: string;
   runStarter?: AppOptions["runStarter"];
+  adapterDetector?: AppOptions["adapterDetector"];
 }
 
 export interface TestApp {
@@ -82,6 +83,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     ...(opts.webDistPath ? { webDistPath: opts.webDistPath } : {}),
     ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
+    ...(opts.adapterDetector ? { adapterDetector: opts.adapterDetector } : {}),
   });
 
   return {

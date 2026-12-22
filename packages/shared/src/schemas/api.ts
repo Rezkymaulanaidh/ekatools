@@ -129,6 +129,22 @@ export const listRunsQuerySchema = z.strictObject({
   projectId: z.string().min(1).optional(),
 });
 
+export const adapterInfoSchema = z.object({
+  id: nonEmptyString,
+  binary: nonEmptyString,
+  available: z.boolean(),
+  version: z.string().nullable(),
+  installHint: nonEmptyString,
+});
+
+export const listAdaptersResponseSchema = z.object({
+  adapters: z.array(adapterInfoSchema),
+});
+
+export const adapterAckRequestSchema = z.strictObject({
+  acknowledged: z.boolean(),
+});
+
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 export type PlanRequest = z.infer<typeof planRequestSchema>;
 export type UpdateArtifactRequest = z.infer<typeof updateArtifactRequestSchema>;
@@ -140,6 +156,9 @@ export type UpdateConfigRequest = z.infer<typeof updateConfigRequestSchema>;
 export type PatchProjectRequest = z.infer<typeof patchProjectRequestSchema>;
 export type StartRunRequest = z.infer<typeof startRunRequestSchema>;
 export type ListRunsQuery = z.infer<typeof listRunsQuerySchema>;
+export type AdapterInfoDto = z.infer<typeof adapterInfoSchema>;
+export type ListAdaptersResponse = z.infer<typeof listAdaptersResponseSchema>;
+export type AdapterAckRequest = z.infer<typeof adapterAckRequestSchema>;
 
 export interface StartRunResponse {
   runId: string;

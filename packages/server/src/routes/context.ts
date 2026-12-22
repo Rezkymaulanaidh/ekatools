@@ -1,4 +1,4 @@
-import type { DbHandle, LlmClientFactory } from "@ekatools/core";
+import type { AdapterInfo, DbHandle, LlmClientFactory } from "@ekatools/core";
 import type { RunDto } from "@ekatools/shared";
 
 export type AppDatabase = DbHandle["db"];
@@ -38,4 +38,5 @@ export interface RouteContext {
   version: string;
   runStarter?: RunStarter;
   createRunRecord?: (input: CreateRunRecordInput) => Promise<RunDto>;
+  adapterDetector?: () => Promise<AdapterInfo[]>;
 }

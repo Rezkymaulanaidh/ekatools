@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { listProviderKeyStatus, PROVIDER_SPECS, readProjectConfig } from "@ekatools/core";
+import {
+  detectAllAdapters,
+  listProviderKeyStatus,
+  PROVIDER_SPECS,
+  readProjectConfig,
+} from "@ekatools/core";
 import {
   APP_VERSION,
   type DoctorCheck,
@@ -17,6 +22,15 @@ export interface DoctorOptions {
   env?: Record<string, string | undefined>;
   homeDir?: string;
   fetchImpl?: typeof fetch;
+  adapterDetector?: () => Promise<
+    Array<{
+      id: string;
+      binary: string;
+      available: boolean;
+      version: string | null;
+      installHint: string;
+    }>
+  >;
 }
 
 function firstLine(text: string): string {
@@ -191,6 +205,34 @@ async function checkOllama(fetchImpl: typeof fetch | undefined): Promise<DoctorC
   }
 }
 
+type AdapterStatus = {
+  id: string;
+  binary: string;
+  available: boolean;
+  version: string | null;
+  installHint: string;
+};
+
+function adapterChecks(adapters: AdapterStatus[]): DoctorCheck[] {
+  return adapters.map((adapter) => {
+    if (adapter.available) {
+      return {
+        id: `adapter:${adapter.id}`,
+        label: `Adapter ${adapter.id}`,
+        status: "ok" as const,
+        detail: `${adapter.binary} ${adapter.version ?? "unknown"}`,
+      };
+    }
+    return {
+      id: `adapter:${adapter.id}`,
+      label: `Adapter ${adapter.id}`,
+      status: "warn" as const,
+      detail: `${adapter.binary} not found on PATH`,
+      remediation: `Install ${adapter.id} with \`${adapter.installHint}\`, or use the built-in engine.`,
+    };
+  });
+}
+
 const AGENT_CLIS: Array<{ id: string; command: string }> = [
   { id: "opencode", command: "opencode" },
   { id: "claude", command: "claude" },
@@ -250,6 +292,7 @@ function checkDeployTokens(env: Record<string, string | undefined>): DoctorCheck
 
 export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   const env = opts.env ?? process.env;
+  const adapters = await (opts.adapterDetector ? opts.adapterDetector() : detectAllAdapters());
   const checks: DoctorCheck[] = [
     checkBun(),
     checkGit(),
@@ -257,6 +300,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
     ...checkProviders(opts.projectRoot, env, opts.homeDir),
     await checkOllama(opts.fetchImpl),
     ...checkAgentClis(),
+    ...adapterChecks(adapters),
     checkDeployTokens(env),
   ];
   return {

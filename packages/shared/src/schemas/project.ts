@@ -38,6 +38,7 @@ export const projectConfigSchema = z.strictObject({
     outputDir: z.string().nullable(),
   }),
   contextPolicy: z.enum(["minimal", "standard", "full"]),
+  adapterIsolationAck: z.boolean().optional(),
 });
 
 export type ProjectConfig = z.infer<typeof projectConfigSchema>;

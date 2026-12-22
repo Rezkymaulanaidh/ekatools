@@ -2,6 +2,7 @@
 import { homedir } from "node:os";
 import { APP_VERSION, EkaError } from "@ekatools/shared";
 import { Command, CommanderError } from "commander";
+import { registerAdaptersCommand } from "./commands/adapters";
 import { registerAuditCommand } from "./commands/audit";
 import { registerBoardCommand } from "./commands/board";
 import { registerBuildCommand } from "./commands/build";
@@ -99,6 +100,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerLogsCommand(program, ctx);
   registerReviewCommand(program, ctx);
   registerAuditCommand(program, ctx);
+  registerAdaptersCommand(program, ctx);
 
   try {
     await program.parseAsync(filteredArgv, { from: "user" });

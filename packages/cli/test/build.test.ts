@@ -181,6 +181,41 @@ describe("eka build", () => {
     expect(result.code).not.toBe(0);
     expect(result.stderr).toContain("error");
   });
+
+  it("passes --agent through to the daemon request body", async () => {
+    const seed = await seedProject();
+    const calls: Array<{ url: string; method: string; body: string | undefined }> = [];
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(input),
+        method: init?.method ?? "GET",
+        body: typeof init?.body === "string" ? init.body : undefined,
+      });
+      return new Response(
+        JSON.stringify({
+          runId: "run_1",
+          taskId: "T-01",
+          status: "running",
+          eventsUrl: "/api/runs/run_1/events",
+        }),
+        { status: 202, headers: { "Content-Type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+    const result = await runEka(["build", "T-01", "--agent", "opencode", "--json"], {
+      cwd: seed.dir,
+      homeDir: seed.homeDir,
+      env: {
+        EKA_DAEMON_URL: "http://127.0.0.1:4321",
+        EKA_SESSION_TOKEN: "tok-0123456789",
+      },
+      fetchImpl,
+    });
+    expect(result.code).toBe(0);
+    const runCall = calls.find((call) => call.url.endsWith("/api/tasks/T-01/run"));
+    expect(runCall).toBeDefined();
+    const body = JSON.parse(runCall?.body ?? "{}") as { agent?: string };
+    expect(body.agent).toBe("opencode");
+  });
 });
 
 describe("eka runs", () => {
