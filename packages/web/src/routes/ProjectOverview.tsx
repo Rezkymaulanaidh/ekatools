@@ -163,6 +163,13 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                   </button>
                   <button
                     type="button"
+                    onClick={() => onNavigate(`/p/${selected.id}/deploy`)}
+                    className="eka-button eka-button-secondary"
+                  >
+                    Deploy
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onNavigate(`/p/${selected.id}/tasks`)}
                     className="eka-button eka-button-secondary"
                   >

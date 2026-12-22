@@ -11,7 +11,8 @@ import { createProxyHandler, type PreviewLookup } from "./preview/proxy";
 import { registerAdapterRoutes } from "./routes/adapters";
 import { registerArtifactRoutes } from "./routes/artifacts";
 import { registerConfigRoutes } from "./routes/config";
-import type { PreviewManagerLike, RouteContext } from "./routes/context";
+import type { DeployEngineLike, PreviewManagerLike, RouteContext } from "./routes/context";
+import { registerDeploymentRoutes } from "./routes/deployments";
 import { registerExportRoutes } from "./routes/export";
 import { registerHealthRoutes } from "./routes/health";
 import { registerPlanRoutes } from "./routes/plan";
@@ -39,6 +40,7 @@ export interface AppOptions {
   adapterDetector?: RouteContext["adapterDetector"];
   previewManager?: PreviewManagerLike;
   previewLookup?: PreviewLookup;
+  deployEngine?: DeployEngineLike;
 }
 
 export interface AppHandle {
@@ -75,6 +77,7 @@ export function createApp(opts: AppOptions): AppHandle {
     ...(opts.adapterDetector ? { adapterDetector: opts.adapterDetector } : {}),
     ...(opts.previewManager ? { previewManager: opts.previewManager } : {}),
     ...(opts.previewLookup ? { previewLookup: opts.previewLookup } : {}),
+    ...(opts.deployEngine ? { deployEngine: opts.deployEngine } : {}),
   };
 
   const app = new Hono();
@@ -102,6 +105,7 @@ export function createApp(opts: AppOptions): AppHandle {
   registerProviderRoutes(app, ctx);
   registerExportRoutes(app, ctx);
   if (ctx.previewManager !== undefined) registerPreviewRoutes(app, ctx);
+  if (ctx.deployEngine !== undefined) registerDeploymentRoutes(app, ctx);
 
   const previewProxyHandler = createProxyHandler({
     token: opts.token,

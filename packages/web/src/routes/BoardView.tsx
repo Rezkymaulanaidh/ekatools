@@ -138,6 +138,13 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
           >
             Open plan
           </button>
+          <button
+            type="button"
+            onClick={() => onNavigate(`/p/${projectId}/deploy`)}
+            className="eka-button eka-button-secondary"
+          >
+            Deploy
+          </button>
         </div>
       </header>
 

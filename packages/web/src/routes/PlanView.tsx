@@ -332,6 +332,13 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
           </button>
           <button
             type="button"
+            onClick={() => onNavigate(`/p/${projectId}/deploy`)}
+            className="eka-button eka-button-secondary"
+          >
+            Deploy
+          </button>
+          <button
+            type="button"
             onClick={() => void generate()}
             disabled={plan.isPending}
             className="eka-button eka-button-primary"

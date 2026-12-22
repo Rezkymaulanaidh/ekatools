@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Stub Vercel CLI. Realistic-enough output for offline deploy tests.
+#   FAIL_UPLOAD=1  exit 1 after a partial log
+#   TOKEN_ECHO=1   print the token to prove log redaction
+set -euo pipefail
+
+if [ "$#" -gt 0 ] && { [ "$1" = "--version" ] || [ "$1" = "version" ]; }; then
+  echo "Vercel CLI 41.2.0"
+  exit 0
+fi
+if [ "$#" -gt 0 ] && [ "$1" = "whoami" ]; then
+  echo "fixture-user"
+  exit 0
+fi
+
+echo "Vercel CLI 41.2.0"
+echo "Retrieving project…"
+if [ "${TOKEN_ECHO:-0}" = "1" ]; then
+  echo "Using token: ${VERCEL_TOKEN:-}"
+fi
+if [ "${FAIL_UPLOAD:-0}" = "1" ]; then
+  echo "Error: Upload failed (simulated, FAIL_UPLOAD=1)"
+  exit 1
+fi
+echo "Uploading [==========] 4/4 files"
+echo "Inspecting deployment…"
+echo "Production: https://deploy-app-abc123.vercel.app"
+echo "Deployment id: dpl_abc123vercel"

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Stub Netlify CLI. Realistic-enough output for offline deploy tests.
+#   FAIL_UPLOAD=1  exit 1 after a partial log
+#   TOKEN_ECHO=1   print the token to prove log redaction
+set -euo pipefail
+
+if [ "$#" -gt 0 ] && { [ "$1" = "--version" ] || [ "$1" = "version" ]; }; then
+  echo "netlify-cli/19.3.0 linux-x64 node-v22.0.0"
+  exit 0
+fi
+if [ "$#" -gt 0 ] && [ "$1" = "status" ]; then
+  echo "Current user: fixture-user"
+  exit 0
+fi
+
+echo "Netlify Build"
+echo "Deploying to site"
+if [ "${TOKEN_ECHO:-0}" = "1" ]; then
+  echo "Using token: ${NETLIFY_AUTH_TOKEN:-}"
+fi
+if [ "${FAIL_UPLOAD:-0}" = "1" ]; then
+  echo "Error: Deploy failed (simulated, FAIL_UPLOAD=1)"
+  exit 1
+fi
+echo "Deploying files: 4 total, 0.1 MB"
+echo "Website URL: https://deploy-app-abc123.netlify.app"
+echo "Deploy ID: 65f0abc123netlify"

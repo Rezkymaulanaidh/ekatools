@@ -4,9 +4,14 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   createDb,
+  DeployEngine,
+  deleteEnvVar as deleteEnvVarRecord,
+  type EnvVarRecord,
   type LlmClientFactory,
+  listEnvVars as listEnvVarsRecords,
   PreviewManager,
   runMigrations,
+  setEnvVar as setEnvVarRecord,
   writeEnvVars,
 } from "@ekatools/core";
 import { DEFAULT_PORT, EKATOOLS_DIR, EkaError, SESSION_TOKEN_ENV } from "@ekatools/shared";
@@ -69,6 +74,36 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
   });
   await previewManager.start();
 
+  const deployEngine = new DeployEngine({
+    db: previewDb,
+    projectRoot,
+    ...(opts.homeDir !== undefined ? { homeDir: opts.homeDir } : {}),
+    ...(opts.fetchImpl !== undefined ? { fetchImpl: opts.fetchImpl } : {}),
+  });
+  const toDeployDto = (record: DeployRecordShape) => ({
+    id: record.id,
+    projectId: record.projectId,
+    provider: record.provider,
+    environment: record.environment,
+    branch: record.branch,
+    commitSha: record.commitSha,
+    url: record.url,
+    providerId: record.providerId,
+    status: record.status,
+    logPath: record.logPath,
+    createdAt: record.createdAt,
+    finishedAt: record.finishedAt,
+  });
+  type DeployRecordShape = NonNullable<Awaited<ReturnType<typeof deployEngine.getDeployment>>>;
+  const toEnvVarDto = (record: EnvVarRecord) => ({
+    id: record.id,
+    key: record.key,
+    provider: record.provider,
+    environment: record.environment,
+    maskedValue: record.maskedValue,
+    updatedAt: record.updatedAt,
+  });
+
   const appHandle = createApp({
     projectRoot,
     token,
@@ -125,6 +160,101 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
             lastActivityAt: session.startedAt,
           })),
       log: (id, lines) => previewManager.log(id, lines),
+    },
+    deployEngine: {
+      preflight: async (input) => {
+        const result = await deployEngine.preflight({
+          projectId: input.projectId,
+          provider: input.provider,
+          environment: input.environment ?? "production",
+          ...(input.branch !== undefined ? { branch: input.branch } : {}),
+          ...(input.commitSha !== undefined ? { commitSha: input.commitSha } : {}),
+        });
+        return {
+          provider: result.provider,
+          tokenPresent: result.tokenPresent,
+          tokenMasked: result.tokenMasked,
+          cliAvailable: result.cliAvailable,
+          branch: result.branch,
+          commitSha: result.commitSha,
+          buildCommand: result.buildCommand,
+          outputDir: result.outputDir,
+          missingEnvKeys: result.missingEnvKeys,
+          dirtyTree: result.dirtyTree,
+          warnings: result.warnings,
+        };
+      },
+      deploy: (input, emit) => {
+        const deploymentPromise = deployEngine.deploy({
+          projectId: input.projectId,
+          provider: input.provider,
+          environment: input.environment ?? "production",
+          confirm: true,
+          ...(input.branch !== undefined ? { branch: input.branch } : {}),
+          ...(input.commitSha !== undefined ? { commitSha: input.commitSha } : {}),
+          ...(input.buildCommand !== undefined ? { buildCommand: input.buildCommand } : {}),
+          ...(input.outputDir !== undefined ? { outputDir: input.outputDir } : {}),
+          emit: (line) =>
+            emit({
+              type: "deploy.log",
+              deploymentId: "",
+              line: line.text,
+              at: new Date().toISOString(),
+            }),
+        });
+        void deploymentPromise.then((record) => {
+          emit({
+            type: "deploy.status",
+            deploymentId: record.id,
+            status: record.status,
+            at: new Date().toISOString(),
+          });
+        });
+        return deploymentPromise.then(toDeployDto);
+      },
+      getDeployment: async (id) => {
+        const record = await deployEngine.getDeployment(id);
+        return record === null ? undefined : toDeployDto(record);
+      },
+      listDeployments: async (query) => {
+        const records = await deployEngine.listDeployments(
+          query?.projectId ?? opts.projectId ?? "default",
+        );
+        return records.map(toDeployDto);
+      },
+      cancelDeployment: async (id) => {
+        deployEngine.cancelDeployment(id);
+        const record = await deployEngine.getDeployment(id);
+        if (record === null) throw new Error(`Deployment ${id} not found`);
+        return toDeployDto(record);
+      },
+      rollbackDeployment: async (id) => {
+        const record = await deployEngine.rollbackDeployment(id, {
+          projectId: opts.projectId ?? "default",
+          confirm: true,
+        });
+        if (record === null) throw new Error(`Rollback of ${id} failed`);
+        return toDeployDto(record);
+      },
+      setEnvVar: async (input) => {
+        const record = await setEnvVarRecord(
+          previewDb.db,
+          {
+            projectId: input.projectId,
+            key: input.key,
+            value: input.value,
+            ...(input.provider !== undefined ? { provider: input.provider } : {}),
+            ...(input.environment !== undefined ? { environment: input.environment } : {}),
+          },
+          opts.homeDir !== undefined ? { homeDir: opts.homeDir } : undefined,
+        );
+        return toEnvVarDto(record);
+      },
+      listEnvVars: async (projectId) => {
+        const records = await listEnvVarsRecords(previewDb.db, projectId);
+        return records.map(toEnvVarDto);
+      },
+      deleteEnvVar: (id) => deleteEnvVarRecord(previewDb.db, id),
     },
     previewLookup: (previewId: string) => {
       const session = previewManager.get(previewId);

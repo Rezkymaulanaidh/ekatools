@@ -4,7 +4,11 @@ import type {
   ArtifactDto,
   ArtifactVersionMeta,
   AuditEventDto,
+  DeploymentDto,
+  DeployPreflightDto,
+  DeployProvider,
   DetectionReport,
+  EnvVarDto,
   ExportResult,
   PlanResult,
   ProjectConfig,
@@ -15,6 +19,7 @@ import type {
   RequestChangesResponse,
   RunDto,
   RunEvent,
+  StartDeploymentResponse,
   StartRunRequest,
   StartRunResponse,
   StartTaskResponse,
@@ -26,6 +31,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { AdaptersResponse } from "./adapters";
 import { ApiError, apiFetch, getSessionToken } from "./api";
+import type { DeployEnvironment } from "./deploy";
 
 export interface HealthResponse {
   status: "ok";
@@ -606,10 +612,47 @@ export interface PreviewResponse {
   preview: PreviewDto;
 }
 
-export interface StartPreviewVariables {
-  taskId: string;
-  request?: { command?: string; installFirst?: boolean };
+export interface DeployStatusEvent {
+  type: "deploy.status";
+  deploymentId: string;
+  status: "queued" | "building" | "ready" | "failed" | "cancelled";
+  at: string;
 }
+
+export interface DeployLogEvent {
+  type: "deploy.log";
+  deploymentId: string;
+  line: string;
+  at: string;
+}
+
+export type DeployEvent = DeployLogEvent | DeployStatusEvent;
+
+export interface DeployLogLine {
+  text: string;
+  at: string;
+  id: number;
+}
+
+export interface DeployEventsState {
+  lines: DeployLogLine[];
+  status: "connecting" | "live" | "done" | "error";
+  error: string | null;
+}
+
+export interface DeploymentsResponse {
+  deployments: DeploymentDto[];
+}
+
+export interface DeploymentResponse {
+  deployment: DeploymentDto;
+}
+
+const TERMINAL_STATUSES: ReadonlySet<DeployStatusEvent["status"]> = new Set([
+  "ready",
+  "failed",
+  "cancelled",
+]);
 
 const PREVIEW_POLL_MS = 3000;
 
@@ -626,6 +669,11 @@ export function usePreviews(taskId: string | null | undefined) {
     queryFn: () => apiFetch<PreviewsResponse>(`/previews?taskId=${encodeURIComponent(id)}`),
     enabled,
   });
+}
+
+export interface StartPreviewVariables {
+  taskId: string;
+  request?: { command?: string; installFirst?: boolean };
 }
 
 export function useStartPreview(taskId: string) {
@@ -652,6 +700,283 @@ export function useStopPreview() {
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["previews"] });
+    },
+  });
+}
+
+const DEPLOY_POLL_MS = 3000;
+
+export function useDeployments(projectId: string | null | undefined) {
+  const id = projectId ?? "";
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["deployments", id],
+    queryFn: () =>
+      apiFetch<DeploymentsResponse>(`/deployments?projectId=${encodeURIComponent(id)}`),
+    enabled,
+  });
+}
+
+export function useDeployment(deploymentId: string | null | undefined) {
+  const id = deploymentId ?? "";
+  const enabled = Boolean(deploymentId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["deployment", id],
+    queryFn: () => apiFetch<DeploymentResponse>(`/deployments/${encodeURIComponent(id)}`),
+    enabled,
+    refetchInterval: (query) => {
+      const status = query.state.data?.deployment.status;
+      return status === "queued" || status === "building" ? DEPLOY_POLL_MS : false;
+    },
+  });
+}
+
+export function useDeployPreflight(projectId: string, provider: DeployProvider) {
+  const enabled = getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["deploy-preflight", projectId, provider],
+    queryFn: () =>
+      apiFetch<DeployPreflightDto>(
+        `/projects/${encodeURIComponent(projectId)}/deploy/preflight?provider=${provider}`,
+      ),
+    enabled,
+  });
+}
+
+export interface StartDeploymentVariables {
+  provider: DeployProvider;
+  environment?: DeployEnvironment;
+  confirm: boolean;
+}
+
+export function useStartDeployment(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: StartDeploymentVariables) =>
+      apiFetch<StartDeploymentResponse>(`/projects/${encodeURIComponent(projectId)}/deployments`, {
+        method: "POST",
+        body: variables,
+      }),
+    onSuccess: async (data) => {
+      queryClient.setQueryData(["deployment", data.deployment.id], data);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["deployments", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["deploy-preflight", projectId] }),
+      ]);
+    },
+  });
+}
+
+export function useCancelDeployment(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (deploymentId: string) =>
+      apiFetch<DeploymentResponse>(`/deployments/${encodeURIComponent(deploymentId)}/cancel`, {
+        method: "POST",
+        body: {},
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["deployments", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["deployment"] }),
+      ]);
+    },
+  });
+}
+
+export function useRollbackDeployment(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (deploymentId: string) =>
+      apiFetch<DeploymentResponse>(`/deployments/${encodeURIComponent(deploymentId)}/rollback`, {
+        method: "POST",
+        body: { confirm: true },
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["deployments", projectId] });
+    },
+  });
+}
+
+export function useDeployLog(
+  deploymentId: string | null | undefined,
+  refetchInterval: number | false = false,
+) {
+  const id = deploymentId ?? "";
+  const enabled = Boolean(deploymentId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["deploy-log", id],
+    queryFn: async () => {
+      const token = getSessionToken();
+      const response = await fetch(`/api/deployments/${encodeURIComponent(id)}/log`, {
+        headers: token !== null ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        throw new ApiError(`Deploy log failed with status ${response.status}`, {
+          code: `HTTP_${response.status}`,
+          status: response.status,
+        });
+      }
+      return response.text();
+    },
+    enabled,
+    refetchInterval,
+  });
+}
+
+/** Splits a stored deploy log into lines, dropping the trailing newline. */
+export function logTextToLines(text: string | undefined): string[] {
+  if (text === undefined || text.length === 0) return [];
+  const lines = text.split("\n");
+  if (lines[lines.length - 1] === "") lines.pop();
+  return lines;
+}
+
+/**
+ * Streams `deploy.log` / `deploy.status` SSE frames while a deployment runs.
+ * The terminal status closes the stream; `useDeployLog` remains the source of
+ * the full persisted log afterwards (and the fallback when SSE is unavailable).
+ */
+export function useDeployEvents(deploymentId: string | null | undefined): DeployEventsState {
+  const id = deploymentId ?? "";
+  const enabled = Boolean(deploymentId) && getSessionToken() !== null;
+  const [state, setState] = useState<DeployEventsState>({
+    lines: [],
+    status: enabled ? "connecting" : "done",
+    error: null,
+  });
+
+  useEffect(() => {
+    if (!enabled || id.length === 0) {
+      setState({ lines: [], status: "done", error: null });
+      return;
+    }
+    const controller = new AbortController();
+    let buffer = "";
+    let cancelled = false;
+    let lineId = 0;
+
+    const run = async () => {
+      try {
+        const token = getSessionToken();
+        const response = await fetch(`/api/deployments/${encodeURIComponent(id)}/events`, {
+          headers: token !== null ? { Authorization: `Bearer ${token}` } : {},
+          signal: controller.signal,
+        });
+        if (!response.ok || response.body === null) {
+          setState({
+            lines: [],
+            status: "error",
+            error: `Deploy stream failed with status ${response.status}`,
+          });
+          return;
+        }
+        setState((prev) => ({ ...prev, status: "live" }));
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done || cancelled) break;
+          buffer += decoder.decode(value, { stream: true });
+          const { frames, rest } = parseSseChunk(buffer);
+          buffer = rest;
+          if (frames.length === 0) continue;
+          const newLines: DeployLogLine[] = [];
+          let terminal = false;
+          for (const frame of frames) {
+            try {
+              const parsed = JSON.parse(frame.data) as DeployEvent;
+              if (parsed.type === "deploy.log") {
+                lineId += 1;
+                newLines.push({ text: parsed.line, at: parsed.at, id: lineId });
+              } else if (TERMINAL_STATUSES.has(parsed.status)) {
+                terminal = true;
+              }
+            } catch {
+              // Skip malformed frames; the server controls the format.
+            }
+          }
+          setState((prev) => ({
+            lines: newLines.length > 0 ? [...prev.lines, ...newLines] : prev.lines,
+            status: terminal ? "done" : "live",
+            error: null,
+          }));
+          if (terminal) {
+            controller.abort();
+            break;
+          }
+        }
+        if (!cancelled) {
+          setState((prev) => (prev.status === "live" ? { ...prev, status: "done" } : prev));
+        }
+      } catch (error) {
+        if (!cancelled && !(error instanceof DOMException && error.name === "AbortError")) {
+          setState({
+            lines: [],
+            status: "error",
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    };
+
+    void run();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [enabled, id]);
+
+  return state;
+}
+
+export interface EnvVarsResponse {
+  envVars: EnvVarDto[];
+}
+
+export function useEnvVars(projectId: string | null | undefined) {
+  const id = projectId ?? "";
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["env-vars", id],
+    queryFn: () => apiFetch<EnvVarsResponse>(`/projects/${encodeURIComponent(id)}/env-vars`),
+    enabled,
+  });
+}
+
+export interface SetEnvVarVariables {
+  key: string;
+  value: string;
+  provider?: DeployProvider;
+  environment?: DeployEnvironment;
+}
+
+export function useSetEnvVar(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: SetEnvVarVariables) =>
+      apiFetch<{ envVar: EnvVarDto }>(`/projects/${encodeURIComponent(projectId)}/env-vars`, {
+        method: "PUT",
+        body: variables,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["env-vars", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["deploy-preflight", projectId] }),
+      ]);
+    },
+  });
+}
+
+export function useDeleteEnvVar(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (envVarId: string) =>
+      apiFetch<undefined>(`/api/env-vars/${encodeURIComponent(envVarId)}`, {
+        method: "DELETE",
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["env-vars", projectId] });
     },
   });
 }

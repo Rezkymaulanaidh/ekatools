@@ -1,4 +1,9 @@
-import type { StartPreviewRequest, StartRunRequest } from "@ekatools/shared";
+import type {
+  SetEnvVarRequest,
+  StartDeploymentRequest,
+  StartPreviewRequest,
+  StartRunRequest,
+} from "@ekatools/shared";
 import { CSRF_COOKIE, CSRF_HEADER, SESSION_TOKEN_ENV } from "@ekatools/shared";
 
 export interface ApiRequestLike {
@@ -174,6 +179,101 @@ export class ApiClient {
       ...(signal !== undefined ? { signal } : {}),
     });
   }
+
+  deployPreflight(projectId: string, provider: string): Promise<DeployPreflightDtoLike> {
+    return this.request<DeployPreflightDtoLike>(
+      `/api/projects/${encodeURIComponent(projectId)}/deploy/preflight?provider=${encodeURIComponent(provider)}`,
+    );
+  }
+
+  startDeployment(
+    projectId: string,
+    request: StartDeploymentRequest,
+  ): Promise<StartDeploymentResponse> {
+    return this.request<StartDeploymentResponse>(
+      `/api/projects/${encodeURIComponent(projectId)}/deployments`,
+      { method: "POST", body: request },
+    );
+  }
+
+  async listDeployments(projectId?: string): Promise<{ deployments: DeploymentDtoLike[] }> {
+    const query = projectId !== undefined ? `?projectId=${encodeURIComponent(projectId)}` : "";
+    return this.request<{ deployments: DeploymentDtoLike[] }>(`/api/deployments${query}`);
+  }
+
+  getDeployment(deploymentId: string): Promise<{ deployment: DeploymentDtoLike }> {
+    return this.request<{ deployment: DeploymentDtoLike }>(
+      `/api/deployments/${encodeURIComponent(deploymentId)}`,
+    );
+  }
+
+  async deploymentLog(deploymentId: string, lines?: string): Promise<string> {
+    const headers = buildHeaders(this.csrfToken, "GET");
+    headers.Authorization = `Bearer ${this.token}`;
+    const query = lines !== undefined ? `?lines=${encodeURIComponent(lines)}` : "";
+    const response = await this.fetchImpl(
+      `${this.baseUrl}/api/deployments/${encodeURIComponent(deploymentId)}/log${query}`,
+      { method: "GET", headers },
+    );
+    if (!response.ok) {
+      await throwFromResponse(response);
+    }
+    return response.text();
+  }
+
+  streamDeploymentEvents(deploymentId: string, signal?: AbortSignal): Promise<Response> {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.token}`,
+      Accept: "text/event-stream",
+    };
+    return this.fetchImpl(
+      `${this.baseUrl}/api/deployments/${encodeURIComponent(deploymentId)}/events`,
+      {
+        method: "GET",
+        headers,
+        ...(signal !== undefined ? { signal } : {}),
+      },
+    );
+  }
+
+  cancelDeployment(deploymentId: string): Promise<{ deployment: DeploymentDtoLike }> {
+    return this.request<{ deployment: DeploymentDtoLike }>(
+      `/api/deployments/${encodeURIComponent(deploymentId)}/cancel`,
+      { method: "POST", body: {} },
+    );
+  }
+
+  rollbackDeployment(deploymentId: string): Promise<{ deployment: DeploymentDtoLike }> {
+    return this.request<{ deployment: DeploymentDtoLike }>(
+      `/api/deployments/${encodeURIComponent(deploymentId)}/rollback`,
+      { method: "POST", body: {} },
+    );
+  }
+
+  listEnvVars(projectId: string): Promise<{ envVars: EnvVarDtoLike[] }> {
+    return this.request<{ envVars: EnvVarDtoLike[] }>(
+      `/api/projects/${encodeURIComponent(projectId)}/env-vars`,
+    );
+  }
+
+  setEnvVar(projectId: string, request: SetEnvVarRequest): Promise<{ envVar: EnvVarDtoLike }> {
+    return this.request<{ envVar: EnvVarDtoLike }>(
+      `/api/projects/${encodeURIComponent(projectId)}/env-vars`,
+      { method: "PUT", body: request },
+    );
+  }
+
+  async deleteEnvVar(envVarId: string): Promise<void> {
+    const headers = buildHeaders(this.csrfToken, "DELETE");
+    headers.Authorization = `Bearer ${this.token}`;
+    const response = await this.fetchImpl(
+      `${this.baseUrl}/api/env-vars/${encodeURIComponent(envVarId)}`,
+      { method: "DELETE", headers },
+    );
+    if (!response.ok && response.status !== 204) {
+      await throwFromResponse(response);
+    }
+  }
 }
 
 export interface StartRunResponse {
@@ -181,6 +281,48 @@ export interface StartRunResponse {
   taskId: string;
   status: string;
   eventsUrl: string;
+}
+
+export interface DeploymentDtoLike {
+  id: string;
+  projectId: string;
+  provider: string;
+  environment: string;
+  branch: string;
+  commitSha: string;
+  url: string | null;
+  providerId: string | null;
+  status: "queued" | "building" | "ready" | "failed" | "cancelled";
+  logPath: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface StartDeploymentResponse {
+  deployment: DeploymentDtoLike;
+}
+
+export interface DeployPreflightDtoLike {
+  provider: string;
+  tokenPresent: boolean;
+  tokenMasked: string | null;
+  cliAvailable: boolean;
+  branch: string;
+  commitSha: string;
+  buildCommand: string[];
+  outputDir: string;
+  missingEnvKeys: string[];
+  dirtyTree: boolean;
+  warnings: string[];
+}
+
+export interface EnvVarDtoLike {
+  id: string;
+  key: string;
+  provider: string | null;
+  environment: string | null;
+  maskedValue: string;
+  updatedAt: string;
 }
 
 export interface AdapterDtoLike {

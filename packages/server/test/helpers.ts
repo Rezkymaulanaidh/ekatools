@@ -50,6 +50,7 @@ export interface TestAppOptions {
   runStarter?: AppOptions["runStarter"];
   adapterDetector?: AppOptions["adapterDetector"];
   previewManager?: AppOptions["previewManager"];
+  deployEngine?: AppOptions["deployEngine"];
 }
 
 export interface TestApp {
@@ -86,6 +87,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
     ...(opts.adapterDetector ? { adapterDetector: opts.adapterDetector } : {}),
     ...(opts.previewManager ? { previewManager: opts.previewManager } : {}),
+    ...(opts.deployEngine ? { deployEngine: opts.deployEngine } : {}),
   });
 
   return {

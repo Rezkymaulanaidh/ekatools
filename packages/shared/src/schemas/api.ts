@@ -167,6 +167,79 @@ export const listPreviewsQuerySchema = z.strictObject({
   taskId: z.string().min(1).optional(),
 });
 
+export const deployProviderSchema = z.enum(["vercel", "netlify", "cloudflare"]);
+
+export const deploymentStatusSchema = z.enum([
+  "queued",
+  "building",
+  "ready",
+  "failed",
+  "cancelled",
+]);
+
+export const deploymentDtoSchema = z.strictObject({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  provider: deployProviderSchema,
+  environment: z.string().min(1),
+  branch: z.string().min(1),
+  commitSha: z.string().min(1),
+  url: z.string().min(1).nullable(),
+  providerId: z.string().min(1).nullable(),
+  status: deploymentStatusSchema,
+  logPath: z.string().min(1).nullable(),
+  createdAt: z.string().min(1),
+  finishedAt: z.string().min(1).nullable(),
+});
+
+export const deployPreflightDtoSchema = z.strictObject({
+  provider: deployProviderSchema,
+  tokenPresent: z.boolean(),
+  tokenMasked: z.string().nullable(),
+  cliAvailable: z.boolean(),
+  branch: z.string().min(1),
+  commitSha: z.string().min(1),
+  buildCommand: z.array(z.string().min(1)),
+  outputDir: z.string().min(1),
+  missingEnvKeys: z.array(z.string().min(1)),
+  dirtyTree: z.boolean(),
+  warnings: z.array(z.string().min(1)),
+});
+
+export const startDeploymentRequestSchema = z.strictObject({
+  provider: deployProviderSchema,
+  environment: z.enum(["production", "preview", "development"]).optional(),
+  branch: z.string().min(1).optional(),
+  commitSha: z.string().min(1).optional(),
+  buildCommand: z.array(z.string().min(1)).optional(),
+  outputDir: z.string().min(1).optional(),
+  confirm: z.boolean(),
+});
+
+export const envVarDtoSchema = z.strictObject({
+  id: z.string().min(1),
+  key: z.string().min(1),
+  provider: z.string().min(1).nullable(),
+  environment: z.string().min(1).nullable(),
+  maskedValue: z.string().min(1),
+  updatedAt: z.string().min(1),
+});
+
+export const setEnvVarRequestSchema = z.strictObject({
+  key: nonEmptyString,
+  value: z.string(),
+  provider: nonEmptyString.optional(),
+  environment: z.enum(["production", "preview", "development"]).optional(),
+});
+
+export const rollbackDeploymentRequestSchema = z.strictObject({
+  confirm: z.boolean(),
+});
+
+export interface StartDeploymentResponse {
+  deployment: DeploymentDto;
+}
+
 export interface StartPreviewResponse {
   preview: PreviewDto;
 }
@@ -175,6 +248,15 @@ export type StartPreviewRequest = z.infer<typeof startPreviewRequestSchema>;
 export type PreviewStatus = z.infer<typeof previewStatusSchema>;
 export type PreviewDto = z.infer<typeof previewDtoSchema>;
 export type ListPreviewsQuery = z.infer<typeof listPreviewsQuerySchema>;
+
+export type DeployProvider = z.infer<typeof deployProviderSchema>;
+export type DeploymentStatus = z.infer<typeof deploymentStatusSchema>;
+export type DeploymentDto = z.infer<typeof deploymentDtoSchema>;
+export type DeployPreflightDto = z.infer<typeof deployPreflightDtoSchema>;
+export type StartDeploymentRequest = z.infer<typeof startDeploymentRequestSchema>;
+export type RollbackDeploymentRequest = z.infer<typeof rollbackDeploymentRequestSchema>;
+export type EnvVarDto = z.infer<typeof envVarDtoSchema>;
+export type SetEnvVarRequest = z.infer<typeof setEnvVarRequestSchema>;
 
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 export type PlanRequest = z.infer<typeof planRequestSchema>;

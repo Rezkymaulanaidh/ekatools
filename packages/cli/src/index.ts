@@ -7,7 +7,9 @@ import { registerAuditCommand } from "./commands/audit";
 import { registerBoardCommand } from "./commands/board";
 import { registerBuildCommand } from "./commands/build";
 import { registerConfigCommand } from "./commands/config";
+import { registerDeployCommand } from "./commands/deploy";
 import { registerDoctorCommand } from "./commands/doctor";
+import { registerEnvCommand } from "./commands/env";
 import { registerExportCommand } from "./commands/export";
 import { registerInitCommand } from "./commands/init";
 import { registerLogsCommand } from "./commands/logs";
@@ -103,6 +105,8 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerAuditCommand(program, ctx);
   registerAdaptersCommand(program, ctx);
   registerPreviewCommand(program, ctx);
+  registerDeployCommand(program, ctx);
+  registerEnvCommand(program, ctx);
 
   try {
     await program.parseAsync(filteredArgv, { from: "user" });
