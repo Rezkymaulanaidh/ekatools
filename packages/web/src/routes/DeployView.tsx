@@ -421,6 +421,7 @@ export function DeployView({ projectId, onNavigate }: DeployViewProps) {
   const [environment, setEnvironment] = useState<DeployEnvironment>("production");
   const [confirmed, setConfirmed] = useState(false);
   const [rollbackTarget, setRollbackTarget] = useState<DeploymentDto | null>(null);
+  const [startedId, setStartedId] = useState<string | null>(null);
 
   const preflight = useDeployPreflight(projectId, provider);
   const deployments = useDeployments(projectId);
@@ -432,8 +433,12 @@ export function DeployView({ projectId, onNavigate }: DeployViewProps) {
   const active = history.find(
     (deployment) => deployment.status === "queued" || deployment.status === "building",
   );
-  const detail = useDeployment(active?.id ?? null);
-  const current = detail.data?.deployment ?? active ?? history[0];
+  const focusId = active?.id ?? startedId;
+  const detail = useDeployment(focusId ?? null);
+  const current =
+    detail.data?.deployment ??
+    history.find((deployment) => deployment.id === focusId) ??
+    history[0];
   const events = useDeployEvents(current?.id ?? null);
   const deployLog = useDeployLog(
     events.status === "done" || events.status === "error" ? (current?.id ?? null) : null,
@@ -456,7 +461,12 @@ export function DeployView({ projectId, onNavigate }: DeployViewProps) {
   const deploy = async () => {
     if (!confirmed) return;
     try {
-      await startDeployment.mutateAsync({ provider, environment, confirm: true });
+      const result = await startDeployment.mutateAsync({
+        provider,
+        environment,
+        confirm: true,
+      });
+      setStartedId(result.deployment.id);
       setConfirmed(false);
     } catch {
       // Rendered through ErrorBanner.
