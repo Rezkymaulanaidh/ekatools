@@ -3,25 +3,17 @@ import { EkaError } from "@ekatools/shared";
 import type { Command } from "commander";
 import { type CliContext, writeHuman, writeJson } from "../context";
 import { openProjectContext } from "../project";
+import { formatRunsTable, type RunTableRow } from "../render/runs";
 
-interface RunsOptions {
+export interface RunsOptions {
   taskId?: string;
-}
-
-export function formatRunsHuman(
-  runs: Array<{ id: string; taskId: string; status: string; agent: string; createdAt: string }>,
-): string {
-  if (runs.length === 0) return "No runs recorded yet.";
-  return runs
-    .map((run) => `${run.id}  ${run.taskId}  ${run.status}  ${run.agent}  ${run.createdAt}`)
-    .join("\n");
 }
 
 export function registerRunsCommand(program: Command, ctx: CliContext): void {
   program
     .command("runs [taskId]")
     .description("List runs, optionally filtered by task")
-    .action(async (taskId: string | undefined) => {
+    .action(async (taskId: string | undefined, _opts: RunsOptions) => {
       const opened = openProjectContext(ctx);
       try {
         const db = opened.project.dbHandle.db;
@@ -36,8 +28,20 @@ export function registerRunsCommand(program: Command, ctx: CliContext): void {
         const runs = await listRuns(db, ...(taskId !== undefined ? [{ taskId }] : []));
         if (ctx.json) {
           writeJson(ctx, { runs });
+        } else if (runs.length === 0) {
+          writeHuman(ctx, "No runs yet. Start one with `eka build <taskId>`.");
         } else {
-          writeHuman(ctx, formatRunsHuman(runs));
+          const rows: RunTableRow[] = runs.map((run) => ({
+            id: run.id,
+            taskId: run.taskId,
+            agent: run.agent,
+            status: run.status,
+            steps: run.steps,
+            promptTokens: run.promptTokens,
+            outputTokens: run.outputTokens,
+            finishedAt: run.finishedAt,
+          }));
+          writeHuman(ctx, formatRunsTable(rows));
         }
       } finally {
         opened.close();

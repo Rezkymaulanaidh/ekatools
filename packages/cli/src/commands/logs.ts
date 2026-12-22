@@ -4,16 +4,16 @@ import type { Command } from "commander";
 import pc from "picocolors";
 import { type CliContext, writeHuman, writeJson } from "../context";
 import { openProjectContext } from "../project";
-import { eventStepLine } from "./build";
+import { stepLine } from "./build";
 
-interface LogsOptions {
+export interface LogsOptions {
   follow?: boolean;
 }
 
 export function formatLogsHuman(events: RunEvent[]): string {
   const lines: string[] = [];
   for (const event of events) {
-    const step = eventStepLine(event);
+    const step = stepLine(event);
     if (step !== null) {
       lines.push(pc.dim(step));
     } else if (event.type === "run.started") {
@@ -30,6 +30,8 @@ export function formatLogsHuman(events: RunEvent[]): string {
       lines.push(pc.red(`✗ Run failed — ${event.error}`));
     } else if (event.type === "run.cancelled") {
       lines.push(pc.yellow("Run cancelled"));
+    } else if (event.type === "command.output") {
+      lines.push(pc.dim(`[${event.stream}] ${event.chunk}`));
     }
   }
   return lines.length > 0 ? lines.join("\n") : "No events recorded yet.";

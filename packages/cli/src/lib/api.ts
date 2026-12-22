@@ -1,5 +1,5 @@
-import { CSRF_COOKIE, CSRF_HEADER, SESSION_TOKEN_ENV } from "@ekatools/shared";
 import type { StartRunRequest } from "@ekatools/shared";
+import { CSRF_COOKIE, CSRF_HEADER, SESSION_TOKEN_ENV } from "@ekatools/shared";
 
 export interface ApiRequestLike {
   url: string;
@@ -63,7 +63,10 @@ export class ApiClient {
     this.fetchImpl = opts.fetchImpl ?? fetch;
   }
 
-  private async request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  private async request<T>(
+    path: string,
+    init: { method?: string; body?: unknown } = {},
+  ): Promise<T> {
     const method = init.method ?? "GET";
     const headers = buildHeaders(this.csrfToken, method);
     headers.Authorization = `Bearer ${this.token}`;
@@ -110,10 +113,11 @@ export class ApiClient {
       Authorization: `Bearer ${this.token}`,
       Accept: "text/event-stream",
     };
-    return this.fetchImpl(
-      `${this.baseUrl}/api/runs/${encodeURIComponent(runId)}/events`,
-      { method: "GET", headers, ...(signal !== undefined ? { signal } : {}) },
-    );
+    return this.fetchImpl(`${this.baseUrl}/api/runs/${encodeURIComponent(runId)}/events`, {
+      method: "GET",
+      headers,
+      ...(signal !== undefined ? { signal } : {}),
+    });
   }
 }
 
@@ -167,6 +171,10 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new ApiError("Server returned an invalid JSON response", "INVALID_RESPONSE", response.status);
+    throw new ApiError(
+      "Server returned an invalid JSON response",
+      "INVALID_RESPONSE",
+      response.status,
+    );
   }
 }

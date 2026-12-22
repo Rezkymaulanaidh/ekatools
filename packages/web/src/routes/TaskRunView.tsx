@@ -47,16 +47,6 @@ function describeEvent(event: RunEvent): { label: string; detail: string | null 
       return { label: `failed ${event.status}`, detail: event.error };
     case "run.cancelled":
       return { label: "cancelled", detail: event.reason ?? null };
-    default:
-      return { label: "event", detail: null };
-  }
-}
-
-function describeEventSafe(event: RunEvent): { label: string; detail: string | null } {
-  try {
-    return describeEvent(event);
-  } catch {
-    return { label: "event", detail: null };
   }
 }
 

@@ -240,7 +240,9 @@ describe("run routes", () => {
       let text = "";
       const deadline = Date.now() + 2000;
       while (Date.now() < deadline) {
-        const { value, done } = await reader!.read();
+        const chunk = await reader?.read();
+        if (chunk === undefined) break;
+        const { value, done } = chunk;
         if (done) break;
         text += decoder.decode(value, { stream: true });
         if (text.includes("id: 2\n")) break;
@@ -275,7 +277,9 @@ describe("run routes", () => {
       let text = "";
       const deadline = Date.now() + 2000;
       while (Date.now() < deadline) {
-        const { value, done } = await reader!.read();
+        const chunk = await reader?.read();
+        if (chunk === undefined) break;
+        const { value, done } = chunk;
         if (done) break;
         text += decoder.decode(value, { stream: true });
         if (text.includes(": heartbeat")) break;

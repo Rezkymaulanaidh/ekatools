@@ -77,7 +77,10 @@ function formatTable(header: string[], rows: string[][]): string {
     Math.max(column.length, ...rows.map((row) => row[index]?.length ?? 0)),
   );
   const line = (cells: string[]): string =>
-    cells.map((cell, index) => (cell ?? "").padEnd(widths[index] ?? 0)).join("  ").trimEnd();
+    cells
+      .map((cell, index) => (cell ?? "").padEnd(widths[index] ?? 0))
+      .join("  ")
+      .trimEnd();
   const lines = [line(header), widths.map((width) => "-".repeat(width)).join("  ")];
   for (const row of rows) lines.push(line(row));
   return lines.join("\n");

@@ -24,6 +24,9 @@ export * from "./daemon";
 
 function writeCliError(error: unknown, jsonMode: boolean, stderr: (chunk: string) => void): number {
   if (error instanceof EkaError) {
+    if (error.code === "RUN_EXIT") {
+      return error.exitCode;
+    }
     if (jsonMode) {
       stderr(`${JSON.stringify({ error: error.toJSON() })}\n`);
     } else {
@@ -91,11 +94,11 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerWorkspaceCommand(program, ctx);
   registerTaskCommand(program, ctx);
   registerBoardCommand(program, ctx);
-  registerReviewCommand(program, ctx);
-  registerAuditCommand(program, ctx);
   registerBuildCommand(program, ctx);
   registerRunsCommand(program, ctx);
   registerLogsCommand(program, ctx);
+  registerReviewCommand(program, ctx);
+  registerAuditCommand(program, ctx);
 
   try {
     await program.parseAsync(filteredArgv, { from: "user" });

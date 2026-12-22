@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createDb, createTask, initProject, openProject, type ProjectRow } from "@ekatools/core";
 import type { RunEvent } from "@ekatools/shared";
