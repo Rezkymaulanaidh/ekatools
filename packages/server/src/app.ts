@@ -7,13 +7,15 @@ import { Hono } from "hono";
 import { authMiddleware, csrfCookieMiddleware, csrfMiddleware, isApiPath } from "./middleware/auth";
 import { originMiddleware } from "./middleware/cors";
 import { handleError, handleNotFound, requestIdMiddleware } from "./middleware/errors";
+import { createProxyHandler, type PreviewLookup } from "./preview/proxy";
 import { registerAdapterRoutes } from "./routes/adapters";
 import { registerArtifactRoutes } from "./routes/artifacts";
 import { registerConfigRoutes } from "./routes/config";
-import type { RouteContext } from "./routes/context";
+import type { PreviewManagerLike, RouteContext } from "./routes/context";
 import { registerExportRoutes } from "./routes/export";
 import { registerHealthRoutes } from "./routes/health";
 import { registerPlanRoutes } from "./routes/plan";
+import { registerPreviewRoutes } from "./routes/previews";
 import { registerProjectRoutes } from "./routes/projects";
 import { registerProviderRoutes } from "./routes/providers";
 import { registerRunRoutes } from "./routes/runs";
@@ -35,6 +37,8 @@ export interface AppOptions {
   now?: () => number;
   runStarter?: RouteContext["runStarter"];
   adapterDetector?: RouteContext["adapterDetector"];
+  previewManager?: PreviewManagerLike;
+  previewLookup?: PreviewLookup;
 }
 
 export interface AppHandle {
@@ -69,6 +73,8 @@ export function createApp(opts: AppOptions): AppHandle {
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
     ...(opts.adapterDetector ? { adapterDetector: opts.adapterDetector } : {}),
+    ...(opts.previewManager ? { previewManager: opts.previewManager } : {}),
+    ...(opts.previewLookup ? { previewLookup: opts.previewLookup } : {}),
   };
 
   const app = new Hono();
@@ -95,6 +101,21 @@ export function createApp(opts: AppOptions): AppHandle {
   registerConfigRoutes(app, ctx);
   registerProviderRoutes(app, ctx);
   registerExportRoutes(app, ctx);
+  if (ctx.previewManager !== undefined) registerPreviewRoutes(app, ctx);
+
+  const previewProxyHandler = createProxyHandler({
+    token: opts.token,
+    lookup: ctx.previewLookup ?? (() => undefined),
+  });
+  app.all("/preview/:previewId/*", (c) => {
+    const env = c.env as { upgrade?: (req: Request, options?: { data?: unknown }) => boolean };
+    return previewProxyHandler(c.req.raw, {
+      upgrade: (req, requestOpts) => {
+        if (typeof env?.upgrade !== "function") return false;
+        return env.upgrade(req, requestOpts);
+      },
+    });
+  });
 
   const staticHandler = createStaticHandler(opts.webDistPath);
   app.get("*", (c, next) => {

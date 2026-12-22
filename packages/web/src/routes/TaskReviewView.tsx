@@ -390,6 +390,13 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
           </button>
           <button
             type="button"
+            onClick={() => onNavigate(`/p/${projectId}/tasks/${taskId}/preview`)}
+            className="eka-button eka-button-secondary"
+          >
+            Preview
+          </button>
+          <button
+            type="button"
             onClick={onRunAgent}
             disabled={startRun.isPending || adapterAck.isPending}
             className="eka-button eka-button-primary"

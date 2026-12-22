@@ -145,6 +145,37 @@ export const adapterAckRequestSchema = z.strictObject({
   acknowledged: z.boolean(),
 });
 
+export const startPreviewRequestSchema = z.strictObject({
+  command: z.array(nonEmptyString).optional(),
+  installFirst: z.boolean().optional(),
+});
+
+export const previewStatusSchema = z.enum(["starting", "ready", "stopping", "stopped", "crashed"]);
+
+export const previewDtoSchema = z.strictObject({
+  id: z.string().min(1),
+  taskId: z.string().min(1),
+  port: z.number().int().positive(),
+  url: z.string().min(1),
+  status: previewStatusSchema,
+  framework: z.string().min(1),
+  startedAt: z.string().min(1),
+  lastActivityAt: z.string().min(1),
+});
+
+export const listPreviewsQuerySchema = z.strictObject({
+  taskId: z.string().min(1).optional(),
+});
+
+export interface StartPreviewResponse {
+  preview: PreviewDto;
+}
+
+export type StartPreviewRequest = z.infer<typeof startPreviewRequestSchema>;
+export type PreviewStatus = z.infer<typeof previewStatusSchema>;
+export type PreviewDto = z.infer<typeof previewDtoSchema>;
+export type ListPreviewsQuery = z.infer<typeof listPreviewsQuerySchema>;
+
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 export type PlanRequest = z.infer<typeof planRequestSchema>;
 export type UpdateArtifactRequest = z.infer<typeof updateArtifactRequestSchema>;

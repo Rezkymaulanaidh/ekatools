@@ -2,9 +2,16 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { type LlmClientFactory, writeEnvVars } from "@ekatools/core";
+import {
+  createDb,
+  type LlmClientFactory,
+  PreviewManager,
+  runMigrations,
+  writeEnvVars,
+} from "@ekatools/core";
 import { DEFAULT_PORT, EKATOOLS_DIR, EkaError, SESSION_TOKEN_ENV } from "@ekatools/shared";
 import { createApp } from "./app";
+import { previewWebSocketHandlers } from "./preview/proxy";
 
 export * from "./app";
 export * from "./static";
@@ -20,6 +27,7 @@ export interface StartServerOptions {
   fetchImpl?: typeof fetch;
   token?: string;
   csrfToken?: string;
+  projectId?: string;
 }
 
 export interface ServerHandle {
@@ -47,6 +55,20 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
   const csrfToken = opts.csrfToken ?? randomBytes(16).toString("hex");
   writeEnvVars(join(ekatoolsDir, ".env.local"), { [SESSION_TOKEN_ENV]: token });
 
+  const previewDb = createDb(join(ekatoolsDir, "state.db"));
+  try {
+    runMigrations(previewDb.raw);
+  } catch (error) {
+    previewDb.close();
+    throw error;
+  }
+  const previewManager = new PreviewManager({
+    db: previewDb,
+    projectRoot,
+    projectId: opts.projectId ?? "default",
+  });
+  await previewManager.start();
+
   const appHandle = createApp({
     projectRoot,
     token,
@@ -56,6 +78,63 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     ...(opts.webDistPath ? { webDistPath: opts.webDistPath } : {}),
     ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
+    previewManager: {
+      start: async (input) => {
+        const session = await previewManager.startPreview(input);
+        return {
+          id: session.id,
+          taskId: session.taskId,
+          port: session.port,
+          url: `http://127.0.0.1:${session.port}`,
+          status: session.status,
+          framework: session.framework,
+          startedAt: session.startedAt,
+          lastActivityAt: session.startedAt,
+        };
+      },
+      stop: async (id) => {
+        await previewManager.stop(id);
+        return { status: "stopped" };
+      },
+      get: (id) => {
+        const session = previewManager.get(id);
+        if (!session) return undefined;
+        return {
+          id: session.id,
+          taskId: session.taskId,
+          port: session.port,
+          url: `http://127.0.0.1:${session.port}`,
+          status: session.status,
+          framework: session.framework,
+          startedAt: session.startedAt,
+          lastActivityAt: session.startedAt,
+        };
+      },
+      list: (taskId) =>
+        previewManager
+          .list()
+          .filter((session) => taskId === undefined || session.taskId === taskId)
+          .map((session) => ({
+            id: session.id,
+            taskId: session.taskId,
+            port: session.port,
+            url: `http://127.0.0.1:${session.port}`,
+            status: session.status,
+            framework: session.framework,
+            startedAt: session.startedAt,
+            lastActivityAt: session.startedAt,
+          })),
+      log: (id, lines) => previewManager.log(id, lines),
+    },
+    previewLookup: (previewId: string) => {
+      const session = previewManager.get(previewId);
+      if (!session) return undefined;
+      return {
+        port: session.port,
+        status: session.status,
+        onActivity: () => previewManager.touch(previewId),
+      };
+    },
   });
 
   const requestedPort = opts.port ?? DEFAULT_PORT;
@@ -65,6 +144,17 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
       hostname: host,
       port: requestedPort,
       fetch: appHandle.app.fetch,
+      websocket: {
+        open(ws) {
+          previewWebSocketHandlers.open(ws as never);
+        },
+        message(ws, message) {
+          previewWebSocketHandlers.message(ws as never, message as string | Uint8Array);
+        },
+        close(ws) {
+          previewWebSocketHandlers.close(ws as never);
+        },
+      },
     });
   } catch (error) {
     appHandle.close();

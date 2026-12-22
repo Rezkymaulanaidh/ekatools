@@ -3,6 +3,7 @@ import { Layout } from "./components/Layout";
 import { BoardView } from "./routes/BoardView";
 import { PlanView } from "./routes/PlanView";
 import { ProjectOverview } from "./routes/ProjectOverview";
+import { TaskPreviewView } from "./routes/TaskPreviewView";
 import { TaskReviewView } from "./routes/TaskReviewView";
 import { TaskRunView } from "./routes/TaskRunView";
 
@@ -11,7 +12,8 @@ export type Route =
   | { name: "plan"; projectId: string }
   | { name: "board"; projectId: string }
   | { name: "task"; projectId: string; taskId: string }
-  | { name: "run"; projectId: string; taskId: string; runId: string };
+  | { name: "run"; projectId: string; taskId: string; runId: string }
+  | { name: "preview"; projectId: string; taskId: string };
 
 export function parseRoute(pathname: string): Route {
   const segments = pathname.split("/").filter((segment) => segment.length > 0);
@@ -32,6 +34,9 @@ export function parseRoute(pathname: string): Route {
       taskId: decodeURIComponent(segments[3]),
       runId: decodeURIComponent(segments[5]),
     };
+  }
+  if (segments[2] === "tasks" && segments[3] && segments[4] === "preview") {
+    return { name: "preview", projectId, taskId: decodeURIComponent(segments[3]) };
   }
   if (segments[2] === "tasks" && segments[3]) {
     return { name: "task", projectId, taskId: decodeURIComponent(segments[3]) };
@@ -78,6 +83,10 @@ export function App() {
         runId={route.runId}
         onNavigate={navigate}
       />
+    );
+  } else if (route.name === "preview") {
+    view = (
+      <TaskPreviewView projectId={route.projectId} taskId={route.taskId} onNavigate={navigate} />
     );
   }
 

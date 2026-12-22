@@ -13,6 +13,7 @@ import { registerInitCommand } from "./commands/init";
 import { registerLogsCommand } from "./commands/logs";
 import { registerOpenCommand } from "./commands/open";
 import { registerPlanCommand } from "./commands/plan";
+import { registerPreviewCommand } from "./commands/preview";
 import { registerReviewCommand } from "./commands/review";
 import { registerRunsCommand } from "./commands/runs";
 import { registerTaskCommand } from "./commands/task";
@@ -101,6 +102,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerReviewCommand(program, ctx);
   registerAuditCommand(program, ctx);
   registerAdaptersCommand(program, ctx);
+  registerPreviewCommand(program, ctx);
 
   try {
     await program.parseAsync(filteredArgv, { from: "user" });

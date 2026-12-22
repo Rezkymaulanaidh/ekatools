@@ -1,7 +1,22 @@
 import type { AdapterInfo, DbHandle, LlmClientFactory } from "@ekatools/core";
-import type { RunDto } from "@ekatools/shared";
+import type { PreviewDto, RunDto } from "@ekatools/shared";
+import type { PreviewLookup } from "../preview/proxy";
 
 export type AppDatabase = DbHandle["db"];
+
+/** Minimal contract the preview routes need; the real manager satisfies it. */
+export interface PreviewManagerLike {
+  start(input: {
+    taskId: string;
+    worktree: string;
+    command?: string[];
+    installFirst?: boolean;
+  }): Promise<PreviewDto>;
+  stop(id: string): Promise<{ status: string }>;
+  get(id: string): PreviewDto | undefined;
+  list(taskId?: string): PreviewDto[];
+  log(id: string, lines?: string): string;
+}
 
 export interface RunStarterInput {
   taskId: string;
@@ -39,4 +54,6 @@ export interface RouteContext {
   runStarter?: RunStarter;
   createRunRecord?: (input: CreateRunRecordInput) => Promise<RunDto>;
   adapterDetector?: () => Promise<AdapterInfo[]>;
+  previewManager?: PreviewManagerLike;
+  previewLookup?: PreviewLookup;
 }

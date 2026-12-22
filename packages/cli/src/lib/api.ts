@@ -1,4 +1,4 @@
-import type { StartRunRequest } from "@ekatools/shared";
+import type { StartPreviewRequest, StartRunRequest } from "@ekatools/shared";
 import { CSRF_COOKIE, CSRF_HEADER, SESSION_TOKEN_ENV } from "@ekatools/shared";
 
 export interface ApiRequestLike {
@@ -123,6 +123,57 @@ export class ApiClient {
       ...(signal !== undefined ? { signal } : {}),
     });
   }
+
+  startPreview(taskId: string, request: StartPreviewRequest): Promise<StartPreviewResponse> {
+    return this.request<StartPreviewResponse>(
+      `/api/tasks/${encodeURIComponent(taskId)}/preview/start`,
+      { method: "POST", body: request },
+    );
+  }
+
+  stopPreview(previewId: string): Promise<StartPreviewResponse> {
+    return this.request<StartPreviewResponse>(
+      `/api/previews/${encodeURIComponent(previewId)}/stop`,
+      { method: "POST", body: {} },
+    );
+  }
+
+  listPreviews(taskId?: string): Promise<{ previews: PreviewDtoLike[] }> {
+    const query = taskId !== undefined ? `?taskId=${encodeURIComponent(taskId)}` : "";
+    return this.request<{ previews: PreviewDtoLike[] }>(`/api/previews${query}`);
+  }
+
+  getPreview(previewId: string): Promise<{ preview: PreviewDtoLike }> {
+    return this.request<{ preview: PreviewDtoLike }>(
+      `/api/previews/${encodeURIComponent(previewId)}`,
+    );
+  }
+
+  async previewLog(previewId: string, lines?: string): Promise<string> {
+    const headers = buildHeaders(this.csrfToken, "GET");
+    headers.Authorization = `Bearer ${this.token}`;
+    const query = lines !== undefined ? `?lines=${encodeURIComponent(lines)}` : "";
+    const response = await this.fetchImpl(
+      `${this.baseUrl}/api/previews/${encodeURIComponent(previewId)}/log${query}`,
+      { method: "GET", headers },
+    );
+    if (!response.ok) {
+      await throwFromResponse(response);
+    }
+    return response.text();
+  }
+
+  streamPreviewEvents(previewId: string, signal?: AbortSignal): Promise<Response> {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.token}`,
+      Accept: "text/event-stream",
+    };
+    return this.fetchImpl(`${this.baseUrl}/api/previews/${encodeURIComponent(previewId)}/events`, {
+      method: "GET",
+      headers,
+      ...(signal !== undefined ? { signal } : {}),
+    });
+  }
 }
 
 export interface StartRunResponse {
@@ -153,6 +204,21 @@ export interface RunDtoLike {
   error: string | null;
   finishedAt: string | null;
   createdAt: string;
+}
+
+export interface PreviewDtoLike {
+  id: string;
+  taskId: string;
+  port: number;
+  url: string;
+  status: "starting" | "ready" | "stopping" | "stopped" | "crashed";
+  framework: string;
+  startedAt: string;
+  lastActivityAt: string;
+}
+
+export interface StartPreviewResponse {
+  preview: PreviewDtoLike;
 }
 
 async function throwFromResponse(response: Response): Promise<never> {

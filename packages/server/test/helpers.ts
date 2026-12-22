@@ -49,6 +49,7 @@ export interface TestAppOptions {
   webDistPath?: string;
   runStarter?: AppOptions["runStarter"];
   adapterDetector?: AppOptions["adapterDetector"];
+  previewManager?: AppOptions["previewManager"];
 }
 
 export interface TestApp {
@@ -84,6 +85,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.webDistPath ? { webDistPath: opts.webDistPath } : {}),
     ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
     ...(opts.adapterDetector ? { adapterDetector: opts.adapterDetector } : {}),
+    ...(opts.previewManager ? { previewManager: opts.previewManager } : {}),
   });
 
   return {

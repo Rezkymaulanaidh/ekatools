@@ -25,7 +25,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { AdaptersResponse } from "./adapters";
-import { apiFetch, getSessionToken } from "./api";
+import { ApiError, apiFetch, getSessionToken } from "./api";
 
 export interface HealthResponse {
   status: "ok";
@@ -584,5 +584,112 @@ export function useCancelRun() {
         method: "POST",
         body: {},
       }),
+  });
+}
+
+export interface PreviewDto {
+  id: string;
+  taskId: string;
+  port: number;
+  url: string;
+  status: "starting" | "ready" | "stopping" | "stopped" | "crashed";
+  framework: string;
+  startedAt: string;
+  lastActivityAt: string;
+}
+
+export interface PreviewsResponse {
+  previews: PreviewDto[];
+}
+
+export interface PreviewResponse {
+  preview: PreviewDto;
+}
+
+export interface StartPreviewVariables {
+  taskId: string;
+  request?: { command?: string; installFirst?: boolean };
+}
+
+const PREVIEW_POLL_MS = 3000;
+
+function previewPollInterval(preview: PreviewDto | undefined): number | false {
+  if (preview === undefined) return false;
+  return preview.status === "starting" ? PREVIEW_POLL_MS : false;
+}
+
+export function usePreviews(taskId: string | null | undefined) {
+  const id = taskId ?? "";
+  const enabled = Boolean(taskId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["previews", id],
+    queryFn: () => apiFetch<PreviewsResponse>(`/previews?taskId=${encodeURIComponent(id)}`),
+    enabled,
+  });
+}
+
+export function useStartPreview(taskId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: StartPreviewVariables["request"]) =>
+      apiFetch<PreviewResponse>(`/tasks/${encodeURIComponent(taskId)}/preview/start`, {
+        method: "POST",
+        body: variables ?? {},
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["previews", taskId] });
+    },
+  });
+}
+
+export function useStopPreview() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (previewId: string) =>
+      apiFetch<{ ok: boolean }>(`/previews/${encodeURIComponent(previewId)}/stop`, {
+        method: "POST",
+        body: {},
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["previews"] });
+    },
+  });
+}
+
+/**
+ * Deviation from plan.md §20.3: preview status changes are polled (3s while
+ * starting) instead of streamed over SSE; the console panel and status banner
+ * only need second-level freshness.
+ */
+export function usePreview(previewId: string | null | undefined) {
+  const id = previewId ?? "";
+  const enabled = Boolean(previewId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["preview", id],
+    queryFn: () => apiFetch<PreviewResponse>(`/previews/${encodeURIComponent(id)}`),
+    enabled,
+    refetchInterval: (query) => previewPollInterval(query.state.data?.preview),
+  });
+}
+
+export function usePreviewLog(previewId: string | null | undefined) {
+  const id = previewId ?? "";
+  const enabled = Boolean(previewId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["preview-log", id],
+    queryFn: async () => {
+      const token = getSessionToken();
+      const response = await fetch(`/api/previews/${encodeURIComponent(id)}?lines=200`, {
+        headers: token !== null ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        throw new ApiError(`Preview log failed with status ${response.status}`, {
+          code: `HTTP_${response.status}`,
+          status: response.status,
+        });
+      }
+      return response.text();
+    },
+    enabled,
   });
 }
