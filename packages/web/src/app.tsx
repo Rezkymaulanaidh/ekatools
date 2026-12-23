@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { Layout } from "./components/Layout";
+import { parseSettingsPath } from "./lib/settings";
 import { BoardView } from "./routes/BoardView";
 import { DeployView } from "./routes/DeployView";
 import { InsightsView } from "./routes/InsightsView";
 import { PlanView } from "./routes/PlanView";
 import { ProjectOverview } from "./routes/ProjectOverview";
+import { SettingsView } from "./routes/SettingsView";
 import { TaskPreviewView } from "./routes/TaskPreviewView";
 import { TaskReviewView } from "./routes/TaskReviewView";
 import { TaskRunView } from "./routes/TaskRunView";
 
 export type Route =
   | { name: "overview"; projectId?: string }
+  | { name: "settings"; projectId: string | null }
   | { name: "plan"; projectId: string }
   | { name: "board"; projectId: string }
   | { name: "task"; projectId: string; taskId: string }
@@ -20,6 +23,10 @@ export type Route =
   | { name: "insights"; projectId: string };
 
 export function parseRoute(pathname: string): Route {
+  const settingsRoute = parseSettingsPath(pathname);
+  if (settingsRoute) {
+    return { name: "settings", projectId: settingsRoute.projectId };
+  }
   const segments = pathname.split("/").filter((segment) => segment.length > 0);
   if (segments[0] !== "p" || !segments[1]) {
     return { name: "overview" };
@@ -76,8 +83,15 @@ export function App() {
 
   const route = parseRoute(path);
 
-  let view = <ProjectOverview projectId={route.projectId} onNavigate={navigate} />;
-  if (route.name === "plan") {
+  let view = (
+    <ProjectOverview
+      projectId={route.name === "overview" ? route.projectId : undefined}
+      onNavigate={navigate}
+    />
+  );
+  if (route.name === "settings") {
+    view = <SettingsView projectId={route.projectId} onNavigate={navigate} />;
+  } else if (route.name === "plan") {
     view = <PlanView projectId={route.projectId} onNavigate={navigate} />;
   } else if (route.name === "board") {
     view = <BoardView projectId={route.projectId} onNavigate={navigate} />;
@@ -104,5 +118,12 @@ export function App() {
     view = <InsightsView projectId={route.projectId} onNavigate={navigate} />;
   }
 
-  return <Layout onHome={() => navigate("/")}>{view}</Layout>;
+  const projectId = "projectId" in route ? route.projectId : undefined;
+  const settingsPath = projectId ? `/p/${encodeURIComponent(projectId)}/settings` : "/settings";
+
+  return (
+    <Layout onHome={() => navigate("/")} onSettings={() => navigate(settingsPath)}>
+      {view}
+    </Layout>
+  );
 }

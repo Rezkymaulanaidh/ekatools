@@ -164,6 +164,33 @@
     color: var(--eka-muted);
   }
 
+  .eka-input,
+  .eka-select,
+  .eka-textarea {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--eka-line);
+    border-radius: 0.125rem;
+    background-color: var(--eka-canvas);
+    padding: 0.375rem 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--eka-ink);
+  }
+
+  .eka-input:focus,
+  .eka-select:focus,
+  .eka-textarea:focus {
+    border-color: var(--eka-accent);
+    outline: none;
+    box-shadow: 0 0 0 2px var(--eka-focus);
+  }
+
+  .eka-textarea {
+    min-height: 5.5rem;
+    resize: vertical;
+  }
+
   .eka-panel-rule {
     height: 1px;
     background-image: repeating-linear-gradient(

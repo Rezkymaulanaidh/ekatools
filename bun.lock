@@ -14,7 +14,7 @@
     },
     "packages/cli": {
       "name": "@ekatools/cli",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "bin": {
         "eka": "./src/index.ts",
       },
@@ -29,7 +29,7 @@
     },
     "packages/core": {
       "name": "@ekatools/core",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@ai-sdk/anthropic": "4.0.125",
         "@ai-sdk/google": "4.0.146",
@@ -44,7 +44,7 @@
     },
     "packages/server": {
       "name": "@ekatools/server",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@ekatools/core": "workspace:*",
         "@ekatools/shared": "workspace:*",
@@ -53,14 +53,14 @@
     },
     "packages/shared": {
       "name": "@ekatools/shared",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "zod": "~4.6.7",
       },
     },
     "packages/web": {
       "name": "@ekatools/web",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@ekatools/shared": "workspace:*",
         "@tanstack/react-query": "^5.108.9",

@@ -3,6 +3,30 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.2.0 — 2026-12-24
+
+### Added
+
+- Web control panel at `/settings` and `/p/:projectId/settings`, with plain-language
+  onboarding and auto-saving sections for provider keys, custom providers, models
+  and agent, project metadata, budget, safety policy, preview, and deploy target.
+- Project-scoped config API (`GET/PUT /api/projects/:id/config`) that writes
+  `.ekatools/project.json` and syncs the project row.
+- Provider key API (`PUT/DELETE /api/providers/:id/key`) that writes/removes keys
+  in `.ekatools/.env.local` (mode 0600) and never returns plaintext.
+- Custom OpenAI-compatible providers stored in `~/.config/ekatools/providers.json`
+  (mode 0600) with CRUD API, model routing, key resolution, connection tests, and
+  CLI/doctor/export support.
+- Provider list/test routes now accept `?projectId=` and expose label, custom,
+  keyRequired, baseUrl, and validatePath metadata.
+
+### Changed
+
+- Provider registry in `packages/core` is dynamic (built-ins plus custom) and
+  shared by the CLI, server, router, doctor, and export paths.
+- Documentation now covers the control panel, new API endpoints, custom provider
+  storage, and 0.2.0 scope.
+
 ## 0.1.1 — 2026-12-23
 
 Security and automation release. No product behavior changes.

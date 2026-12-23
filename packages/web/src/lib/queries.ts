@@ -4,6 +4,7 @@ import type {
   ArtifactDto,
   ArtifactVersionMeta,
   AuditEventDto,
+  CustomProviderInput,
   DeploymentDto,
   DeployPreflightDto,
   DeployProvider,
@@ -15,6 +16,7 @@ import type {
   PlanResult,
   ProjectConfig,
   ProjectDto,
+  ProviderInfo,
   RejectTaskRequest,
   RejectTaskResponse,
   RequestChangesRequest,
@@ -28,6 +30,7 @@ import type {
   TaskBoard,
   TaskDiff,
   TaskDto,
+  UpdateConfigRequest,
 } from "@ekatools/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -88,8 +91,6 @@ export interface CreateProjectResponse {
   detection: DetectionReport;
   config: ProjectConfig;
 }
-
-export type UpdateConfigRequest = Partial<Omit<ProjectConfig, "schemaVersion" | "id">>;
 
 export interface PlanVariables {
   model?: string;
@@ -256,6 +257,149 @@ export function useUpdateConfigMutation() {
         queryClient.invalidateQueries({ queryKey: ["projects"] }),
       ]);
     },
+  });
+}
+
+export interface ProvidersResponse {
+  providers: ProviderInfo[];
+}
+
+export interface ProviderMutationResponse {
+  provider: ProviderInfo;
+  providers: ProviderInfo[];
+}
+
+export interface ProviderKeyMutationResponse {
+  removed: boolean;
+  providers: ProviderInfo[];
+}
+
+export interface ProviderTestResponse {
+  ok: true;
+  provider: string;
+  source: string;
+}
+
+function providerPath(projectId?: string | null): string {
+  if (!projectId) return "/providers";
+  return `/providers?projectId=${encodeURIComponent(projectId)}`;
+}
+
+export function useProviders(projectId?: string | null) {
+  const enabled = getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["providers", projectId ?? ""],
+    queryFn: () => apiFetch<ProvidersResponse>(providerPath(projectId)),
+    enabled,
+  });
+}
+
+export function useProjectConfig(projectId: string | null | undefined) {
+  const id = projectId ?? "";
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["project-config", id],
+    queryFn: () =>
+      apiFetch<{ config: ProjectConfig }>(`/projects/${encodeURIComponent(id)}/config`),
+    enabled,
+  });
+}
+
+export function useUpdateProjectConfigMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: UpdateConfigRequest) =>
+      apiFetch<{ config: ProjectConfig }>(`/projects/${encodeURIComponent(projectId)}/config`, {
+        method: "PUT",
+        body: patch,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["config"] }),
+        queryClient.invalidateQueries({ queryKey: ["project-config", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["project", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        queryClient.invalidateQueries({ queryKey: ["providers"] }),
+        queryClient.invalidateQueries({ queryKey: ["adapters"] }),
+      ]);
+    },
+  });
+}
+
+export function useSetProviderKeyMutation(projectId?: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: { providerId: string; key: string }) =>
+      apiFetch<ProviderMutationResponse>(
+        `/providers/${encodeURIComponent(variables.providerId)}/key${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ""}`,
+        { method: "PUT", body: { key: variables.key } },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["providers"] });
+    },
+  });
+}
+
+export function useRemoveProviderKeyMutation(projectId?: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (providerId: string) =>
+      apiFetch<ProviderKeyMutationResponse>(
+        `/providers/${encodeURIComponent(providerId)}/key${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ""}`,
+        { method: "DELETE" },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["providers"] });
+    },
+  });
+}
+
+export function useCreateCustomProviderMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CustomProviderInput) =>
+      apiFetch<ProviderMutationResponse>("/providers/custom", { method: "POST", body: input }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["providers"] });
+    },
+  });
+}
+
+export function useUpdateCustomProviderMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: { providerId: string; input: CustomProviderInput }) =>
+      apiFetch<ProviderMutationResponse>(
+        `/providers/custom/${encodeURIComponent(variables.providerId)}`,
+        { method: "PUT", body: variables.input },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["providers"] });
+    },
+  });
+}
+
+export function useDeleteCustomProviderMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (providerId: string) =>
+      apiFetch<ProviderKeyMutationResponse & { removed: true }>(
+        `/providers/custom/${encodeURIComponent(providerId)}`,
+        { method: "DELETE" },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["providers"] });
+    },
+  });
+}
+
+export function useTestProviderMutation(projectId?: string | null) {
+  return useMutation({
+    mutationFn: (providerId: string) =>
+      apiFetch<ProviderTestResponse>(
+        `/providers/${encodeURIComponent(providerId)}/test${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ""}`,
+        { method: "POST", body: {} },
+      ),
   });
 }
 

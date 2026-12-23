@@ -26,7 +26,7 @@ This creates `.ekatools/` in the current directory, writes `.ekatools/project.js
 
 ## 3. Add a model key (BYOK)
 
-ekatools never proxies model traffic. You supply a key for one of the supported providers: `openai`, `anthropic`, `google`, `openrouter`, `groq`, `mistral`, or a local `ollama`.
+ekatools never proxies model traffic. You supply a key for one of the supported providers: `openai`, `anthropic`, `google`, `openrouter`, `groq`, `mistral`, a local `ollama`, or a custom OpenAI-compatible provider added from the web Settings page or `eka config set-key`.
 
 ```bash
 eka config set-key openai

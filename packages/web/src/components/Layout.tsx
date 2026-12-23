@@ -3,9 +3,10 @@ import type { ReactNode } from "react";
 export interface LayoutProps {
   children: ReactNode;
   onHome?: () => void;
+  onSettings?: () => void;
 }
 
-export function Layout({ children, onHome }: LayoutProps) {
+export function Layout({ children, onHome, onSettings }: LayoutProps) {
   const brand = (
     <>
       <span
@@ -42,6 +43,15 @@ export function Layout({ children, onHome }: LayoutProps) {
             <div className="flex items-center gap-3">{brand}</div>
           )}
           <div className="flex items-center gap-2">
+            {onSettings ? (
+              <button
+                type="button"
+                onClick={onSettings}
+                className="eka-button eka-button-secondary"
+              >
+                Settings
+              </button>
+            ) : null}
             <span className="inline-flex items-center gap-2 rounded-sm border border-line bg-canvas px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
               <span
                 aria-hidden="true"

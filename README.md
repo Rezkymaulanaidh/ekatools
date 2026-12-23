@@ -15,9 +15,26 @@ model and deploy providers you configure with your own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.1.1` beta: built-in agent and external
+The full loop is implemented in the `0.2.0` beta: built-in agent and external
 adapters, per-hunk approval, loopback-only studio UI, previews, and deploys to
 Vercel, Netlify, and Cloudflare Pages.
+
+## Web control panel
+
+Run `eka open` and open the studio, then choose **Settings** (or open
+`/settings` directly). The control panel is written for first-time users:
+
+- Add, replace, remove, and test API keys for built-in providers.
+- Add custom OpenAI-compatible providers (saved to
+  `~/.config/ekatools/providers.json`).
+- Choose planner/executor models, default and fallback agents, and context policy.
+- Edit project name, base branch, output language, budget limits, safety policy
+  lists, preview command/port, and deploy target.
+
+Every change is written to disk immediately (text fields debounce for half a
+second): project settings go to `.ekatools/project.json`, provider keys go to
+`.ekatools/.env.local` (mode 0600), and deploy env vars stay encrypted in
+SQLite. Keys are only shown masked in responses and the UI.
 
 ## Requirements
 
@@ -58,13 +75,13 @@ alias eka="bun /path/to/ekatools/packages/cli/src/index.ts"
 ### Download a prebuilt release binary
 
 No Bun install needed for the standalone binary. Grab the build for your
-platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.1.1)
-(0.1.1 is a prerelease, so `/releases/latest` will 404), verify it against
+platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.0)
+(0.2.0 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.1.1/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.1.1/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.2.0/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.2.0/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -147,8 +164,8 @@ Releases are tag-driven and automatic:
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
 # 2. Commit, then tag and push:
-git tag v0.1.1
-git push origin v0.1.1
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 The tag must equal `v` plus the root `package.json` version. The release
@@ -213,7 +230,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for what comes after `0.1.0`. The product plan lives
+[ROADMAP.md](ROADMAP.md) for what comes after `0.2.0`. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation

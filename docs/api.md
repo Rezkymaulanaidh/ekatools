@@ -141,10 +141,22 @@ Response: `{status, name, version, schemaVersion}`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/config` | Effective project config |
-| PUT | `/api/config` | Update config (validated, merged) |
-| GET | `/api/providers` | Provider list with configured/source/masked status |
-| POST | `/api/providers/:id/test` | Validate credentials with the cheapest provider call |
+| GET | `/api/config` | Effective project config (current workspace, legacy-compatible) |
+| PUT | `/api/config` | Update current workspace config (validated, merged) |
+| GET | `/api/projects/:id/config` | Read project config from `.ekatools/project.json` |
+| PUT | `/api/projects/:id/config` | Update project config, write `.ekatools/project.json`, and sync the project row |
+| GET | `/api/providers?projectId=` | Provider list (built-in + custom) with configured/source/masked status |
+| PUT | `/api/providers/:id/key` | Save an API key in the project `.ekatools/.env.local` (`{key}`) |
+| DELETE | `/api/providers/:id/key` | Remove the project-scoped API key |
+| POST | `/api/providers/:id/test` | Validate credentials with the cheapest provider call (optional `?projectId=`) |
+| POST | `/api/providers/custom` | Add a custom OpenAI-compatible provider (`~/.config/ekatools/providers.json`) |
+| PUT | `/api/providers/custom/:id` | Update a custom provider |
+| DELETE | `/api/providers/custom/:id` | Delete a custom provider (saved env key remains) |
+
+Provider responses never contain plaintext keys; only masked values and the
+key source (`env`, `project`, `user`, or `missing`) are returned. Custom
+providers accept an OpenAI-compatible base URL; connection tests request
+`<baseUrl>/models` with a Bearer token when one is configured.
 
 ### Export
 

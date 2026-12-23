@@ -78,6 +78,15 @@ shows every blocked attempt.
   the preview dev server only when the start request sets `envOptIn: true`.
 - Secret env values are never written to disk by ekatools itself; they come
   from the user's environment or `.ekatools/.env.local` (git-ignored).
+- **Control panel writes.** API keys saved from the web settings UI are written
+  to `.ekatools/.env.local` with mode `0600` (atomic temp-file rename), never
+  returned in plaintext, and masked in every response. Custom provider
+  definitions live in `~/.config/ekatools/providers.json` (mode `0600`) and
+  contain only ids, labels, base URLs, env key names, and default model names —
+  never secrets. Base URLs must be `http(s)` without embedded credentials.
+- **Deploy secrets.** Deploy provider tokens and project environment variables
+  remain encrypted in the local SQLite database via the machine key; they are
+  not written to plaintext project files.
 
 ## Server boundaries
 

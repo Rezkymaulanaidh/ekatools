@@ -184,6 +184,13 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                   </button>
                   <button
                     type="button"
+                    onClick={() => onNavigate(`/p/${selected.id}/settings`)}
+                    className="eka-button eka-button-secondary"
+                  >
+                    Settings
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void generatePlan()}
                     disabled={plan.isPending}
                     className="eka-button eka-button-secondary"

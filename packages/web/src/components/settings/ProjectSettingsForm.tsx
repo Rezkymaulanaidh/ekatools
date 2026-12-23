@@ -1,0 +1,654 @@
+import type { ProjectConfig, ProviderInfo, UpdateConfigRequest } from "@ekatools/shared";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { BUILTIN_AGENT_ID, selectAdapters } from "../../lib/adapters";
+import { useAdapters, useUpdateProjectConfigMutation } from "../../lib/queries";
+import {
+  formatModelList,
+  mergeSettingsPatch,
+  modelOptionsFromProviders,
+  parseCustomModels,
+  parseLineList,
+  parseNullableText,
+  parsePositiveInt,
+  parsePositiveNumber,
+} from "../../lib/settings";
+import { ErrorBanner } from "../ErrorBanner";
+
+export interface ProjectSettingsFormProps {
+  projectId: string;
+  config: ProjectConfig;
+  providers: ProviderInfo[];
+  onNavigate: (path: string) => void;
+}
+
+type SaveStatus =
+  { state: "idle" } | { state: "saving" } | { state: "saved" } | { state: "error"; error: unknown };
+
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: Field wraps a single form control supplied by the caller.
+    <label className="block">
+      <span className="eka-kicker block pb-1">{label}</span>
+      {children}
+      {hint ? <span className="mt-1 block text-xs leading-relaxed text-muted">{hint}</span> : null}
+    </label>
+  );
+}
+
+const MODEL_HELPER =
+  "Use provider/model, for example openai/gpt-4.1. Leave empty to pick automatically.";
+
+export function ProjectSettingsForm({
+  projectId,
+  config,
+  providers,
+  onNavigate,
+}: ProjectSettingsFormProps) {
+  const [draft, setDraft] = useState<ProjectConfig>(config);
+  const [status, setStatus] = useState<SaveStatus>({ state: "idle" });
+  const [tokensText, setTokensText] = useState(String(config.budget.tokensPerRun));
+  const [usdText, setUsdText] = useState(String(config.budget.usdPerDay));
+  const [idleText, setIdleText] = useState(String(config.preview.idleTimeoutMinutes));
+  const [portText, setPortText] = useState(
+    config.preview.port === null ? "" : String(config.preview.port),
+  );
+  const [fallbackText, setFallbackText] = useState(formatModelList(config.agent.fallback));
+  const [allowText, setAllowText] = useState(config.policy.allow.join("\n"));
+  const [denyText, setDenyText] = useState(config.policy.deny.join("\n"));
+  const [requireText, setRequireText] = useState(config.policy.requireConfirmation.join("\n"));
+
+  const pendingRef = useRef<UpdateConfigRequest | null>(null);
+  const failedRef = useRef<UpdateConfigRequest | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlightRef = useRef(false);
+  const mutation = useUpdateProjectConfigMutation(projectId);
+  const adaptersQuery = useAdapters();
+  const adapters = adaptersQuery.data?.adapters ?? [];
+  const { available } = selectAdapters(adapters);
+  const agentChoices = Array.from(
+    new Set([BUILTIN_AGENT_ID, ...available.map((adapter) => adapter.id), draft.agent.default]),
+  );
+  const modelOptions = modelOptionsFromProviders(providers);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  async function saveNow() {
+    if (inFlightRef.current) return;
+    const patch = pendingRef.current;
+    if (patch === null) return;
+    pendingRef.current = null;
+    inFlightRef.current = true;
+    setStatus({ state: "saving" });
+    try {
+      await mutation.mutateAsync(patch);
+      failedRef.current = null;
+      setStatus({ state: "saved" });
+    } catch (caught) {
+      const combined =
+        pendingRef.current === null ? patch : mergeSettingsPatch(patch, pendingRef.current);
+      pendingRef.current = null;
+      failedRef.current = combined;
+      setStatus({ state: "error", error: caught });
+    } finally {
+      inFlightRef.current = false;
+      if (pendingRef.current !== null && failedRef.current === null) void saveNow();
+    }
+  }
+
+  function queuePatch(patch: UpdateConfigRequest, immediate = false) {
+    const mergedWithFailed = failedRef.current
+      ? mergeSettingsPatch(failedRef.current, patch)
+      : patch;
+    failedRef.current = null;
+    pendingRef.current = pendingRef.current
+      ? mergeSettingsPatch(pendingRef.current, mergedWithFailed)
+      : mergedWithFailed;
+    setStatus({ state: "saving" });
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (immediate) {
+      void saveNow();
+    } else {
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        void saveNow();
+      }, 500);
+    }
+  }
+
+  function flush() {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (pendingRef.current !== null) void saveNow();
+  }
+
+  function retry() {
+    if (failedRef.current === null) return;
+    pendingRef.current = failedRef.current;
+    failedRef.current = null;
+    setStatus({ state: "saving" });
+    void saveNow();
+  }
+
+  const tokensInvalid = parsePositiveInt(tokensText) === null;
+  const usdInvalid = parsePositiveNumber(usdText) === null;
+  const idleInvalid = parsePositiveInt(idleText) === null;
+  const portInvalid = portText.trim().length > 0 && parsePositiveInt(portText) === null;
+
+  const updateText = (apply: () => void, patch: UpdateConfigRequest, immediate = false) => {
+    apply();
+    queuePatch(patch, immediate);
+  };
+
+  return (
+    <div id="project-settings" className="scroll-mt-24 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-line bg-surface px-4 py-3">
+        <div>
+          <p className="eka-kicker">Project settings</p>
+          <p className="mt-1 text-xs text-muted">
+            Changes save automatically to .ekatools/project.json for this project.
+          </p>
+        </div>
+        <SaveIndicator status={status} onRetry={retry} />
+      </div>
+
+      <datalist id="eka-model-options">
+        {modelOptions.map((option) => (
+          <option key={option} value={option} />
+        ))}
+      </datalist>
+
+      <section id="models-agent" className="eka-card scroll-mt-24 space-y-3 p-5">
+        <div>
+          <p className="eka-kicker">Models &amp; agent</p>
+          <h2 className="mt-1 font-display text-2xl text-ink">Choose how work gets done</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            Leave models empty and ekatools will use the first AI provider that has a key.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Planner model" hint={MODEL_HELPER}>
+            <input
+              className="eka-input font-mono"
+              list="eka-model-options"
+              value={draft.model.planner ?? ""}
+              placeholder="auto"
+              onChange={(event) => {
+                const value = parseNullableText(event.target.value);
+                updateText(
+                  () =>
+                    setDraft((current) => ({
+                      ...current,
+                      model: { ...current.model, planner: value },
+                    })),
+                  { model: { planner: value } },
+                );
+              }}
+              onBlur={flush}
+            />
+          </Field>
+          <Field label="Executor model" hint={MODEL_HELPER}>
+            <input
+              className="eka-input font-mono"
+              list="eka-model-options"
+              value={draft.model.executor ?? ""}
+              placeholder="auto"
+              onChange={(event) => {
+                const value = parseNullableText(event.target.value);
+                updateText(
+                  () =>
+                    setDraft((current) => ({
+                      ...current,
+                      model: { ...current.model, executor: value },
+                    })),
+                  { model: { executor: value } },
+                );
+              }}
+              onBlur={flush}
+            />
+          </Field>
+          <Field
+            label="Default agent"
+            hint="Built-in uses the local model client. External adapters run their own CLI; keep them isolated."
+          >
+            <select
+              className="eka-select"
+              value={draft.agent.default}
+              onChange={(event) => {
+                const value = event.target.value;
+                updateText(
+                  () =>
+                    setDraft((current) => ({
+                      ...current,
+                      agent: { ...current.agent, default: value },
+                    })),
+                  { agent: { default: value } },
+                  true,
+                );
+              }}
+            >
+              {agentChoices.map((id) => (
+                <option key={id} value={id}>
+                  {id === BUILTIN_AGENT_ID ? "Built-in agent" : id}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Context policy" hint="How much project context is sent to the model.">
+            <select
+              className="eka-select"
+              value={draft.contextPolicy}
+              onChange={(event) => {
+                const value = event.target.value as ProjectConfig["contextPolicy"];
+                updateText(
+                  () => setDraft((current) => ({ ...current, contextPolicy: value })),
+                  { contextPolicy: value },
+                  true,
+                );
+              }}
+            >
+              <option value="minimal">Minimal — smallest prompts</option>
+              <option value="standard">Standard — balanced (default)</option>
+              <option value="full">Full — most context</option>
+            </select>
+          </Field>
+        </div>
+        <Field
+          label="Fallback agents"
+          hint="One agent id per line or separated by commas. Used when the default agent is unavailable."
+        >
+          <textarea
+            className="eka-textarea font-mono"
+            value={fallbackText}
+            onChange={(event) => {
+              const value = event.target.value;
+              setFallbackText(value);
+              queuePatch({ agent: { fallback: parseCustomModels(value) } });
+            }}
+            onBlur={flush}
+          />
+        </Field>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section id="project" className="eka-card scroll-mt-24 space-y-3 p-5">
+          <div>
+            <p className="eka-kicker">Project</p>
+            <h2 className="mt-1 font-display text-2xl text-ink">Name and language</h2>
+          </div>
+          <Field label="Project name">
+            <input
+              className="eka-input"
+              value={draft.name}
+              onChange={(event) => {
+                const value = event.target.value;
+                setDraft((current) => ({ ...current, name: value }));
+                if (value.trim().length > 0) queuePatch({ name: value.trim() });
+              }}
+              onBlur={flush}
+            />
+          </Field>
+          <Field label="Base branch" hint="Git branch that tasks and worktrees start from.">
+            <input
+              className="eka-input font-mono"
+              value={draft.baseBranch}
+              onChange={(event) => {
+                const value = event.target.value;
+                setDraft((current) => ({ ...current, baseBranch: value }));
+                if (value.trim().length > 0) queuePatch({ baseBranch: value.trim() });
+              }}
+              onBlur={flush}
+            />
+          </Field>
+          <Field label="Output language" hint="Language for plans, tasks, and generated docs.">
+            <select
+              className="eka-select"
+              value={draft.outputLanguage}
+              onChange={(event) => {
+                const value = event.target.value as ProjectConfig["outputLanguage"];
+                updateText(
+                  () => setDraft((current) => ({ ...current, outputLanguage: value })),
+                  { outputLanguage: value },
+                  true,
+                );
+              }}
+            >
+              <option value="en">English</option>
+              <option value="id">Indonesian</option>
+              <option value="auto">Auto</option>
+            </select>
+          </Field>
+        </section>
+
+        <section id="budget" className="eka-card scroll-mt-24 space-y-3 p-5">
+          <div>
+            <p className="eka-kicker">Budget</p>
+            <h2 className="mt-1 font-display text-2xl text-ink">Keep spending predictable</h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Limits are checked before a run starts. A run stops when either limit is reached.
+            </p>
+          </div>
+          <Field label="Tokens per run" hint="Maximum tokens a single task run may use.">
+            <input
+              type="number"
+              min={1}
+              className="eka-input font-mono"
+              value={tokensText}
+              onChange={(event) => {
+                const value = event.target.value;
+                setTokensText(value);
+                const parsed = parsePositiveInt(value);
+                if (parsed !== null) queuePatch({ budget: { tokensPerRun: parsed } });
+              }}
+              onBlur={flush}
+            />
+            {tokensInvalid ? (
+              <span className="mt-1 block text-xs text-status-danger-text">
+                Enter a positive whole number.
+              </span>
+            ) : null}
+          </Field>
+          <Field
+            label="USD per day"
+            hint="Daily spending cap across runs. Use a small number while testing."
+          >
+            <input
+              type="number"
+              min={0.01}
+              step="0.01"
+              className="eka-input font-mono"
+              value={usdText}
+              onChange={(event) => {
+                const value = event.target.value;
+                setUsdText(value);
+                const parsed = parsePositiveNumber(value);
+                if (parsed !== null) queuePatch({ budget: { usdPerDay: parsed } });
+              }}
+              onBlur={flush}
+            />
+            {usdInvalid ? (
+              <span className="mt-1 block text-xs text-status-danger-text">
+                Enter a number greater than 0.
+              </span>
+            ) : null}
+          </Field>
+        </section>
+      </div>
+
+      <section id="safety" className="eka-card scroll-mt-24 space-y-3 p-5">
+        <div>
+          <p className="eka-kicker">Safety policy</p>
+          <h2 className="mt-1 font-display text-2xl text-ink">Allow, block, or ask first</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            Policy mode sets the default strictness. Put one command pattern per line.
+          </p>
+        </div>
+        <Field label="Mode" hint="Strict blocks more actions; permissive asks less often.">
+          <select
+            className="eka-select"
+            value={draft.policy.mode}
+            onChange={(event) => {
+              const value = event.target.value as ProjectConfig["policy"]["mode"];
+              updateText(
+                () =>
+                  setDraft((current) => ({
+                    ...current,
+                    policy: { ...current.policy, mode: value },
+                  })),
+                { policy: { mode: value } },
+                true,
+              );
+            }}
+          >
+            <option value="strict">Strict — safest</option>
+            <option value="standard">Standard — recommended</option>
+            <option value="permissive">Permissive — trusts the agent more</option>
+          </select>
+        </Field>
+        <div className="grid gap-3 lg:grid-cols-3">
+          <Field label="Allow" hint="Commands that may run without asking. Example: bun test">
+            <textarea
+              className="eka-textarea font-mono"
+              value={allowText}
+              onChange={(event) => {
+                const value = event.target.value;
+                setAllowText(value);
+                queuePatch({ policy: { allow: parseLineList(value) } });
+              }}
+              onBlur={flush}
+            />
+          </Field>
+          <Field label="Deny" hint="Commands that are always blocked. Example: sudo">
+            <textarea
+              className="eka-textarea font-mono"
+              value={denyText}
+              onChange={(event) => {
+                const value = event.target.value;
+                setDenyText(value);
+                queuePatch({ policy: { deny: parseLineList(value) } });
+              }}
+              onBlur={flush}
+            />
+          </Field>
+          <Field
+            label="Require confirmation"
+            hint="Commands that pause and ask you first. Example: git reset --hard"
+          >
+            <textarea
+              className="eka-textarea font-mono"
+              value={requireText}
+              onChange={(event) => {
+                const value = event.target.value;
+                setRequireText(value);
+                queuePatch({ policy: { requireConfirmation: parseLineList(value) } });
+              }}
+              onBlur={flush}
+            />
+          </Field>
+        </div>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section id="preview" className="eka-card scroll-mt-24 space-y-3 p-5">
+          <div>
+            <p className="eka-kicker">Preview</p>
+            <h2 className="mt-1 font-display text-2xl text-ink">Local app preview</h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Leave command and port empty to let ekatools detect the dev server.
+            </p>
+          </div>
+          <Field label="Preview command" hint="Optional. Example: bun run dev">
+            <input
+              className="eka-input font-mono"
+              value={draft.preview.command ?? ""}
+              onChange={(event) => {
+                const value = parseNullableText(event.target.value);
+                updateText(
+                  () =>
+                    setDraft((current) => ({
+                      ...current,
+                      preview: { ...current.preview, command: value },
+                    })),
+                  { preview: { command: value } },
+                );
+              }}
+              onBlur={flush}
+            />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Port" hint="Optional. Empty means auto-detect.">
+              <input
+                type="number"
+                min={1}
+                className="eka-input font-mono"
+                value={portText}
+                placeholder="auto"
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setPortText(value);
+                  const trimmed = value.trim();
+                  if (trimmed.length === 0) {
+                    setDraft((current) => ({
+                      ...current,
+                      preview: { ...current.preview, port: null },
+                    }));
+                    queuePatch({ preview: { port: null } });
+                    return;
+                  }
+                  const parsed = parsePositiveInt(value);
+                  if (parsed !== null) {
+                    setDraft((current) => ({
+                      ...current,
+                      preview: { ...current.preview, port: parsed },
+                    }));
+                    queuePatch({ preview: { port: parsed } });
+                  }
+                }}
+                onBlur={flush}
+              />
+              {portInvalid ? (
+                <span className="mt-1 block text-xs text-status-danger-text">
+                  Enter a positive whole number or leave empty.
+                </span>
+              ) : null}
+            </Field>
+            <Field label="Idle timeout (minutes)" hint="Stop preview after this many idle minutes.">
+              <input
+                type="number"
+                min={1}
+                className="eka-input font-mono"
+                value={idleText}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setIdleText(value);
+                  const parsed = parsePositiveInt(value);
+                  if (parsed !== null) queuePatch({ preview: { idleTimeoutMinutes: parsed } });
+                }}
+                onBlur={flush}
+              />
+              {idleInvalid ? (
+                <span className="mt-1 block text-xs text-status-danger-text">
+                  Enter a positive whole number.
+                </span>
+              ) : null}
+            </Field>
+          </div>
+        </section>
+
+        <section id="deploy" className="eka-card scroll-mt-24 space-y-3 p-5">
+          <div>
+            <p className="eka-kicker">Deploy</p>
+            <h2 className="mt-1 font-display text-2xl text-ink">Deploy target</h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Deploy tokens and environment variables are stored encrypted in SQLite, not in a
+              plaintext file. Manage them on the Deploy screen.
+            </p>
+          </div>
+          <Field label="Provider">
+            <select
+              className="eka-select"
+              value={draft.deploy.provider ?? ""}
+              onChange={(event) => {
+                const raw = event.target.value;
+                const value =
+                  raw === "" ? null : (raw as NonNullable<ProjectConfig["deploy"]["provider"]>);
+                updateText(
+                  () =>
+                    setDraft((current) => ({
+                      ...current,
+                      deploy: { ...current.deploy, provider: value },
+                    })),
+                  { deploy: { provider: value } },
+                  true,
+                );
+              }}
+            >
+              <option value="">None</option>
+              <option value="vercel">Vercel</option>
+              <option value="netlify">Netlify</option>
+              <option value="cloudflare">Cloudflare</option>
+            </select>
+          </Field>
+          <Field label="Build command" hint="Optional. Leave empty to use the detected default.">
+            <input
+              className="eka-input font-mono"
+              value={draft.deploy.buildCommand ?? ""}
+              onChange={(event) => {
+                const value = parseNullableText(event.target.value);
+                updateText(
+                  () =>
+                    setDraft((current) => ({
+                      ...current,
+                      deploy: { ...current.deploy, buildCommand: value },
+                    })),
+                  { deploy: { buildCommand: value } },
+                );
+              }}
+              onBlur={flush}
+            />
+          </Field>
+          <Field label="Output directory" hint="Optional. Example: dist">
+            <input
+              className="eka-input font-mono"
+              value={draft.deploy.outputDir ?? ""}
+              onChange={(event) => {
+                const value = parseNullableText(event.target.value);
+                updateText(
+                  () =>
+                    setDraft((current) => ({
+                      ...current,
+                      deploy: { ...current.deploy, outputDir: value },
+                    })),
+                  { deploy: { outputDir: value } },
+                );
+              }}
+              onBlur={flush}
+            />
+          </Field>
+          <button
+            type="button"
+            className="eka-button eka-button--secondary"
+            onClick={() => onNavigate(`/p/${encodeURIComponent(projectId)}/deploy`)}
+          >
+            Manage deploy secrets
+          </button>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function SaveIndicator({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
+  if (status.state === "idle") return null;
+  if (status.state === "saving") {
+    return <span className="eka-chip">Saving…</span>;
+  }
+  if (status.state === "saved") {
+    return <span className="eka-chip text-accent">Saved to .ekatools/project.json</span>;
+  }
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <ErrorBanner error={status.error} title="Could not save changes" />
+      <button type="button" className="eka-button eka-button--secondary" onClick={onRetry}>
+        Retry save
+      </button>
+    </div>
+  );
+}
