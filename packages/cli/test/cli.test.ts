@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { APP_VERSION } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanupDirs, parseErrorOutput, parseJsonOutput, runEka, tempDir } from "./helpers";
 
@@ -11,7 +12,7 @@ describe("cli basics and init", () => {
   it("prints the version", async () => {
     const result = await runEka(["--version"], { cwd: tempDir() });
     expect(result.code).toBe(0);
-    expect(result.stdout.trim()).toBe("0.1.0");
+    expect(result.stdout.trim()).toBe(APP_VERSION);
     expect(result.stderr).toBe("");
   });
 

@@ -1,5 +1,6 @@
 import { initProject } from "@ekatools/core";
 import type { DoctorReport } from "@ekatools/shared";
+import { APP_VERSION } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { runDoctor } from "../src/commands/doctor";
 import { cleanupDirs, parseJsonOutput, runEka, tempDir } from "./helpers";
@@ -25,7 +26,7 @@ describe("doctor", () => {
       fetchImpl: ollamaFetch(),
     });
     expect(report.ok).toBe(true);
-    expect(report.version).toBe("0.1.0");
+    expect(report.version).toBe(APP_VERSION);
     const bun = report.checks.find((check) => check.id === "bun");
     expect(bun?.status).toBe("ok");
     expect(bun?.detail).toContain("Bun");

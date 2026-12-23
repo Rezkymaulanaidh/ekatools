@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.1.0";
+export const APP_VERSION = "0.1.1";
 export const SCHEMA_VERSION = 1;
 export const EKATOOLS_DIR = ".ekatools";
 export const DEFAULT_PORT = 4321;

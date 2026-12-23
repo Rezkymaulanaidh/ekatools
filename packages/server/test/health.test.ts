@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { APP_VERSION } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { startServer } from "../src";
 import { cleanupDirs, createTestApp, TEST_CSRF, TEST_TOKEN, tempDir } from "./helpers";
@@ -19,7 +20,7 @@ describe("GET /api/health", () => {
       expect(body).toEqual({
         status: "ok",
         name: "ekatools",
-        version: "0.1.0",
+        version: APP_VERSION,
         schemaVersion: 1,
       });
 

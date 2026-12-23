@@ -15,7 +15,7 @@ model and deploy providers you configure with your own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.1.0` beta: built-in agent and external
+The full loop is implemented in the `0.1.1` beta: built-in agent and external
 adapters, per-hunk approval, loopback-only studio UI, previews, and deploys to
 Vercel, Netlify, and Cloudflare Pages.
 
@@ -58,13 +58,13 @@ alias eka="bun /path/to/ekatools/packages/cli/src/index.ts"
 ### Download a prebuilt release binary
 
 No Bun install needed for the standalone binary. Grab the build for your
-platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.1.0)
-(0.1.0 is a prerelease, so `/releases/latest` will 404), verify it against
+platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.1.1)
+(0.1.1 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.1.0/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.1.0/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.1.1/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.1.1/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -147,8 +147,8 @@ Releases are tag-driven and automatic:
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
 # 2. Commit, then tag and push:
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 The tag must equal `v` plus the root `package.json` version. The release

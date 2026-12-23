@@ -3,6 +3,30 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.1.1 — 2026-12-23
+
+Security and automation release. No product behavior changes.
+
+### Security
+
+- Upgraded the web build from Vite 5.4.21 to Vite 6.4.6, fixing the critical
+  `__vite-browser-external` RCE advisory (GHSA-p4f5-76q4-ffq7) and other vite
+  advisories. The preview test fixture also runs vite 6.4.6, so its HMR tests
+  execute in CI instead of being skipped.
+
+### CI
+
+- Dependabot now also covers the preview fixture (`/test-fixtures/vite-app`)
+  with the `bun` ecosystem, fixing the failed `npm_and_yarn` scan; all 28
+  Dependabot alerts are resolved.
+- Dependabot auto-merge is idempotent and triggers CI on `main` after a merged
+  dependency PR, so protected-branch checks run against the updated lockfile.
+
+### Fixed
+
+- Version constants and tests now read from a single `APP_VERSION` source, so
+  a release bump no longer breaks the CLI, doctor, or health tests.
+
 ## Unreleased
 
 ### Changed
