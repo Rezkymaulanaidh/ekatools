@@ -11,12 +11,14 @@ import {
   listEnvVars as listEnvVarsRecords,
   PreviewManager,
   runMigrations,
+  runRetention,
   setEnvVar as setEnvVarRecord,
   writeEnvVars,
 } from "@ekatools/core";
 import { DEFAULT_PORT, EKATOOLS_DIR, EkaError, SESSION_TOKEN_ENV } from "@ekatools/shared";
 import { createApp } from "./app";
 import { previewWebSocketHandlers } from "./preview/proxy";
+import { createProjectRunStarter } from "./runs/starter";
 
 export * from "./app";
 export * from "./static";
@@ -67,6 +69,9 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     previewDb.close();
     throw error;
   }
+  await runRetention(previewDb.db, {
+    logDirs: [join(ekatoolsDir, "deployments"), join(ekatoolsDir, "previews")],
+  }).catch(() => undefined);
   const previewManager = new PreviewManager({
     db: previewDb,
     projectRoot,
@@ -105,12 +110,25 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     updatedAt: record.updatedAt,
   });
 
+  const env = opts.env ?? process.env;
+  const homeDir = opts.homeDir ?? homedir();
+  const runStarter = createProjectRunStarter({
+    db: previewDb.db,
+    projectRoot,
+    env,
+    homeDir,
+    ...(opts.llmFactory !== undefined ? { llmFactory: opts.llmFactory } : {}),
+    ...(opts.fetchImpl !== undefined ? { fetchImpl: opts.fetchImpl } : {}),
+  });
+
   const appHandle = createApp({
     projectRoot,
     token,
     csrfToken,
-    env: opts.env ?? process.env,
-    homeDir: opts.homeDir ?? homedir(),
+    env,
+    homeDir,
+    db: previewDb.db,
+    runStarter,
     ...(opts.webDistPath ? { webDistPath: opts.webDistPath } : {}),
     ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
@@ -289,6 +307,8 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     });
   } catch (error) {
     appHandle.close();
+    await previewManager.dispose().catch(() => undefined);
+    previewDb.close();
     const message = error instanceof Error ? error.message : String(error);
     throw new EkaError("INTERNAL_ERROR", `Could not bind ${host}:${requestedPort}: ${message}`, {
       remediation: `Choose another port with --port <n> or stop the process using port ${requestedPort}.`,
@@ -307,7 +327,9 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
       if (closed) return;
       closed = true;
       await server.stop(true);
+      await previewManager.dispose().catch(() => undefined);
       appHandle.close();
+      previewDb.close();
     },
   };
 }

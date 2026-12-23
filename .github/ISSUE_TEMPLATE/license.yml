@@ -1,0 +1,15 @@
+name: License question
+description: Ask a question about the ekatools Source-Available License.
+labels: [license]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What use case are you unsure about? Please do not include confidential details.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        The License FAQ in `docs/license-faq.md` answers common questions; maintainers can clarify intent but this is not legal advice.

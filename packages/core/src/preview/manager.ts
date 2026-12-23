@@ -54,6 +54,7 @@ interface InternalSession {
   lastActivity: number;
   exitCode: number | null;
   signal: string | null;
+  envOptIn: boolean;
   restartTimer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -208,7 +209,12 @@ export class PreviewManager {
     if (existsSync(logPath)) truncateSync(logPath);
 
     if (input.installFirst === true) {
+      appendFileSync(
+        logPath,
+        `[preview] installing dependencies with ${resolved.command[0] ?? "npm"}\n`,
+      );
       await this.installDependencies(input.worktree, resolved);
+      appendFileSync(logPath, "[preview] dependency install finished\n");
     }
 
     const port = await this.allocatePort(resolved.defaultPort);
@@ -232,13 +238,40 @@ export class PreviewManager {
       lastActivity: this.clock(),
       exitCode: null,
       signal: null,
+      envOptIn: input.envOptIn === true,
       restartTimer: null,
     };
     this.sessions.set(id, internal);
     this.persistSession(internal);
 
-    await this.spawnChild(internal, command, input.envOptIn === true);
-    await this.awaitReadiness(internal);
+    await this.spawnChild(internal, command, internal.envOptIn);
+    try {
+      await this.awaitReadiness(internal);
+    } catch (error) {
+      if (error instanceof EkaError && error.code === "PREVIEW_TIMEOUT") {
+        // A preview that never became ready must not linger as an orphan
+        // process or occupy the worktree slot. Crashed sessions stay visible
+        // with their exit code and log for diagnosis.
+        if (internal.restartTimer !== null) clearTimeout(internal.restartTimer);
+        internal.stopping = true;
+        if (internal.proc !== null) {
+          this.killGroup(internal.proc.pid, "SIGTERM");
+          const exited = await Promise.race([
+            internal.proc.exited,
+            new Promise((resolvePromise) => setTimeout(resolvePromise, this.stopGraceMs)),
+          ]);
+          if (exited === undefined && internal.proc !== null) {
+            this.killGroup(internal.proc.pid, "SIGKILL");
+          }
+        }
+        internal.session.status = "crashed";
+        internal.session.pid = null;
+        internal.proc = null;
+        this.persistSession(internal);
+        this.sessions.delete(id);
+      }
+      throw error;
+    }
     return { ...internal.session };
   }
 
@@ -431,7 +464,7 @@ export class PreviewManager {
         const proc2 = internal.proc;
         const command = internal.session.command;
         if (proc2 === null) return;
-        this.spawnChild(internal, command, false);
+        this.spawnChild(internal, command, internal.envOptIn);
       }, this.restartBackoffMs);
       internal.restartTimer.unref();
       return;
@@ -566,12 +599,9 @@ export class PreviewManager {
 
   private readLogTailBytes(path: string, maxBytes: number): string {
     try {
-      const size = statSync(path).size;
-      const start = Math.max(0, size - maxBytes);
-      const handle = Bun.file(path);
-      return start === 0
-        ? handle.text().toString()
-        : (handle.slice(start, size).text() as unknown as string);
+      const buffer = readFileSync(path);
+      if (buffer.length <= maxBytes) return buffer.toString("utf8");
+      return buffer.subarray(buffer.length - maxBytes).toString("utf8");
     } catch {
       return "";
     }

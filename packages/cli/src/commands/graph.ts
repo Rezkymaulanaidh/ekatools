@@ -52,8 +52,50 @@ function parseFormat(raw: string): "mermaid" | "json" {
   });
 }
 
+async function renderGraph(
+  ctx: CliContext,
+  kind: GraphKind,
+  format: "mermaid" | "json",
+): Promise<void> {
+  const opened = openProjectContext(ctx);
+  try {
+    const project = opened.project.project;
+    const response: GraphResponse = {};
+    if (kind === "task" || kind === "both") {
+      const tasks = await listTasks(opened.project.dbHandle.db, project.id);
+      response.task = {
+        mermaid: taskGraphMermaid(tasks.map(toTaskArtifact)),
+        progress: progressSummary(tasks),
+      };
+    }
+    if (kind === "module" || kind === "both") {
+      const map = await scanModuleMap(opened.project.rootPath);
+      response.module = {
+        mermaid: moduleMapMermaid(map),
+        nodeCount: map.nodes.length,
+        edgeCount: map.edges.length,
+        truncated: map.truncated,
+      };
+    }
+    if (ctx.json || format === "json") {
+      writeJson(ctx, response);
+      return;
+    }
+    const blocks: string[] = [];
+    if (response.task) {
+      blocks.push("## Task graph", "", "```mermaid", response.task.mermaid, "```");
+    }
+    if (response.module) {
+      blocks.push("## Module map", "", "```mermaid", response.module.mermaid, "```");
+    }
+    writeHuman(ctx, blocks.join("\n\n"));
+  } finally {
+    opened.close();
+  }
+}
+
 export function registerGraphCommand(program: Command, ctx: CliContext): void {
-  program
+  const graph = program
     .command("graph")
     .description("Render the task dependency graph and module map as Mermaid")
     .option("--kind <kind>", "task, module or both", "both")
@@ -61,40 +103,15 @@ export function registerGraphCommand(program: Command, ctx: CliContext): void {
     .action(async (opts: GraphCommandOptions) => {
       const kind = parseKind(opts.kind ?? "both");
       const format = parseFormat(opts.format ?? "mermaid");
-      const opened = openProjectContext(ctx);
-      try {
-        const project = opened.project.project;
-        const response: GraphResponse = {};
-        if (kind === "task" || kind === "both") {
-          const tasks = await listTasks(opened.project.dbHandle.db, project.id);
-          response.task = {
-            mermaid: taskGraphMermaid(tasks.map(toTaskArtifact)),
-            progress: progressSummary(tasks),
-          };
-        }
-        if (kind === "module" || kind === "both") {
-          const map = await scanModuleMap(opened.project.rootPath);
-          response.module = {
-            mermaid: moduleMapMermaid(map),
-            nodeCount: map.nodes.length,
-            edgeCount: map.edges.length,
-            truncated: map.truncated,
-          };
-        }
-        if (ctx.json || format === "json") {
-          writeJson(ctx, response);
-          return;
-        }
-        const blocks: string[] = [];
-        if (response.task) {
-          blocks.push("## Task graph", "", "```mermaid", response.task.mermaid, "```");
-        }
-        if (response.module) {
-          blocks.push("## Module map", "", "```mermaid", response.module.mermaid, "```");
-        }
-        writeHuman(ctx, blocks.join("\n\n"));
-      } finally {
-        opened.close();
-      }
+      await renderGraph(ctx, kind, format);
+    });
+
+  graph
+    .command("tasks")
+    .description("Render the task dependency graph")
+    .option("--format <format>", "mermaid or json", "mermaid")
+    .action(async (_opts: unknown, command: Command) => {
+      const merged = command.optsWithGlobals() as { format?: string };
+      await renderGraph(ctx, "task", parseFormat(merged.format ?? "mermaid"));
     });
 }

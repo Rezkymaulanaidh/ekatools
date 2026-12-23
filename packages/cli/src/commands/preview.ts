@@ -155,6 +155,29 @@ export function registerPreviewCommand(program: Command, ctx: CliContext): void 
     });
 
   preview
+    .command("status <previewId>")
+    .description("Show the status of a preview")
+    .action(async (previewId: string) => {
+      const client = requireApiClient(ctx);
+      const { preview: current } = await client.getPreview(previewId);
+      if (ctx.json) {
+        writeJson(ctx, current);
+        return;
+      }
+      writeHuman(
+        ctx,
+        [
+          `ID        ${current.id}`,
+          `Task      ${current.taskId}`,
+          `Status    ${current.status}`,
+          `Framework ${current.framework}`,
+          `Port      ${current.port}`,
+          `URL       ${current.url}`,
+        ].join("\n"),
+      );
+    });
+
+  preview
     .command("list [taskId]")
     .description("List previews, optionally filtered by task")
     .action(async (taskId: string | undefined, _opts: PreviewListOptions) => {

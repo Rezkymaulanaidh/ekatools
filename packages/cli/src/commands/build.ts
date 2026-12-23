@@ -3,6 +3,8 @@ import {
   createRun,
   getTaskById,
   listRunEvents,
+  listTasks,
+  progressSummary,
   updateRunStatus,
 } from "@ekatools/core";
 import { EkaError, type RunEvent, startRunRequestSchema } from "@ekatools/shared";
@@ -20,6 +22,8 @@ export interface BuildOptions {
   model?: string;
   budget?: string;
   follow?: boolean;
+  all?: boolean;
+  yes?: boolean;
 }
 
 function parseBudget(raw: string | undefined): number | undefined {
@@ -109,51 +113,140 @@ export async function followRunEvents(
 
 export function registerBuildCommand(program: Command, ctx: CliContext): void {
   program
-    .command("build <taskId>")
+    .command("build [taskId]")
     .description("Start an agent run for a task and stream its events")
     .option("--agent <id>", "agent adapter id (default from project config)")
     .option("--model <model>", "model id, e.g. openai/gpt-4.1")
     .option("--budget <n>", "token budget for the run")
     .option("--follow", "stream run events until the run finishes (default in a TTY)")
-    .action(async (taskId: string, opts: BuildOptions) => {
+    .option("--all", "run all ready tasks sequentially", false)
+    .option("--yes", "skip the confirmation prompt for --all", false)
+    .action(async (taskId: string | undefined, opts: BuildOptions) => {
       const opened = openProjectContext(ctx);
       try {
-        const task = await getTaskById(opened.project.dbHandle.db, taskId);
-        if (!task) {
-          throw new EkaError("NOT_FOUND", `Task ${taskId} not found in this project`, {
-            remediation: "List tasks with `eka task list` and use an existing task id.",
-          });
-        }
+        const db = opened.project.dbHandle.db;
+        const projectId = opened.project.project.id;
         const budget = parseBudget(opts.budget);
         const request = startRunRequestSchema.parse({
           ...(opts.agent !== undefined ? { agent: opts.agent } : {}),
           ...(opts.model !== undefined ? { model: opts.model } : {}),
           ...(budget !== undefined ? { budgetTokens: budget } : {}),
         });
-        const client = ctx.io.runStarter ? undefined : requireApiClient(ctx);
-        const runId = client
-          ? (await client.startRun(taskId, request)).runId
-          : await runLocal(ctx, taskId, request, opened.project.dbHandle.db);
-        if (ctx.json && client !== undefined) {
-          writeJson(ctx, {
-            runId,
-            taskId,
-            status: "running",
-            eventsUrl: `/api/runs/${runId}/events`,
+
+        if (opts.all === true && taskId !== undefined) {
+          throw new EkaError("VALIDATION_ERROR", "--all cannot be combined with a task id", {
+            details: { field: "taskId" },
+            remediation: "Run `eka build --all` or `eka build <taskId>`, not both.",
           });
-        } else if (ctx.json) {
-          // events are printed by followLocalEvents
+        }
+
+        let taskIds: string[];
+        if (opts.all === true) {
+          const tasks = await listTasks(db, projectId);
+          const ready = progressSummary(tasks);
+          taskIds = tasks
+            .filter((task) => task.status === "ready")
+            .sort((a, b) =>
+              a.priority === b.priority
+                ? a.id < b.id
+                  ? -1
+                  : a.id > b.id
+                    ? 1
+                    : 0
+                : a.priority - b.priority,
+            )
+            .map((task) => task.id);
+          if (taskIds.length === 0) {
+            throw new EkaError("NOT_FOUND", "No ready tasks to build", {
+              details: { ready: ready.ready },
+              remediation:
+                "Promote tasks with `eka board` or start one explicitly with `eka build <taskId>`.",
+            });
+          }
+          if (opts.yes !== true) {
+            if (!process.stdin.isTTY) {
+              throw new EkaError(
+                "CONFIRMATION_REQUIRED",
+                `About to run ${taskIds.length} ready task(s) sequentially; pass --yes to confirm non-interactively`,
+                { remediation: "Re-run with --yes after checking `eka board`." },
+              );
+            }
+            const { createInterface } = await import("node:readline/promises");
+            const rl = createInterface({ input: process.stdin });
+            let accepted = false;
+            try {
+              const answer = await rl.question(
+                `Run ${taskIds.length} ready task(s) sequentially? [y/N] `,
+              );
+              accepted = answer.trim().toLowerCase() === "y";
+            } finally {
+              rl.close();
+            }
+            if (!accepted) {
+              throw new EkaError("RUN_CANCELLED", "Build cancelled", { exitCode: 3 });
+            }
+          }
+        } else if (taskId === undefined) {
+          const tasks = await listTasks(db, projectId);
+          const next = progressSummary(tasks).nextTask;
+          if (!next) {
+            throw new EkaError("NOT_FOUND", "No ready task to build", {
+              remediation: "List tasks with `eka board` or pass a task id explicitly.",
+            });
+          }
+          taskIds = [next.id];
         } else {
-          writeHuman(
-            ctx,
-            `${pc.green("✓")} Run ${runId} started (running) — events: /api/runs/${runId}/events`,
-          );
+          const task = await getTaskById(db, taskId);
+          if (!task || task.projectId !== projectId) {
+            throw new EkaError("NOT_FOUND", `Task ${taskId} not found in this project`, {
+              remediation: "List tasks with `eka task list` and use an existing task id.",
+            });
+          }
+          taskIds = [taskId];
         }
-        if (client === undefined) {
-          const exitCode = await followLocalEvents(ctx, opened.project.dbHandle.db, runId);
-          throw new EkaError("RUN_EXIT", "run finished", { exitCode });
+
+        const client = ctx.io.runStarter ? undefined : requireApiClient(ctx);
+        let exitCode = 0;
+        for (const currentTaskId of taskIds) {
+          if (opts.all === true && !ctx.json) {
+            writeHuman(ctx, pc.bold(`▶ Building ${currentTaskId}`));
+          }
+          let runId: string;
+          let localExit: number | undefined;
+          if (client !== undefined) {
+            runId = (await client.startRun(currentTaskId, request)).runId;
+          } else {
+            const local = await runLocal(ctx, currentTaskId, request, db);
+            runId = local.runId;
+            localExit = local.exitCode;
+          }
+          if (!(opts.all === true && ctx.json)) {
+            if (ctx.json && client !== undefined) {
+              writeJson(ctx, {
+                runId,
+                taskId: currentTaskId,
+                status: "running",
+                eventsUrl: `/api/runs/${runId}/events`,
+              });
+            } else if (!ctx.json) {
+              writeHuman(
+                ctx,
+                `${pc.green("✓")} Run ${runId} started (running) — events: /api/runs/${runId}/events`,
+              );
+            }
+          }
+          let currentExit: number;
+          if (client === undefined) {
+            currentExit = await followLocalEvents(ctx, db, runId);
+            if (localExit !== undefined && localExit !== 0) currentExit = localExit;
+          } else {
+            currentExit = await followRunEvents(ctx, client, runId);
+          }
+          if (currentExit !== 0) {
+            exitCode = currentExit;
+            break;
+          }
         }
-        const exitCode = await followRunEvents(ctx, client, runId);
         throw new EkaError("RUN_EXIT", "run finished", { exitCode });
       } finally {
         opened.close();
@@ -168,7 +261,7 @@ async function runLocal(
   taskId: string,
   request: { agent?: string; model?: string; budgetTokens?: number },
   db: Parameters<typeof createRun>[0],
-): Promise<string> {
+): Promise<{ runId: string; exitCode: number }> {
   const starter = ctx.io.runStarter;
   if (starter === undefined) {
     throw new EkaError("DAEMON_NOT_RUNNING", "No local studio daemon is running", {
@@ -183,6 +276,7 @@ async function runLocal(
   });
   await updateRunStatus(db, run.id, { status: "running" });
   const controller = new AbortController();
+  let persistChain = Promise.resolve();
   const result = await starter({
     taskId,
     runId: run.id,
@@ -191,9 +285,12 @@ async function runLocal(
     ...(request.budgetTokens !== undefined ? { budgetTokens: request.budgetTokens } : {}),
     signal: controller.signal,
     emit: (event: RunEvent) => {
-      void appendRunEvent(db, run.id, event).catch(() => {});
+      persistChain = persistChain
+        .then(() => appendRunEvent(db, run.id, event))
+        .catch(() => undefined);
     },
   });
+  await persistChain;
   await updateRunStatus(db, run.id, {
     status:
       result.status === "succeeded"
@@ -204,7 +301,10 @@ async function runLocal(
     exitCode: result.exitCode,
     finishedAt: new Date().toISOString(),
   });
-  return run.id;
+  return {
+    runId: run.id,
+    exitCode: result.status === "failed" ? (result.exitCode === 0 ? 1 : result.exitCode) : 0,
+  };
 }
 
 async function followLocalEvents(

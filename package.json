@@ -12,6 +12,7 @@
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "test": "bun --bun vitest run --coverage",
+    "test:e2e": "bun --bun vitest run e2e",
     "build:web": "bun --filter @ekatools/web build",
     "build:binary": "bun run scripts/build-binary.ts",
     "bench": "bun scripts/bench.ts",

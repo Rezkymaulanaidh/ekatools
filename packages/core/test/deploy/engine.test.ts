@@ -24,11 +24,17 @@ function freshDb(): DbHandle {
   return handle;
 }
 
-function projectRepo(): string {
+function projectRepo(withTokens = false): string {
   const dir = makeTempDir("eka-deploy-proj-");
   tempDirs.push(dir);
   makeGitRepo(dir);
   mkdirSync(join(dir, ".ekatools"), { recursive: true });
+  if (withTokens) {
+    writeFileSync(
+      join(dir, ".ekatools", ".env.local"),
+      "VERCEL_TOKEN=fixture-token-vercel\nNETLIFY_AUTH_TOKEN=fixture-token-netlify\nNETLIFY_SITE_ID=site-123\nCLOUDFLARE_API_TOKEN=fixture-token-cf\nCLOUDFLARE_ACCOUNT_ID=acct-123\n",
+    );
+  }
   return dir;
 }
 
@@ -60,7 +66,7 @@ afterEach(() => {
 describe("DeployEngine.deploy", () => {
   it("runs the build and upload, then records a ready deployment with the URL", async () => {
     const handle = freshDb();
-    const root = projectRepo();
+    const root = projectRepo(true);
     const binDir = stubBin(
       root,
       "vercel",
@@ -92,7 +98,7 @@ echo "Deployment id: dpl_abc123"
 
   it("marks a failed build as failed, keeps the log and never runs the upload", async () => {
     const handle = freshDb();
-    const root = projectRepo();
+    const root = projectRepo(true);
     const marker = join(root, "upload-ran.txt");
     const binDir = stubBin(
       root,
@@ -119,7 +125,7 @@ echo "https://should-not-happen.vercel.app"
 
   it("redacts a secret from the stored log", async () => {
     const handle = freshDb();
-    const root = projectRepo();
+    const root = projectRepo(true);
     writeFileSync(
       join(root, ".ekatools", ".env.local"),
       'VERCEL_TOKEN="super-secret-token-value"\n',
@@ -140,9 +146,10 @@ echo "https://should-not-happen.vercel.app"
 
   it("cancels on timeout with an injected short timeout", async () => {
     const handle = freshDb();
-    const root = projectRepo();
+    const root = projectRepo(true);
+    const binDir = stubBin(root, "vercel", "#!/bin/sh\necho 'Vercel CLI 41.2.0'\n");
     const eng = engine(handle, root, {
-      pathEnv: process.env.PATH ?? "",
+      pathEnv: `${binDir}:${process.env.PATH ?? ""}`,
       buildTimeoutMs: 200,
       timeoutMs: 200,
     });
@@ -162,7 +169,7 @@ echo "https://should-not-happen.vercel.app"
 
   it("passes arguments as an array without shell interpolation", async () => {
     const handle = freshDb();
-    const root = projectRepo();
+    const root = projectRepo(true);
     const argsFile = join(root, "args.txt");
     const binDir = stubBin(
       root,
@@ -190,7 +197,7 @@ echo https://ok.vercel.app
 
   it("rejects a deploy without confirm: true", async () => {
     const handle = freshDb();
-    const root = projectRepo();
+    const root = projectRepo(true);
     const eng = engine(handle, root);
     await expect(
       eng.deploy({

@@ -24,6 +24,7 @@
     "packages/*/src/**/*.tsx",
     "packages/*/test/**/*.ts",
     "scripts/**/*.ts",
+    "e2e/**/*.ts",
     "vitest.config.ts"
   ]
 }

@@ -84,6 +84,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     { registerBoardCommand },
     { registerBuildCommand },
     { registerConfigCommand },
+    { registerDbCommand },
     { registerDeployCommand },
     { registerDoctorCommand },
     { registerEnvCommand },
@@ -96,6 +97,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     { registerPreviewCommand },
     { registerReviewCommand },
     { registerRunsCommand },
+    { registerStatsCommand },
     { registerTaskCommand },
     { registerWorkspaceCommand },
   ] = await Promise.all([
@@ -104,6 +106,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     import("./commands/board"),
     import("./commands/build"),
     import("./commands/config"),
+    import("./commands/db"),
     import("./commands/deploy"),
     import("./commands/doctor"),
     import("./commands/env"),
@@ -116,6 +119,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     import("./commands/preview"),
     import("./commands/review"),
     import("./commands/runs"),
+    import("./commands/stats"),
     import("./commands/task"),
     import("./commands/workspace"),
   ]);
@@ -125,6 +129,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerPlanCommand(program, ctx);
   registerExportCommand(program, ctx);
   registerConfigCommand(program, ctx);
+  registerDbCommand(program, ctx);
   registerOpenCommand(program, ctx);
   registerWorkspaceCommand(program, ctx);
   registerTaskCommand(program, ctx);
@@ -132,6 +137,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerGraphCommand(program, ctx);
   registerBuildCommand(program, ctx);
   registerRunsCommand(program, ctx);
+  registerStatsCommand(program, ctx);
   registerLogsCommand(program, ctx);
   registerReviewCommand(program, ctx);
   registerAuditCommand(program, ctx);

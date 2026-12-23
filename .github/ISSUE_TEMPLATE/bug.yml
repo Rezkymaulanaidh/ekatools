@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a reproducible problem in the CLI, studio UI, server or core.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Remove API keys, tokens and personal paths before posting.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Include the exact `eka` commands or API calls.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ekatools version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Environment
+      description: OS, Bun version, git version, and `eka doctor` output with secrets removed.
+    validations:
+      required: true

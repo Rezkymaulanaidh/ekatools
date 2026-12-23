@@ -149,8 +149,8 @@ export function reportOutcome(outcome: ProcessOutcome, input: AdapterRunInput): 
       seq: 0,
       at: new Date().toISOString(),
       status: "failed",
-      error: outcome.stderrTail.slice(-2000),
-    });
+      error: `adapter_failed: exit code ${outcome.exitCode}`,
+    } satisfies RunEvent);
     return { status: "failed", exitCode: outcome.exitCode, durationMs: 0 };
   }
   return { status: "succeeded", exitCode: outcome.exitCode, durationMs: 0 };

@@ -87,6 +87,11 @@ describe("DeployEngine against the deploy-app fixture", () => {
     handle = await freshDb();
     homeDir = tempDir("ekatools-deploy-home-");
     await seedProject(handle, appDir);
+    mkdirSync(join(appDir, ".ekatools"), { recursive: true });
+    writeFileSync(
+      join(appDir, ".ekatools", ".env.local"),
+      "VERCEL_TOKEN=fixture-token-vercel\nNETLIFY_AUTH_TOKEN=fixture-token-netlify\nNETLIFY_SITE_ID=site-123\nCLOUDFLARE_API_TOKEN=fixture-token-cf\nCLOUDFLARE_ACCOUNT_ID=acct-123\n",
+    );
   });
 
   for (const provider of PROVIDERS) {

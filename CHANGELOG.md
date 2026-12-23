@@ -3,6 +3,34 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## Unreleased
+
+### Fixed
+
+- Server shares one SQLite connection with the preview manager and starter, and
+  closes it once on shutdown.
+- Run routes scope every read/write to the active project, update run and task
+  status atomically, synthesize terminal events, and close SSE streams when a
+  run ends.
+- Event persistence is owned by a single layer (the server registry or the
+  CLI), avoiding duplicate inserts; preseeded run rows are upserted.
+- Deploy preflight now fails fast on missing tokens, missing CLI binaries,
+  missing env vars and concurrent deployments; rollback sends auth.
+- Project deletion removes only the registry entry; env var deletion verifies
+  project ownership; previews forward `envOptIn`.
+- Adapters emit exactly one terminal event and strip more secret environment
+  variables from child processes.
+
+### Added
+
+- CLI parity commands: `plan edit`, `build [taskId] --all`, `logs <task|run>`,
+  `graph tasks`, `preview status`, `deploy history`, `agents`, `stats`, and
+  `db vacuum/export/prune`.
+- Retention (§13.4): old run events compact into `runs.summary` (pinned runs
+  are kept) and old logs are pruned to 200 MB per project.
+- `docs/architecture.md`, `CONTRIBUTING.md`, `ROADMAP.md`, issue templates,
+  and an E2E CLI workflow.
+
 ## 0.1.0 — 2026-12-22
 
 First beta release. ekatools turns an idea into a versioned plan, executes

@@ -13,7 +13,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["packages/**/test/**/*.test.ts", "scripts/**/*.test.ts"],
+    include: ["packages/**/test/**/*.test.ts", "scripts/**/*.test.ts", "e2e/**/*.test.ts"],
     testTimeout: 30000,
     hookTimeout: 30000,
     coverage: {

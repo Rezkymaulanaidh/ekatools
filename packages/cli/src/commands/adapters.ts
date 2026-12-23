@@ -39,6 +39,7 @@ export function formatAdaptersTable(rows: AdapterRow[]): string {
 export function registerAdaptersCommand(program: Command, ctx: CliContext): void {
   program
     .command("adapters")
+    .alias("agents")
     .description("List detected external agent adapters and versions")
     .action(async () => {
       const client = requireApiClient(ctx);

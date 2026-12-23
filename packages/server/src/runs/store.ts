@@ -1,4 +1,12 @@
-import { appendRunEvent, getRunById, listRunEvents, type RunEventDto } from "@ekatools/core";
+import {
+  appendRunEvent,
+  getRunById,
+  getTaskById,
+  listRunEvents,
+  type RunEventDto,
+  updateRunStatus,
+  updateTask,
+} from "@ekatools/core";
 import type { RunEvent } from "@ekatools/shared";
 import type { RouteContext } from "../routes/context";
 
@@ -18,7 +26,13 @@ export interface ActiveRun {
   controller: AbortController;
   subscribers: Set<(event: RunEvent) => void>;
   finished: boolean;
+  cancelRequested: boolean;
+  maxSeq: number;
+  terminalEmitted: boolean;
+  persistChain: Promise<void>;
 }
+
+const TERMINAL_EVENTS = new Set(["run.finished", "run.failed", "run.cancelled"]);
 
 export class RunRegistry {
   private readonly active = new Map<string, ActiveRun>();
@@ -51,15 +65,100 @@ export class RunRegistry {
       controller,
       subscribers,
       finished: false,
+      cancelRequested: false,
+      maxSeq: 0,
+      terminalEmitted: false,
+      persistChain: Promise.resolve(),
     };
     this.active.set(input.runId, active);
 
-    const emit = (event: RunEvent): void => {
-      void appendRunEvent(this.ctx.db, input.runId, event)
-        .catch(() => {})
+    const persistAndNotify = (event: RunEvent): Promise<void> => {
+      active.maxSeq = Math.max(active.maxSeq, event.seq);
+      if (TERMINAL_EVENTS.has(event.type)) active.terminalEmitted = true;
+      const next = active.persistChain
+        .then(() =>
+          appendRunEvent(this.ctx.db, input.runId, event, new Date().toISOString()).catch(
+            () => undefined,
+          ),
+        )
         .then(() => {
           for (const subscriber of subscribers) subscriber(event);
         });
+      active.persistChain = next.catch(() => undefined);
+      return active.persistChain;
+    };
+
+    const emit = (event: RunEvent): void => {
+      void persistAndNotify(event);
+    };
+
+    const terminalEvent = (
+      status: "succeeded" | "failed" | "cancelled",
+      errorMessage?: string,
+    ): RunEvent => {
+      const at = new Date().toISOString();
+      const seq = active.maxSeq + 1;
+      if (status === "succeeded") {
+        return {
+          type: "run.finished",
+          runId: input.runId,
+          seq,
+          at,
+          status: "done",
+          summary: "Run completed",
+          diffStat: { files: 0, additions: 0, deletions: 0 },
+        };
+      }
+      if (status === "cancelled") {
+        return {
+          type: "run.cancelled",
+          runId: input.runId,
+          seq,
+          at,
+          reason: "cancelled",
+        };
+      }
+      return {
+        type: "run.failed",
+        runId: input.runId,
+        seq,
+        at,
+        status: "failed",
+        error: errorMessage ?? "Run failed",
+      };
+    };
+
+    const settle = async (
+      status: "succeeded" | "failed" | "cancelled",
+      exitCode: number,
+      errorMessage?: string,
+    ): Promise<void> => {
+      if (active.finished) return;
+      active.finished = true;
+      const finalStatus = active.cancelRequested && status === "succeeded" ? "cancelled" : status;
+      try {
+        if (!active.terminalEmitted) {
+          await persistAndNotify(terminalEvent(finalStatus, errorMessage));
+        }
+        await active.persistChain;
+        await updateRunStatus(this.ctx.db, input.runId, {
+          status: finalStatus,
+          exitCode: finalStatus === "succeeded" ? 0 : exitCode === 0 ? 1 : exitCode,
+          ...(errorMessage !== undefined ? { error: errorMessage } : {}),
+          finishedAt: new Date().toISOString(),
+        }).catch(() => undefined);
+
+        const task = await getTaskById(this.ctx.db, input.taskId).catch(() => undefined);
+        if (task && task.status === "running") {
+          const nextStatus =
+            finalStatus === "succeeded" ? "review" : finalStatus === "failed" ? "failed" : "ready";
+          await updateTask(this.ctx.db, input.taskId, { status: nextStatus }).catch(
+            () => undefined,
+          );
+        }
+      } finally {
+        this.active.delete(input.runId);
+      }
     };
 
     void input
@@ -72,15 +171,10 @@ export class RunRegistry {
         signal: controller.signal,
         emit,
       })
-      .then((result) => {
-        active.finished = true;
-        this.active.delete(input.runId);
-        void result;
-      })
-      .catch(() => {
-        active.finished = true;
-        this.active.delete(input.runId);
-      });
+      .then((result) => settle(result.status, result.exitCode))
+      .catch((error: unknown) =>
+        settle("failed", 1, error instanceof Error ? error.message : String(error)),
+      );
 
     return active;
   }
@@ -96,15 +190,15 @@ export class RunRegistry {
 
   cancel(runId: string): boolean {
     const run = this.active.get(runId);
-    if (!run || run.finished) return false;
+    if (!run || run.finished || run.cancelRequested) return false;
+    run.cancelRequested = true;
     run.controller.abort();
-    run.finished = true;
     return true;
   }
 
   isFinished(runId: string): boolean {
     const run = this.active.get(runId);
-    return run ? run.finished : true;
+    return run ? run.finished || run.cancelRequested : true;
   }
 }
 

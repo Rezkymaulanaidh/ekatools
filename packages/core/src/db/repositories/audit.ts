@@ -1,5 +1,5 @@
 import { type AuditEventDto, newId } from "@ekatools/shared";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import type { Database } from "../schema";
 
 export interface RecordAuditEventInput {
@@ -77,6 +77,6 @@ export async function listAuditEvents(
   if (taskId !== undefined) {
     query = query.where("taskId", "=", taskId);
   }
-  const rows = await query.orderBy("createdAt", "asc").orderBy("id", "asc").execute();
+  const rows = await query.orderBy("createdAt", "asc").orderBy(sql`rowid`, "asc").execute();
   return rows.map(toAuditEventDto);
 }

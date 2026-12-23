@@ -116,6 +116,7 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
         worktree: task.worktreePath,
         ...(body.command !== undefined ? { command: body.command } : {}),
         ...(body.installFirst !== undefined ? { installFirst: body.installFirst } : {}),
+        ...(body.envOptIn !== undefined ? { envOptIn: body.envOptIn } : {}),
       });
       return c.json({ preview }, 201);
     } catch (error) {

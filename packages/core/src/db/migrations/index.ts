@@ -237,10 +237,18 @@ const deploymentsRollbackOfSql = `
 ALTER TABLE deployments ADD COLUMN rollback_of TEXT;
 `;
 
+// §13.4: runs keep a compacted summary after old events are pruned, and a
+// pinned run is never compacted.
+const runsRetentionSql = `
+ALTER TABLE runs ADD COLUMN summary TEXT;
+ALTER TABLE runs ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+`;
+
 export const migrations: Migration[] = [
   { version: 1, name: "init", sql: initSql },
   { version: 2, name: "workspace_audit", sql: workspaceAuditSql },
   { version: 3, name: "deployments_rollback_of", sql: deploymentsRollbackOfSql },
+  { version: 4, name: "runs_retention", sql: runsRetentionSql },
 ];
 
 function readSchemaVersion(raw: SqliteDatabase): number {

@@ -75,6 +75,8 @@ export interface RunsTable {
   error: string | null;
   startedAt: string | null;
   finishedAt: string | null;
+  summary: string | null;
+  pinned: Generated<number>;
   createdAt: Generated<string>;
 }
 

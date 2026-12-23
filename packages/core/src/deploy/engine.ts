@@ -58,6 +58,8 @@ export interface DeployInput {
   provider: DeployProviderId;
   environment: string;
   confirm: true;
+  branch?: string;
+  commitSha?: string;
   buildCommand?: string[];
   outputDir?: string;
   signal?: AbortSignal;
@@ -144,6 +146,7 @@ export class DeployEngine {
   private readonly spawnImpl: typeof Bun.spawn;
   private readonly pathEnv: string;
   private readonly active = new Map<string, { pid: number }>();
+  private readonly locks = new Map<string, string>();
   constructor(options: DeployEngineOptions) {
     this.db = options.db;
     this.projectRoot = options.projectRoot;
@@ -224,11 +227,74 @@ export class DeployEngine {
       );
     }
     const spec = DEPLOY_PROVIDER_SPECS[input.provider];
+    const lockKey = `${input.projectId}:${input.provider}:${input.environment}`;
+    if (this.locks.has(lockKey)) {
+      throw new EkaError(
+        "DEPLOY_ALREADY_RUNNING",
+        `A deploy to ${input.provider} (${input.environment}) is already running`,
+        { details: { provider: input.provider, environment: input.environment } },
+      );
+    }
+    const env: Record<string, string | undefined> = {
+      PATH: this.pathEnv,
+      HOME: process.env.HOME ?? "/tmp",
+    };
+    const projectEnv = readEnvFile(join(this.projectRoot, ".ekatools", ".env.local"));
+    for (const [key, value] of Object.entries(projectEnv)) env[key] = value;
+    // §21.7: tokens are injected into the deploy child env only. They are
+    // never passed to agent child processes, never logged, never persisted.
+    const token = resolveToken(input.provider, {
+      env,
+      projectRoot: this.projectRoot,
+      homeDir: this.homeDir,
+    });
+    if (token === null) {
+      throw new EkaError(
+        "DEPLOY_TOKEN_MISSING",
+        `No ${spec.label} token configured (${spec.tokenEnvKey})`,
+        {
+          remediation: `Set ${spec.tokenEnvKey} in the environment, .ekatools/.env.local, or \`eka env set ${spec.tokenEnvKey}\`.`,
+        },
+      );
+    }
+    if (token.trim().length === 0 || /\s/.test(token)) {
+      throw new EkaError("DEPLOY_TOKEN_INVALID", `The ${spec.label} token is malformed`, {
+        remediation: `Replace ${spec.tokenEnvKey} with a valid token value.`,
+      });
+    }
+    env[spec.tokenEnvKey] = token;
+    const storedEnv = await getEnvValues(
+      this.db.db,
+      {
+        projectId: input.projectId,
+        provider: input.provider,
+        environment: input.environment,
+      },
+      { homeDir: this.homeDir },
+    );
+    for (const [key, value] of Object.entries<string>(storedEnv)) env[key] = value;
+    const missingEnvKeys = spec.extraConfigKeys.filter((key) => (env[key] ?? "").length === 0);
+    if (missingEnvKeys.length > 0) {
+      throw new EkaError(
+        "DEPLOY_MISSING_ENV",
+        `Missing required deploy config: ${missingEnvKeys.join(", ")}`,
+        { details: { missingEnvKeys } },
+      );
+    }
+    if (findOnPath(spec.cliBinary, this.pathEnv) === null) {
+      throw new EkaError(
+        "DEPLOY_CLI_MISSING",
+        `The ${spec.label} CLI (${spec.cliBinary}) is not installed or not on PATH`,
+        { remediation: `Install ${spec.cliBinary} and retry.` },
+      );
+    }
+    this.locks.set(lockKey, "");
     const id = newId("dpl");
+    this.locks.set(lockKey, id);
     const createdAt = new Date(this.clock()).toISOString();
     const gitStatus = getGitStatus(this.projectRoot);
-    const branch = gitStatus.branch ?? "main";
-    const commitSha = gitStatus.headSha ?? "unknown";
+    const branch = input.branch ?? gitStatus.branch ?? "main";
+    const commitSha = input.commitSha ?? gitStatus.headSha ?? "unknown";
     const logDir = join(this.projectRoot, ".ekatools", "deployments");
     mkdirSync(logDir, { recursive: true });
     const logPath = join(logDir, `${id}.log`);
@@ -248,30 +314,6 @@ export class DeployEngine {
         createdAt,
       })
       .execute();
-    const env: Record<string, string | undefined> = {
-      PATH: this.pathEnv,
-      HOME: process.env.HOME ?? "/tmp",
-    };
-    const projectEnv = readEnvFile(join(this.projectRoot, ".ekatools", ".env.local"));
-    for (const [key, value] of Object.entries(projectEnv)) env[key] = value;
-    // §21.7: tokens are injected into the deploy child env only. They are
-    // never passed to agent child processes, never logged, never persisted.
-    const token = resolveToken(input.provider, {
-      env,
-      projectRoot: this.projectRoot,
-      homeDir: this.homeDir,
-    });
-    if (token !== null) env[spec.tokenEnvKey] = token;
-    const storedEnv = await getEnvValues(
-      this.db.db,
-      {
-        projectId: input.projectId,
-        provider: input.provider,
-        environment: input.environment,
-      },
-      { homeDir: this.homeDir },
-    );
-    for (const [key, value] of Object.entries<string>(storedEnv)) env[key] = value;
     const knownSecrets: string[] = [];
     for (const [key, value] of Object.entries(env)) {
       if (value === undefined || value.length === 0) continue;
@@ -386,7 +428,19 @@ export class DeployEngine {
     const statusUrl = spec.statusApi?.(previous.providerId);
     if (statusUrl !== undefined && this.fetchImpl !== null) {
       // §21.5: promote via the provider API; the old row is never deleted.
-      await this.fetchImpl(statusUrl, { method: "POST" }).catch(() => null);
+      const token = resolveToken(previous.provider, {
+        env: process.env,
+        projectRoot: this.projectRoot,
+        homeDir: this.homeDir,
+      });
+      const headers: Record<string, string> = {};
+      if (token !== null) {
+        headers.Authorization = `Bearer ${token}`;
+        if (previous.provider === "netlify") {
+          headers.Authorization = `Bearer ${token}`;
+        }
+      }
+      await this.fetchImpl(statusUrl, { method: "POST", headers }).catch(() => null);
     }
     const id = newId("dpl");
     const createdAt = new Date(this.clock()).toISOString();
@@ -437,6 +491,9 @@ export class DeployEngine {
   private async finish(id: string, status: DeployRecord["status"]): Promise<DeployRecord> {
     await this.setStatus(id, status);
     this.active.delete(id);
+    for (const [key, value] of this.locks) {
+      if (value === id) this.locks.delete(key);
+    }
     const record = await this.getDeployment(id);
     if (record === null) {
       throw new EkaError("INTERNAL_ERROR", `Deployment ${id} vanished from the database`);

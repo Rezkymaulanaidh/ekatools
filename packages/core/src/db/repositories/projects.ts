@@ -158,3 +158,9 @@ export async function updateProject(
   if (Number(result.numUpdatedRows) === 0) return undefined;
   return getProjectById(db, id);
 }
+
+/** Remove a project from the registry. Files on disk are never touched. */
+export async function deleteProject(db: Kysely<Database>, id: string): Promise<boolean> {
+  const result = await db.deleteFrom("projects").where("id", "=", id).executeTakeFirst();
+  return Number(result.numDeletedRows) > 0;
+}

@@ -29,6 +29,10 @@ function projectRepo(): string {
   tempDirs.push(dir);
   makeGitRepo(dir);
   mkdirSync(join(dir, ".ekatools"), { recursive: true });
+  writeFileSync(
+    join(dir, ".ekatools", ".env.local"),
+    "VERCEL_TOKEN=fixture-token-vercel\nNETLIFY_AUTH_TOKEN=fixture-token-netlify\nNETLIFY_SITE_ID=site-123\nCLOUDFLARE_API_TOKEN=fixture-token-cf\nCLOUDFLARE_ACCOUNT_ID=acct-123\n",
+  );
   return dir;
 }
 

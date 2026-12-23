@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import {
   createRun,
   getProjectById,
@@ -5,6 +6,7 @@ import {
   getTaskById,
   listRunEvents,
   listRuns,
+  listTasks,
   updateRunStatus,
 } from "@ekatools/core";
 import { EkaError, type RunEvent, startRunRequestSchema } from "@ekatools/shared";
@@ -27,11 +29,20 @@ function requireTaskInContext(ctx: RouteContext, taskId: string) {
       throw new EkaError("NOT_FOUND", `Task ${taskId} not found`);
     }
     const project = await getProjectById(ctx.db, task.projectId);
-    if (!project || project.rootPath !== ctx.projectRoot) {
+    if (!project || resolve(project.rootPath) !== ctx.projectRoot) {
       throw new EkaError("NOT_FOUND", `Task ${task.id} not found`);
     }
     return { task, project };
   });
+}
+
+async function requireRunInContext(ctx: RouteContext, runId: string) {
+  const run = await getRunById(ctx.db, runId);
+  if (!run) {
+    throw new EkaError("NOT_FOUND", `Run ${runId} not found`);
+  }
+  const { task } = await requireTaskInContext(ctx, run.taskId);
+  return { run, task };
 }
 
 export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunRegistry): void {
@@ -56,6 +67,10 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
           agent: body.agent ?? "builtin",
           ...(body.model !== undefined ? { model: body.model } : {}),
         });
+    await updateRunStatus(ctx.db, run.id, {
+      status: "running",
+      startedAt: new Date().toISOString(),
+    });
     registry.start({
       runId: run.id,
       taskId: task.id,
@@ -64,7 +79,6 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
       budgetTokens: body.budgetTokens,
       starter: ctx.runStarter ?? (() => Promise.resolve({ status: "succeeded", exitCode: 0 })),
     });
-    await updateRunStatus(ctx.db, run.id, { status: "running" });
     return c.json(
       {
         runId: run.id,
@@ -79,29 +93,25 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
   app.get("/api/runs", async (c) => {
     const project = await requireProject(ctx);
     const taskId = c.req.query("taskId");
+    const projectId = c.req.query("projectId");
+    if (projectId !== undefined && projectId !== project.id) {
+      return c.json({ runs: [] });
+    }
+    const projectTasks = await listTasks(ctx.db, project.id);
+    const allowedTaskIds = new Set(projectTasks.map((task) => task.id));
     const runs = await listRuns(ctx.db, { ...(taskId ? { taskId } : {}) });
-    const filtered = runs.filter(async (run) => {
-      if (run.taskId === undefined) return true;
-      const task = await getTaskById(ctx.db, run.taskId);
-      return task?.projectId === project.id;
-    });
+    const filtered = runs.filter((run) => allowedTaskIds.has(run.taskId));
     return c.json({ runs: filtered });
   });
 
   app.get("/api/runs/:id", async (c) => {
-    const run = await getRunById(ctx.db, c.req.param("id"));
-    if (!run) {
-      throw new EkaError("NOT_FOUND", `Run ${c.req.param("id")} not found`);
-    }
+    const { run } = await requireRunInContext(ctx, c.req.param("id"));
     return c.json({ run });
   });
 
   app.post("/api/runs/:id/cancel", async (c) => {
     const runId = c.req.param("id");
-    const run = await getRunById(ctx.db, runId);
-    if (!run) {
-      throw new EkaError("NOT_FOUND", `Run ${runId} not found`);
-    }
+    const { run } = await requireRunInContext(ctx, runId);
     if (registry.isFinished(runId)) {
       throw new EkaError("CONFLICT_TASK_NOT_REVIEWABLE", `Run ${runId} is not running`, {
         details: { runId, status: run.status },
@@ -115,10 +125,7 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
 
   app.get("/api/runs/:id/events", async (c) => {
     const runId = c.req.param("id");
-    const run = await getRunById(ctx.db, runId);
-    if (!run) {
-      throw new EkaError("NOT_FOUND", `Run ${runId} not found`);
-    }
+    await requireRunInContext(ctx, runId);
     const lastEventIdHeader = c.req.header("Last-Event-ID");
     const lastEventId = c.req.query("lastEventId") ?? lastEventIdHeader;
     const afterSeq =
@@ -130,26 +137,23 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
       async start(controller) {
         const encoder = new TextEncoder();
         let closed = false;
-        const send = (event: RunEvent): void => {
-          if (closed) return;
-          const frame = `event: ${event.type}\nid: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`;
-          controller.enqueue(encoder.encode(frame));
-        };
-
-        const persisted = await listRunEvents(
-          ctx.db,
-          runId,
-          Number.isFinite(afterSeq) ? afterSeq : undefined,
-        );
-        for (const record of persisted) send(record.event);
-
-        const unsubscribe = registry.subscribe(runId, send) ?? noopSubscribe;
-        const heartbeat = setInterval(() => {
+        let lastSent = Number.isFinite(afterSeq) ? (afterSeq as number) : 0;
+        let live = false;
+        const buffered: RunEvent[] = [];
+        let finish: () => void = () => {};
+        const heartbeat: ReturnType<typeof setInterval> = setInterval(() => {
           if (closed) return;
           controller.enqueue(encoder.encode(": heartbeat\n\n"));
         }, HEARTBEAT_MS);
-
-        const finish = (): void => {
+        let unsubscribe: () => void = noopSubscribe;
+        const send = (event: RunEvent): void => {
+          if (closed || event.seq <= lastSent) return;
+          lastSent = event.seq;
+          const frame = `event: ${event.type}\nid: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`;
+          controller.enqueue(encoder.encode(frame));
+          if (TERMINAL_EVENTS.has(event.type)) setTimeout(finish, 0);
+        };
+        finish = (): void => {
           if (closed) return;
           closed = true;
           clearInterval(heartbeat);
@@ -160,6 +164,27 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
             // The client may have disconnected first.
           }
         };
+
+        // Subscribe before reading persisted events so an event emitted
+        // between the two calls is buffered rather than lost.
+        unsubscribe =
+          registry.subscribe(runId, (event) => {
+            if (!live) {
+              buffered.push(event);
+              return;
+            }
+            send(event);
+          }) ?? noopSubscribe;
+
+        const persisted = await listRunEvents(
+          ctx.db,
+          runId,
+          Number.isFinite(afterSeq) ? afterSeq : undefined,
+        );
+        for (const record of persisted) send(record.event);
+        live = true;
+        for (const event of buffered.sort((a, b) => a.seq - b.seq)) send(event);
+        buffered.length = 0;
 
         if (
           persisted.length > 0 &&
@@ -182,10 +207,7 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
 
   app.get("/api/runs/:id/log", async (c) => {
     const runId = c.req.param("id");
-    const run = await getRunById(ctx.db, runId);
-    if (!run) {
-      throw new EkaError("NOT_FOUND", `Run ${runId} not found`);
-    }
+    const { run } = await requireRunInContext(ctx, runId);
     const events = await listRunEvents(ctx.db, runId);
     const lines: string[] = [];
     for (const record of events) {

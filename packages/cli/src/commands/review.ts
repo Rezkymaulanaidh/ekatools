@@ -5,7 +5,7 @@ import {
   rejectTaskChanges,
   requestTaskChanges,
 } from "@ekatools/core";
-import { EkaError, mergeStrategySchema } from "@ekatools/shared";
+import { EkaError, mergeStrategySchema, type TaskDiff } from "@ekatools/shared";
 import type { Command } from "commander";
 import pc from "picocolors";
 import { type CliContext, writeHuman, writeJson } from "../context";
@@ -87,8 +87,34 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
 
         const hasAction =
           opts.approve === true || opts.reject === true || opts.requestChanges !== undefined;
-
-        if (!hasAction) {
+        let interactiveDecisions: unknown;
+        if (!hasAction && opts.interactive === true) {
+          const diff = await computeTaskDiff({ db, project, task });
+          if (ctx.json || !process.stdin.isTTY || !process.stdout.isTTY) {
+            if (ctx.json) {
+              writeJson(ctx, diff);
+            } else {
+              writeHuman(ctx, formatDiffHuman(diff));
+              if (!process.stdin.isTTY || !process.stdout.isTTY) {
+                writeHuman(
+                  ctx,
+                  pc.dim(
+                    "Non-interactive terminal: showing the diff summary instead of hunk selection.",
+                  ),
+                );
+              }
+            }
+            return;
+          }
+          interactiveDecisions = await pickHunksInteractively(ctx, diff);
+          if (Array.isArray(interactiveDecisions) && interactiveDecisions.length === 0) {
+            throw new EkaError("VALIDATION_ERROR", "No hunks selected", {
+              details: { taskId: id },
+              remediation:
+                "Run `eka review <taskId> --interactive` again and select at least one hunk.",
+            });
+          }
+        } else if (!hasAction) {
           const diff = await computeTaskDiff({ db, project, task });
           if (ctx.json) {
             writeJson(ctx, diff);
@@ -98,10 +124,12 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
           return;
         }
 
-        if (opts.approve === true) {
+        if (opts.approve === true || interactiveDecisions !== undefined) {
           let decisions: unknown;
           if (opts.decisions !== undefined) {
             decisions = parseDecisions(opts.decisions);
+          } else if (interactiveDecisions !== undefined) {
+            decisions = interactiveDecisions;
           }
           let strategy: string | undefined;
           if (opts.strategy !== undefined) {
@@ -185,6 +213,48 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
         opened.close();
       }
     });
+}
+
+async function pickHunksInteractively(
+  ctx: CliContext,
+  diff: TaskDiff,
+): Promise<Array<{ path: string; hunks: "all" | string[] }>> {
+  const { createInterface } = await import("node:readline/promises");
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const decisions: Array<{ path: string; hunks: "all" | string[] }> = [];
+  try {
+    for (const file of diff.files) {
+      writeHuman(ctx, "");
+      writeHuman(ctx, pc.bold(`${file.path} (${file.change})`));
+      if (file.binary || file.hunks.length === 0) {
+        const answer = await rl.question(`Approve binary file ${file.path}? [y/N] `);
+        if (answer.trim().toLowerCase() === "y") {
+          decisions.push({ path: file.path, hunks: "all" });
+        }
+        continue;
+      }
+      const selected: string[] = [];
+      for (const hunk of file.hunks) {
+        writeHuman(ctx, pc.cyan(hunk.header));
+        for (const line of hunk.lines) {
+          if (line.startsWith("+")) writeHuman(ctx, pc.green(line));
+          else if (line.startsWith("-")) writeHuman(ctx, pc.red(line));
+          else writeHuman(ctx, line);
+        }
+        const answer = await rl.question(`Approve hunk ${hunk.id}? [y/N] `);
+        if (answer.trim().toLowerCase() === "y") selected.push(hunk.id);
+      }
+      if (selected.length > 0) {
+        decisions.push({
+          path: file.path,
+          hunks: selected.length === file.hunks.length ? "all" : selected,
+        });
+      }
+    }
+  } finally {
+    rl.close();
+  }
+  return decisions;
 }
 
 interface ApproveResponseLike {

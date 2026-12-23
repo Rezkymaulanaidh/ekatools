@@ -150,6 +150,7 @@ export const startPreviewRequestSchema = z.strictObject({
   command: z.array(nonEmptyString).optional(),
   confirmCommand: z.boolean().optional(),
   installFirst: z.boolean().optional(),
+  envOptIn: z.boolean().optional(),
 });
 
 export const previewStatusSchema = z.enum(["starting", "ready", "stopping", "stopped", "crashed"]);

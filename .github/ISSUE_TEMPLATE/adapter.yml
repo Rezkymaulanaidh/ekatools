@@ -1,0 +1,29 @@
+name: Agent adapter request
+description: Request support for a new external agent CLI or report an adapter bug.
+labels: [adapter]
+body:
+  - type: input
+    id: adapter
+    attributes:
+      label: Agent CLI
+      placeholder: "e.g. codex, gemini-cli"
+    validations:
+      required: true
+  - type: input
+    id: install
+    attributes:
+      label: Install command or docs link
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output format
+      description: Paste a small sample of the CLI's streamed or plain output so events can be mapped.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Any permission model, flags, or sandboxing details contributors should know.

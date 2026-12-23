@@ -20,6 +20,7 @@ export interface PreviewManagerLike {
     worktree: string;
     command?: string[];
     installFirst?: boolean;
+    envOptIn?: boolean;
   }): Promise<PreviewDto>;
   stop(id: string): Promise<{ status: string }>;
   get(id: string): PreviewDto | undefined;

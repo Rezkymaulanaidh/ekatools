@@ -101,6 +101,35 @@ describe("project routes", () => {
     }
   });
 
+  it("removes a project from the registry without deleting its files", async () => {
+    const { app, close } = await createTestApp({ init: false });
+    try {
+      const created = await jsonRequest(app, "/api/projects", {
+        method: "POST",
+        body: { name: "Removable", idea: "Remove me from the registry", outputLanguage: "en" },
+      });
+      expect(created.status).toBe(201);
+      const createdBody = (await created.json()) as CreateProjectResponse;
+      const root = createdBody.project.rootPath;
+
+      const removed = await jsonRequest(app, `/api/projects/${createdBody.project.id}`, {
+        method: "DELETE",
+      });
+      expect(removed.status).toBe(204);
+      expect(existsSync(join(root, ".ekatools", "project.json"))).toBe(true);
+
+      const fetched = await jsonRequest(app, `/api/projects/${createdBody.project.id}`);
+      expect(fetched.status).toBe(404);
+
+      const missing = await jsonRequest(app, "/api/projects/prj_missing", {
+        method: "DELETE",
+      });
+      expect(missing.status).toBe(404);
+    } finally {
+      close();
+    }
+  });
+
   it("returns 404 for unknown project ids", async () => {
     const { app, close } = await createTestApp();
     try {

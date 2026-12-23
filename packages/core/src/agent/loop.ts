@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type DiffStat, newId, type RunEvent, type TaskDto } from "@ekatools/shared";
 import type { Kysely } from "kysely";
@@ -9,7 +9,7 @@ import type { LlmClient } from "../llm/types";
 import { getGitStatus, runGit, runGitChecked } from "../workspace/git";
 import { evaluateToolCall, type PolicyConfig } from "./policy";
 import type { AgentPolicy, AgentTool, AgentToolResult } from "./runner";
-import { beginStep, capToolOutput, getTool } from "./tools";
+import { beginStep, capToolOutput, getTool, resolveInsideWorktree } from "./tools";
 
 export type RunAgentStatus = "succeeded" | "failed" | "cancelled";
 
@@ -33,6 +33,9 @@ export interface RunAgentInput {
   policy: AgentPolicy;
   tools: AgentTool[];
   budget: { tokens: number; steps: number };
+  model?: string;
+  /** Set to false when the caller owns event persistence/serialization. */
+  persistEvents?: boolean;
   contextWindowChars?: number;
   verificationCommand?: string;
   reviewNotes?: string[];
@@ -149,10 +152,16 @@ function buildContext(parts: {
 function readFilesHintContents(worktree: string, task: TaskDto): string {
   const chunks: string[] = [];
   for (const hint of task.filesHint.slice(0, 10)) {
-    const target = join(worktree, hint);
+    let target: string;
+    try {
+      target = resolveInsideWorktree(worktree, hint);
+    } catch {
+      // Hints that escape the worktree are treated as untrusted data and skipped.
+      continue;
+    }
     if (!existsSync(target)) continue;
     try {
-      const content = require("node:fs").readFileSync(target, "utf8") as string;
+      const content = readFileSync(target, "utf8");
       chunks.push(`### ${hint}\n${content.slice(0, 4000)}`);
     } catch {
       // unreadable files are skipped
@@ -235,6 +244,7 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
   let status: RunAgentStatus = "failed";
   let haltReason: HaltReason | undefined;
   let summary = "";
+  let persistChain: Promise<void> = Promise.resolve();
 
   const emit = (event: DistributiveOmit<RunEvent, "runId" | "seq" | "at">) => {
     seq += 1;
@@ -245,21 +255,30 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
       at: now().toISOString(),
     } as RunEvent;
     events.push(full);
+    if (input.persistEvents !== false) {
+      persistChain = persistChain.then(() =>
+        input.db
+          .insertInto("runEvents")
+          .values({
+            runId,
+            seq,
+            type: full.type,
+            payload: JSON.stringify(full),
+            createdAt: full.at,
+          })
+          .execute()
+          .then(() => undefined)
+          .catch(() => undefined),
+      );
+    }
     input.onEvent?.(full);
-    void input.db
-      .insertInto("runEvents")
-      .values({
-        runId,
-        seq,
-        type: full.type,
-        payload: JSON.stringify(full),
-        createdAt: full.at,
-      })
-      .execute()
-      .catch(() => {});
   };
 
-  emit({ type: "run.started", agent: "builtin" });
+  emit({
+    type: "run.started",
+    agent: "builtin",
+    ...(input.model !== undefined ? { model: input.model } : {}),
+  });
 
   await input.db
     .insertInto("runs")
@@ -267,7 +286,7 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
       id: runId,
       taskId: input.task.id,
       agent: "builtin",
-      model: null,
+      model: input.model ?? null,
       status: "running",
       promptTokens: 0,
       outputTokens: 0,
@@ -275,6 +294,14 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
       startedAt: startedAt.toISOString(),
       createdAt: startedAt.toISOString(),
     })
+    .onConflict((oc) =>
+      oc.column("id").doUpdateSet({
+        agent: "builtin",
+        model: input.model ?? null,
+        status: "running",
+        startedAt: startedAt.toISOString(),
+      }),
+    )
     .execute()
     .catch(() => {});
 
@@ -354,6 +381,7 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
     } else {
       emit({ type: "run.failed", status: "failed", error: errorMessage ?? reason ?? "failed" });
     }
+    await persistChain;
     await input.db
       .updateTable("runs")
       .set({

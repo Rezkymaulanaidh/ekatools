@@ -56,7 +56,13 @@ function makePreviewDto(overrides: Partial<PreviewDto> = {}): PreviewDto {
 }
 
 interface StubState {
-  started: Array<{ taskId: string; worktree: string; command?: string[]; installFirst?: boolean }>;
+  started: Array<{
+    taskId: string;
+    worktree: string;
+    command?: string[];
+    installFirst?: boolean;
+    envOptIn?: boolean;
+  }>;
   stopped: string[];
   logCalls: Array<{ id: string; lines?: string }>;
   dto: PreviewDto;
@@ -371,6 +377,21 @@ describe("preview routes", () => {
       expect(response.status).toBe(201);
       expect(state.started[0]?.command).toEqual(["bun", "run", "dev"]);
       expect(state.started[0]?.installFirst).toBe(true);
+    } finally {
+      close();
+    }
+  });
+
+  it("forwards the envOptIn opt-in flag to the preview manager", async () => {
+    const { app, close, state } = await planned();
+    try {
+      await startWorktree(app);
+      const response = await jsonRequest(app, "/api/tasks/T-01/preview/start", {
+        method: "POST",
+        body: { envOptIn: true },
+      });
+      expect(response.status).toBe(201);
+      expect(state.started[0]?.envOptIn).toBe(true);
     } finally {
       close();
     }

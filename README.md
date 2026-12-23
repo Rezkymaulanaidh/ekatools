@@ -63,6 +63,7 @@ eka open                         # local studio UI (loopback only)
 | Document | Contents |
 |---|---|
 | [Quickstart](docs/quickstart.md) | Zero to reviewed change in ~15 minutes |
+| [Architecture](docs/architecture.md) | Packages, data flow, execution model, retention |
 | [Concepts](docs/concepts.md) | Projects, artifacts, tasks, runs, policy, worktrees |
 | [CLI reference](docs/cli.md) | Every `eka` command and flag |
 | [API reference](docs/api.md) | HTTP API, auth, error codes, SSE events |
@@ -83,7 +84,7 @@ bun run build
 bun scripts/verify-docs.ts    # validates docs commands against the CLI registry
 ```
 
-See `plan.md` for the full product plan.
+See `plan.md` for the full product plan, [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules, and [ROADMAP.md](ROADMAP.md) for what comes after 0.1.0.
 
 ## License
 

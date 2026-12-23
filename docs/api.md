@@ -78,6 +78,7 @@ Response: `{status, name, version, schemaVersion}`.
 | POST | `/api/projects` | Create a project (`{name, path?, idea?, outputLanguage?}`) |
 | GET | `/api/projects/:id` | Project detail with config |
 | PATCH | `/api/projects/:id` | Update name, base branch, output language, model |
+| DELETE | `/api/projects/:id` | Remove the project from the registry (`204`); files on disk are kept |
 
 `POST /api/projects` returns `201` with `{project, detection, config}`.
 
@@ -161,7 +162,7 @@ Response: `{status, name, version, schemaVersion}`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/tasks/:id/preview/start` | Start a preview from the task worktree (`{command?, installFirst?}`) |
+| POST | `/api/tasks/:id/preview/start` | Start a preview from the task worktree (`{command?, confirmCommand?, installFirst?, envOptIn?}`) |
 | GET | `/api/previews?taskId=` | List previews |
 | GET | `/api/previews/:id` | Preview detail |
 | POST | `/api/previews/:id/stop` | Stop a preview |
@@ -184,7 +185,7 @@ Preview paths exist when the server was started with a preview manager (the defa
 | POST | `/api/deployments/:id/rollback` | Roll back (`{confirm: true}` required) |
 | GET | `/api/projects/:id/env-vars` | List env vars (masked values only) |
 | PUT | `/api/projects/:id/env-vars` | Set an env var (`{key, value, provider?, environment?}`) |
-| DELETE | `/api/env-vars/:id` | Delete an env var |
+| DELETE | `/api/env-vars/:id` | Delete an env var owned by the active project |
 
 Deploy paths exist when the server was started with a deploy engine (the default via `eka open`).
 

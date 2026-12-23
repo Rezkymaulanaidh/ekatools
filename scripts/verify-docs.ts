@@ -27,6 +27,8 @@ export interface CommandSpec {
   flags: Set<string>;
   /** True when the command has registered subcommands. */
   hasSubcommands: boolean;
+  /** True when the command itself defines an action (can be invoked bare). */
+  hasAction: boolean;
 }
 
 export type CommandRegistry = Map<string, CommandSpec>;
@@ -214,7 +216,7 @@ export function parseCommandRegistry(files: readonly SourceFile[]): CommandRegis
     const variables = new Map<string, string>();
     let currentPath: string | null = null;
     const pattern =
-      /(?:const|let)\s+(\w+)\s*=\s*program\s*\.command\(\s*"([^"]+)"\s*\)|program\s*\.command\(\s*"([^"]+)"\s*\)|(\w+)\s*\.command\(\s*"([^"]+)"\s*\)|\.(?:option|requiredOption)\(\s*"([^"]+)"/g;
+      /(?:const|let)\s+(\w+)\s*=\s*program\s*\.command\(\s*"([^"]+)"\s*\)|program\s*\.command\(\s*"([^"]+)"\s*\)|(\w+)\s*\.command\(\s*"([^"]+)"\s*\)|\.(?:option|requiredOption)\(\s*"([^"]+)"|(\.action\()/g;
     for (const match of file.source.matchAll(pattern)) {
       if (match[1] !== undefined && match[2] !== undefined) {
         const name = commandNameFromDeclaration(match[2]);
@@ -238,6 +240,9 @@ export function parseCommandRegistry(files: readonly SourceFile[]): CommandRegis
       } else if (match[6] !== undefined && currentPath !== null) {
         const flag = optionFlagFromDeclaration(match[6]);
         if (flag !== null) registry.get(currentPath)?.flags.add(flag);
+      } else if (match[7] !== undefined && currentPath !== null) {
+        const spec = registry.get(currentPath);
+        if (spec !== undefined) spec.hasAction = true;
       }
     }
   }
@@ -247,7 +252,7 @@ export function parseCommandRegistry(files: readonly SourceFile[]): CommandRegis
 function ensureSpec(registry: CommandRegistry, path: string): CommandSpec {
   let spec = registry.get(path);
   if (spec === undefined) {
-    spec = { path, flags: new Set(), hasSubcommands: false };
+    spec = { path, flags: new Set(), hasSubcommands: false, hasAction: false };
     registry.set(path, spec);
   }
   return spec;
@@ -256,9 +261,14 @@ function ensureSpec(registry: CommandRegistry, path: string): CommandSpec {
 /** Read the CLI command modules referenced by packages/cli/src/index.ts. */
 export function loadCliSources(): SourceFile[] {
   const indexSource = readFileSync(CLI_INDEX, "utf8");
-  const imports = [...indexSource.matchAll(/from\s+"\.\/commands\/([A-Za-z0-9_-]+)"/g)].map(
-    (match) => match[1] ?? "",
-  );
+  const imports = [
+    ...new Set(
+      [
+        ...indexSource.matchAll(/from\s+"\.\/commands\/([A-Za-z0-9_-]+)"/g),
+        ...indexSource.matchAll(/import\(\s*"\.\/commands\/([A-Za-z0-9_-]+)"\s*\)/g),
+      ].map((match) => match[1] ?? ""),
+    ),
+  ];
   const files: SourceFile[] = [];
   for (const name of imports) {
     const path = join(CLI_COMMANDS_DIR, `${name}.ts`);
@@ -308,6 +318,11 @@ export function validateCommand(
   if (top.hasSubcommands) {
     const second = rest[0];
     if (second === undefined) {
+      if (top.hasAction) {
+        // Commands may define both an action and subcommands (for example
+        // `eka plan` and `eka plan edit`). A bare invocation is valid.
+        return violations;
+      }
       violations.push({
         file,
         line: command.line,

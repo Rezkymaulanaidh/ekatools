@@ -328,10 +328,15 @@ export function registerDeploymentRoutes(app: Hono, ctx: RouteContext): void {
   });
 
   app.delete("/api/env-vars/:id", async (c) => {
-    await requireProject(ctx);
-    const deleted = await runDeployOperation(() => engine.deleteEnvVar(c.req.param("id")));
+    const project = await requireProject(ctx);
+    const envVarId = c.req.param("id");
+    const envVars = await runDeployOperation(() => engine.listEnvVars(project.id));
+    if (!envVars.some((envVar) => envVar.id === envVarId)) {
+      throw new EkaError("NOT_FOUND", `Env var ${envVarId} not found`);
+    }
+    const deleted = await runDeployOperation(() => engine.deleteEnvVar(envVarId));
     if (!deleted) {
-      throw new EkaError("NOT_FOUND", `Env var ${c.req.param("id")} not found`);
+      throw new EkaError("NOT_FOUND", `Env var ${envVarId} not found`);
     }
     return c.body(null, 204);
   });

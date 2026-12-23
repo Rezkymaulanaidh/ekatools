@@ -19,6 +19,8 @@ export interface RunAdapterInput {
   adapter: AgentAdapter;
   worktree: string;
   prompt?: string;
+  /** Set to false when the caller owns event persistence/serialization. */
+  persistEvents?: boolean;
   signal?: AbortSignal;
   onEvent?: (event: RunEvent) => void;
   now?: () => Date;
@@ -87,8 +89,10 @@ export async function runAdapter(input: RunAdapterInput): Promise<RunAdapterResu
   mkdirSync(logDir, { recursive: true });
 
   let seq = 0;
+  let adapterTerminal = false;
   let persistChain: Promise<void> = Promise.resolve();
   const persistEvent = (event: RunEvent): Promise<void> => {
+    if (input.persistEvents === false) return persistChain;
     persistChain = persistChain.then(() =>
       input.db
         .insertInto("runEvents")
@@ -109,6 +113,13 @@ export async function runAdapter(input: RunAdapterInput): Promise<RunAdapterResu
   const emit = (event: DistributiveOmit<RunEvent, "runId" | "seq" | "at">) => {
     seq += 1;
     const full = { ...event, runId, seq, at: now().toISOString() } as RunEvent;
+    if (
+      full.type === "run.finished" ||
+      full.type === "run.failed" ||
+      full.type === "run.cancelled"
+    ) {
+      adapterTerminal = true;
+    }
     void persistEvent(full);
     input.onEvent?.(full);
   };
@@ -128,6 +139,14 @@ export async function runAdapter(input: RunAdapterInput): Promise<RunAdapterResu
       startedAt: startedAt.toISOString(),
       createdAt: startedAt.toISOString(),
     })
+    .onConflict((oc) =>
+      oc.column("id").doUpdateSet({
+        agent: adapter.id,
+        model: null,
+        status: "running",
+        startedAt: startedAt.toISOString(),
+      }),
+    )
     .execute()
     .catch(() => {});
 
@@ -155,20 +174,24 @@ export async function runAdapter(input: RunAdapterInput): Promise<RunAdapterResu
           { cwd: input.worktree },
         );
       }
-      emit({
-        type: "run.finished",
-        status: "done",
-        summary,
-        diffStat,
-      });
+      if (!adapterTerminal) {
+        emit({
+          type: "run.finished",
+          status: "done",
+          summary,
+          diffStat,
+        });
+      }
     } else if (finalStatus === "cancelled") {
-      emit({ type: "run.cancelled", reason: reason ?? "cancelled" });
+      if (!adapterTerminal) emit({ type: "run.cancelled", reason: reason ?? "cancelled" });
     } else {
-      emit({
-        type: "run.failed",
-        status: "failed",
-        error: errorMessage ?? reason ?? "failed",
-      });
+      if (!adapterTerminal) {
+        emit({
+          type: "run.failed",
+          status: "failed",
+          error: errorMessage ?? reason ?? "failed",
+        });
+      }
     }
     await input.db
       .updateTable("runs")

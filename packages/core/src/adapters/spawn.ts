@@ -7,6 +7,8 @@ const MODEL_KEY_NAMES = [
   "OPENAI_API_KEY",
   "GOOGLE_GENERATIVE_AI_API_KEY",
   "OPENROUTER_API_KEY",
+  "GROQ_API_KEY",
+  "MISTRAL_API_KEY",
 ] as const;
 
 const MODEL_KEY_PATTERN = new RegExp(
@@ -30,6 +32,9 @@ export function buildAdapterEnv(input: {
     if (value === undefined) continue;
     if (MODEL_KEY_NAMES.includes(key as (typeof MODEL_KEY_NAMES)[number])) continue;
     if (key === "PATH" || key === "HOME") continue;
+    // Never leak ekatools session/config secrets or deploy/provider tokens.
+    if (key.startsWith("EKA_")) continue;
+    if (/_API_KEY$/.test(key) || /_(TOKEN|SECRET|PASSWORD)$/.test(key)) continue;
     env[key] = value;
   }
   env.EKA_TASK_ID = input.taskId;

@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import {
+  deleteProject,
   initProject,
   listProjects,
   readProjectConfig,
@@ -46,6 +47,12 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
     const project = await requireProjectById(ctx, c.req.param("id"));
     const config = readProjectConfig(project.rootPath);
     return c.json({ project, config });
+  });
+
+  app.delete("/api/projects/:id", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    await deleteProject(ctx.db, project.id);
+    return c.body(null, 204);
   });
 
   app.patch("/api/projects/:id", async (c) => {

@@ -1,4 +1,6 @@
+export * from "./adapters/claude-code";
 export * from "./adapters/detect";
+export * from "./adapters/opencode";
 export * from "./adapters/runner";
 export * from "./adapters/types";
 export * from "./agent/loop";
@@ -16,6 +18,7 @@ export * from "./db/repositories/projects";
 export * from "./db/repositories/runs";
 export * from "./db/repositories/settings";
 export * from "./db/repositories/tasks";
+export * from "./db/retention";
 export * from "./db/schema";
 export * from "./deploy/engine";
 export * from "./deploy/env-store";

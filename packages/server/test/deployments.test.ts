@@ -557,6 +557,42 @@ describe("deploy routes", () => {
     }
   });
 
+  it("only deletes env vars that belong to the active project", async () => {
+    const { app, close, state } = await planned();
+    try {
+      const foreign = makeEnvVar({ id: "env_foreign", key: "FOREIGN_SECRET" });
+      state.envVars.push(foreign);
+      // Simulate the engine listing env vars for another project: the route
+      // must verify ownership via the project-scoped list first.
+      const originalList = state.envVars;
+      const deleteCalls: string[] = [];
+      const engine = stubEngine(state);
+      const wrapped = {
+        ...engine,
+        async listEnvVars(projectId?: string) {
+          if (projectId === "prj_other") return originalList;
+          return originalList.filter((envVar) => envVar.id !== "env_foreign");
+        },
+        async deleteEnvVar(id: string) {
+          deleteCalls.push(id);
+          return engine.deleteEnvVar(id);
+        },
+      };
+      const scoped = await createTestApp({ deployEngine: wrapped });
+      try {
+        const response = await jsonRequest(scoped.app, "/api/env-vars/env_foreign", {
+          method: "DELETE",
+        });
+        expect(response.status).toBe(404);
+        expect(deleteCalls).toEqual([]);
+      } finally {
+        scoped.close();
+      }
+    } finally {
+      close();
+    }
+  });
+
   it("404s deleting an unknown env var", async () => {
     const { app, close } = await planned();
     try {

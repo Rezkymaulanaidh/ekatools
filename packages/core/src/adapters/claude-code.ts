@@ -4,8 +4,6 @@ import { monitorProcess, spawnBinary } from "./opencode";
 import { appendAgentLog, redactAdapterSecrets } from "./spawn";
 import type { AdapterInfo, AdapterRunInput, AdapterRunResult, AgentAdapter } from "./types";
 
-const CANCEL_KILL_GRACE_MS = 1_000;
-
 export function createClaudeCodeAdapter(opts: {
   binary?: string;
   pathEnv?: string;
@@ -36,23 +34,6 @@ export function createClaudeCodeAdapter(opts: {
         pathEnv,
         opts.homeEnv,
       );
-      const signal = input.signal;
-      const pid = proc.pid;
-      const killGroup = (sig: NodeJS.Signals) => {
-        try {
-          process.kill(-pid, sig);
-        } catch {
-          // already gone
-        }
-      };
-      signal?.addEventListener(
-        "abort",
-        () => {
-          killGroup("SIGTERM");
-          setTimeout(() => killGroup("SIGKILL"), CANCEL_KILL_GRACE_MS).unref();
-        },
-        { once: true },
-      );
       let isErrored = false;
       const outcome = await monitorProcess(proc, {
         ...input,
@@ -73,15 +54,20 @@ export function createClaudeCodeAdapter(opts: {
         };
       }
       if (outcome.exitCode !== 0 || isErrored) {
+        const exitCode = outcome.exitCode !== 0 ? outcome.exitCode : 1;
         input.onEvent({
           type: "run.failed",
           runId: input.runId,
           seq: 0,
           at: new Date().toISOString(),
           status: "failed",
-          error: outcome.stderrTail.slice(-2000),
-        });
-        return { status: "failed", exitCode: outcome.exitCode, durationMs: Date.now() - started };
+          error: `adapter_failed: exit code ${exitCode}`,
+        } satisfies RunEvent);
+        return {
+          status: "failed",
+          exitCode,
+          durationMs: Date.now() - started,
+        };
       }
       return { status: "succeeded", exitCode: outcome.exitCode, durationMs: Date.now() - started };
     },

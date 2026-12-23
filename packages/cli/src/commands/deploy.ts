@@ -279,24 +279,27 @@ export function registerDeployCommand(program: Command, ctx: CliContext): void {
       }
     });
 
+  const listDeployments = async (opts: DeployListOptions): Promise<void> => {
+    const projectId = requireProjectId(ctx, opts.project);
+    const client = requireApiClient(ctx);
+    const { deployments } = await client.listDeployments(projectId);
+    if (ctx.json) {
+      writeJson(ctx, { deployments });
+      return;
+    }
+    if (deployments.length === 0) {
+      writeHuman(ctx, "No deployments yet.");
+      return;
+    }
+    writeHuman(ctx, formatDeploymentsTable(deployments));
+  };
+
   deploy
     .command("list")
+    .alias("history")
     .description("List deployments")
     .option("--project <id>", "project id (default from .ekatools/project.json)")
-    .action(async (opts: DeployListOptions) => {
-      const projectId = requireProjectId(ctx, opts.project);
-      const client = requireApiClient(ctx);
-      const { deployments } = await client.listDeployments(projectId);
-      if (ctx.json) {
-        writeJson(ctx, { deployments });
-        return;
-      }
-      if (deployments.length === 0) {
-        writeHuman(ctx, "No deployments yet.");
-        return;
-      }
-      writeHuman(ctx, formatDeploymentsTable(deployments));
-    });
+    .action(listDeployments);
 
   deploy
     .command("status <deploymentId>")

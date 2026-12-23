@@ -1,10 +1,10 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -144,10 +144,12 @@ function walkFiles(
     const full = join(dir, entry);
     let stats: import("node:fs").Stats;
     try {
-      stats = statSync(full);
+      stats = lstatSync(full);
     } catch {
       continue;
     }
+    // Never traverse or expose symlinks: they can point outside the worktree.
+    if (stats.isSymbolicLink()) continue;
     if (stats.isDirectory()) {
       if (depth > 0 && !IGNORED_DIRS.has(entry)) {
         out.push(`${full}/`);
@@ -294,7 +296,7 @@ export function createAgentTools(opts: {
       }
       let stats: import("node:fs").Stats;
       try {
-        stats = statSync(target);
+        stats = lstatSync(target);
       } catch {
         return toolError(`File not found: ${input.path}`);
       }

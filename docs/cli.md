@@ -65,6 +65,16 @@ eka plan [--model <provider/model>] [--regenerate] [--idea <text>]
 
 Model resolution order: `--model`, then `config.model.planner` in `.ekatools/project.json`, then `EKA_MODEL`, then the first configured provider with a default model. Without any key or model, exits `1` with `AUTH_NO_MODEL_CONFIGURED`. Human output: artifact versions, task count, model, usage summary. JSON: `{projectId, model, artifacts: {prd, stack, tasks}, tasks, topologicalOrder, staleTaskIds, usage, generated}`.
 
+### eka plan edit
+
+Edit a stored artifact in `$EDITOR`.
+
+```text
+eka plan edit <artifact>
+```
+
+`<artifact>` is `prd`, `stack` or `tasks`. The artifact is written to a temporary JSON file, opened with `$EDITOR` (or `$VISUAL`), validated against its schema, and saved as a new version; dependents are marked stale. JSON: `{artifact, staleTaskIds}`.
+
 ## eka export
 
 Export the plan as Markdown docs or a JSON bundle.
@@ -164,7 +174,8 @@ Human output groups tasks by status and names blockers and branches. JSON: the b
 Start an agent run for a task and stream its events.
 
 ```text
-eka build <taskId> [--agent <id>] [--model <model>] [--budget <n>] [--follow]
+eka build [taskId] [--agent <id>] [--model <model>] [--budget <n>] [--follow]
+eka build --all [--yes] [--agent <id>] [--model <model>] [--budget <n>]
 ```
 
 | Flag | Meaning |
@@ -173,6 +184,10 @@ eka build <taskId> [--agent <id>] [--model <model>] [--budget <n>] [--follow]
 | `--model <model>` | Model id, e.g. `openai/gpt-4.1` |
 | `--budget <n>` | Token budget for the run |
 | `--follow` | Stream run events until the run finishes (default in a TTY) |
+| `--all` | Run all ready tasks sequentially (requires `--yes` or interactive confirmation) |
+| `--yes` | Skip the `--all` confirmation prompt |
+
+Without a task id, `build` selects the next ready task.
 
 The run exit code becomes the command exit code (0 on success, 1 on failure or cancellation). Events print one per line; with `--json` each event is a JSON line matching the `RunEvent` schema. When no daemon is running and no in-process runner is available, exits `1` with `DAEMON_NOT_RUNNING` and a remediation to start `eka open`.
 
@@ -191,14 +206,14 @@ Human output is a table (id, task, agent, status, steps, tokens, finished at). J
 Print or stream the persisted events for a run.
 
 ```text
-eka logs <runId> [--follow]
+eka logs <taskOrRunId> [--follow]
 ```
 
 | Flag | Meaning |
 |---|---|
 | `--follow` | Keep streaming until the run finishes |
 
-Unknown run IDs exit `1` with `NOT_FOUND`. With `--json`, each event prints as one JSON line.
+The argument may be a run id or a task id (resolved to the task's latest run). Unknown ids exit `1` with `NOT_FOUND`. With `--json`, each event prints as one JSON line.
 
 ## eka review
 
@@ -238,7 +253,10 @@ List detected external agent adapters and versions.
 
 ```text
 eka adapters
+eka agents
 ```
+
+`agents` is an alias for `adapters`.
 
 Requires the studio daemon (or `EKA_DAEMON_URL` + `EKA_SESSION_TOKEN`). Human output: a table of ID, binary, version, install hint. JSON: `{adapters: [{id, binary, available, version, installHint}]}`.
 
@@ -249,6 +267,7 @@ Start, stop and inspect live previews for task worktrees.
 ```text
 eka preview start --task <taskId> [--install]
 eka preview stop <previewId>
+eka preview status <previewId>
 eka preview list [taskId]
 eka preview log <previewId> [--lines <n>] [--follow]
 ```
@@ -269,6 +288,7 @@ Deploy a project to Vercel, Netlify or Cloudflare Pages.
 ```text
 eka deploy --provider <provider> [--env <environment>] [--yes] [--build-command <command>] [--out-dir <dir>] [--project <id>]
 eka deploy list [--project <id>]
+eka deploy history [--project <id>]
 eka deploy status <deploymentId>
 eka deploy log <deploymentId> [--lines <n>] [--follow]
 eka deploy cancel <deploymentId>
@@ -286,7 +306,7 @@ eka deploy rollback <deploymentId> [--yes]
 | `--lines <n>` | (log) Number of trailing lines to show |
 | `--follow` | (log) Stream deployment events as they happen |
 
-`deploy` runs the preflight, prints the target, and asks for confirmation (declining exits `3`); `--yes` skips the prompt. A failed deployment exits `1`. `list` JSON: `{deployments: [...]}`. `status`, `cancel`, and `rollback` print the deployment record (JSON: the `DeploymentDto`). `rollback` also requires confirmation unless `--yes` is given.
+`deploy history` is an alias for `deploy list`. `deploy` runs the preflight, prints the target, and asks for confirmation (declining exits `3`); `--yes` skips the prompt. A failed deployment exits `1`. `list` JSON: `{deployments: [...]}`. `status`, `cancel`, and `rollback` print the deployment record (JSON: the `DeploymentDto`). `rollback` also requires confirmation unless `--yes` is given.
 
 ## eka env
 
@@ -306,3 +326,42 @@ eka env unset <KEY|id> [--yes] [--project <id>]
 | `--project <id>` | Project id (default from `.ekatools/project.json`) |
 
 Values are encrypted at rest and only ever displayed masked. `set` JSON: the env var record `{id, key, provider, environment, maskedValue, updatedAt}`. `list` JSON: `{envVars: [...]}`. `unset` matches by key or id, asks for confirmation unless `--yes` is given (declining exits `3`), and JSON-prints `{id, key, deleted: true}`.
+
+## eka graph
+
+Render the task dependency graph and module map as Mermaid.
+
+```text
+eka graph [--kind task|module|both] [--format mermaid|json]
+eka graph tasks [--format mermaid|json]
+```
+
+`graph tasks` renders only the task graph. JSON: `{task?: {mermaid, progress}, module?: {mermaid, nodeCount, edgeCount, truncated}}`.
+
+## eka stats
+
+Show local usage and funnel metrics computed from the project database. Nothing is transmitted.
+
+```text
+eka stats
+```
+
+Human output lists task totals, plan completeness, run status counts, token usage and cost, run success rate, approvals, rework rate, previews and deployments. JSON: `{projectId, generatedAt, tasks, plan, usage, quality, funnel, approvals, previews, deployments}`.
+
+## eka db
+
+Inspect and maintain the project SQLite database.
+
+```text
+eka db vacuum
+eka db export [--out <file>]
+eka db prune
+```
+
+| Command | Meaning |
+|---|---|
+| `vacuum` | Checkpoint the WAL and `VACUUM` the database |
+| `export` | Dump every table as JSON (stdout or `--out <file>`) |
+| `prune` | Compact run events older than 30 days into `runs.summary` and prune old deployment/preview logs beyond 200 MB |
+
+`vacuum` JSON: `{bytesBefore, bytesAfter, bytesSaved}`. `export --out` JSON: `{out, tables}`. `prune` JSON: `{compactedRuns, deletedEvents, deletedLogFiles, deletedLogBytes}`.

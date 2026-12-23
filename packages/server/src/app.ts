@@ -42,6 +42,8 @@ export interface AppOptions {
   previewManager?: PreviewManagerLike;
   previewLookup?: PreviewLookup;
   deployEngine?: DeployEngineLike;
+  /** Reuse an existing connection instead of opening and owning one. */
+  db?: RouteContext["db"];
 }
 
 export interface AppHandle {
@@ -55,16 +57,26 @@ export function createApp(opts: AppOptions): AppHandle {
   const ekatoolsDir = join(projectRoot, EKATOOLS_DIR);
   mkdirSync(ekatoolsDir, { recursive: true });
 
-  const dbHandle = createDb(join(ekatoolsDir, "state.db"));
-  try {
-    runMigrations(dbHandle.raw);
-  } catch (error) {
-    dbHandle.close();
-    throw error;
+  const ownedDb = opts.db === undefined ? createDb(join(ekatoolsDir, "state.db")) : null;
+  if (ownedDb !== null) {
+    try {
+      runMigrations(ownedDb.raw);
+    } catch (error) {
+      ownedDb.close();
+      throw error;
+    }
+  }
+  let db: RouteContext["db"];
+  if (opts.db !== undefined) {
+    db = opts.db;
+  } else if (ownedDb !== null) {
+    db = ownedDb.db;
+  } else {
+    throw new Error("database handle unavailable");
   }
 
   const ctx: RouteContext = {
-    db: dbHandle.db,
+    db,
     projectRoot,
     env: opts.env ?? process.env,
     homeDir: opts.homeDir ?? homedir(),
@@ -132,11 +144,11 @@ export function createApp(opts: AppOptions): AppHandle {
   let closed = false;
   return {
     app,
-    db: dbHandle.db,
+    db,
     close(): void {
       if (closed) return;
       closed = true;
-      dbHandle.close();
+      ownedDb?.close();
     },
   };
 }
