@@ -13,6 +13,9 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    env: {
+      NO_COLOR: "1",
+    },
     include: ["packages/**/test/**/*.test.ts", "scripts/**/*.test.ts", "e2e/**/*.test.ts"],
     testTimeout: 30000,
     hookTimeout: 30000,

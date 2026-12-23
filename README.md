@@ -140,10 +140,13 @@ with `chmod +x eka-<platform>`.
 ### Dependency bot
 
 Dependabot checks Bun dependencies and GitHub Actions weekly and groups minor
-and patch updates into single pull requests. Patch and minor updates are
-auto-merged with squash when required checks pass; configure branch protection
-and enable **Allow auto-merge** in repository settings for this to take effect.
-Major version updates are never auto-merged.
+and patch updates into single pull requests. Major updates are ignored by
+Dependabot so they can be handled deliberately instead of opening breaking
+pull requests automatically. Patch and minor updates are auto-merged with
+squash when required checks pass on protected `main` (lint/types/tests/docs,
+CLI E2E, performance budgets, and auto build). The workflow depends on
+**Allow auto-merge** being enabled in repository settings and on the Actions
+policy allowing the `pull_request_target` event.
 
 ## Project structure
 
