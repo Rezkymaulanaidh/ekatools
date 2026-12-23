@@ -154,7 +154,13 @@ describe("run repository", () => {
       expect(forTask.map((run) => run.id)).toEqual([runA.id]);
       const all = await listRuns(db);
       expect(all).toHaveLength(2);
-      expect(all.map((run) => run.id)).toEqual([runA.id, runB.id]);
+      const expected = [runA, runB]
+        .sort(
+          (left, right) =>
+            left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+        )
+        .map((run) => run.id);
+      expect(all.map((run) => run.id)).toEqual(expected);
     } finally {
       handle.close();
     }
