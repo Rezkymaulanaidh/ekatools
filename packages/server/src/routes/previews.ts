@@ -1,5 +1,6 @@
-import { resolve } from "node:path";
-import { getProjectById, getTaskById } from "@ekatools/core";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { createPolicy, evaluateToolCall, getProjectById, getTaskById } from "@ekatools/core";
 import type { PreviewDto } from "@ekatools/shared";
 import { EkaError, listPreviewsQuerySchema, startPreviewRequestSchema } from "@ekatools/shared";
 import type { Hono } from "hono";
@@ -12,6 +13,7 @@ const PREVIEW_ERROR_STATUS: Record<string, number> = {
   PREVIEW_ALREADY_RUNNING: 409,
   PREVIEW_NO_WORKTREE: 409,
   PREVIEW_LIMIT: 409,
+  CONFIRMATION_REQUIRED: 409,
   PREVIEW_NO_COMMAND: 422,
   PREVIEW_INSTALL_FAILED: 422,
   PREVIEW_TIMEOUT: 504,
@@ -28,6 +30,39 @@ function previewError(code: string, message: string, remediation?: string): EkaE
     ...(remediation !== undefined ? { remediation } : {}),
     httpStatus: previewErrorStatus(code),
   });
+}
+
+/**
+ * A custom preview command is arbitrary code from the request body. It is
+ * only started after the user has seen and confirmed the exact command.
+ * Package-manager script invocations (`npm run dev`) are resolved against
+ * the worktree's package.json so a malicious script body is caught too.
+ */
+function isDangerousPreviewCommand(command: string[], worktree: string): boolean {
+  const joined = command.join(" ");
+  const policy = evaluateToolCall(
+    createPolicy({ policy: { allow: [], deny: [], requireConfirmation: [] } }),
+    { tool: "run_command", input: { command: joined } },
+  );
+  if (policy.decision !== "allow") return true;
+  const pm = command[0];
+  if (pm === undefined || !["npm", "bun", "pnpm", "yarn"].includes(pm)) return false;
+  const scriptName = command[1] === "run" ? command[2] : command[1];
+  if (scriptName === undefined) return false;
+  try {
+    const pkg = JSON.parse(readFileSync(join(worktree, "package.json"), "utf8")) as {
+      scripts?: Record<string, unknown>;
+    };
+    const body = pkg.scripts?.[scriptName];
+    if (typeof body !== "string") return false;
+    const scriptPolicy = evaluateToolCall(
+      createPolicy({ policy: { allow: [], deny: [], requireConfirmation: [] } }),
+      { tool: "run_command", input: { command: body } },
+    );
+    return scriptPolicy.decision !== "allow";
+  } catch {
+    return false;
+  }
 }
 
 async function requireTaskInContext(ctx: RouteContext, taskId: string) {
@@ -61,6 +96,19 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
         `Task ${task.id} has no worktree yet`,
         "Start the task with `eka task start <id>` first, then retry the preview.",
       );
+    }
+    if (body.command !== undefined) {
+      const shown = body.command.join(" ");
+      if (
+        isDangerousPreviewCommand(body.command, task.worktreePath) &&
+        body.confirmCommand !== true
+      ) {
+        throw previewError(
+          "CONFIRMATION_REQUIRED",
+          `Confirm the preview command before starting: ${shown}`,
+          "Retry with confirmCommand: true after verifying the command.",
+        );
+      }
     }
     try {
       const preview = await manager.start({

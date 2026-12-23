@@ -156,6 +156,7 @@ export interface DeploymentsTable {
   providerId: string | null;
   status: "queued" | "building" | "ready" | "failed" | "cancelled";
   logPath: string | null;
+  rollbackOf: string | null;
   createdAt: Generated<string>;
   finishedAt: string | null;
 }

@@ -6,6 +6,7 @@ import {
   taskIdSchema,
   taskStatusSchema,
 } from "./common";
+import { taskDtoSchema } from "./workspace";
 
 const nonEmptyString = z.string().trim().min(1);
 
@@ -147,6 +148,7 @@ export const adapterAckRequestSchema = z.strictObject({
 
 export const startPreviewRequestSchema = z.strictObject({
   command: z.array(nonEmptyString).optional(),
+  confirmCommand: z.boolean().optional(),
   installFirst: z.boolean().optional(),
 });
 
@@ -188,6 +190,7 @@ export const deploymentDtoSchema = z.strictObject({
   providerId: z.string().min(1).nullable(),
   status: deploymentStatusSchema,
   logPath: z.string().min(1).nullable(),
+  rollbackOf: z.string().min(1).nullable(),
   createdAt: z.string().min(1),
   finishedAt: z.string().min(1).nullable(),
 });
@@ -236,6 +239,47 @@ export const rollbackDeploymentRequestSchema = z.strictObject({
   confirm: z.boolean(),
 });
 
+const graphCountSchema = z.number().int().nonnegative();
+
+export const graphKindSchema = z.enum(["task", "module", "both"]);
+
+export const graphProgressSchema = z.strictObject({
+  counts: z.strictObject({
+    backlog: graphCountSchema,
+    ready: graphCountSchema,
+    running: graphCountSchema,
+    review: graphCountSchema,
+    changes: graphCountSchema,
+    done: graphCountSchema,
+    blocked: graphCountSchema,
+    failed: graphCountSchema,
+    cancelled: graphCountSchema,
+  }),
+  total: graphCountSchema,
+  done: graphCountSchema,
+  percent: graphCountSchema,
+  blocked: graphCountSchema,
+  ready: graphCountSchema,
+  nextTask: taskDtoSchema.nullable(),
+});
+
+export const graphResponseSchema = z.strictObject({
+  task: z
+    .strictObject({
+      mermaid: z.string(),
+      progress: graphProgressSchema,
+    })
+    .optional(),
+  module: z
+    .strictObject({
+      mermaid: z.string(),
+      nodeCount: graphCountSchema,
+      edgeCount: graphCountSchema,
+      truncated: z.boolean(),
+    })
+    .optional(),
+});
+
 export interface StartDeploymentResponse {
   deployment: DeploymentDto;
 }
@@ -272,6 +316,9 @@ export type ListRunsQuery = z.infer<typeof listRunsQuerySchema>;
 export type AdapterInfoDto = z.infer<typeof adapterInfoSchema>;
 export type ListAdaptersResponse = z.infer<typeof listAdaptersResponseSchema>;
 export type AdapterAckRequest = z.infer<typeof adapterAckRequestSchema>;
+export type GraphKind = z.infer<typeof graphKindSchema>;
+export type GraphProgress = z.infer<typeof graphProgressSchema>;
+export type GraphResponse = z.infer<typeof graphResponseSchema>;
 
 export interface StartRunResponse {
   runId: string;

@@ -1,0 +1,308 @@
+# CLI reference
+
+Every `eka` command, with flags, exit codes, and JSON output. The command list is generated from the CLI source and verified in CI by `scripts/verify-docs.ts`.
+
+Global flags, accepted by every command:
+
+| Flag | Effect |
+|---|---|
+| `--json` | Output compact JSON for automation (one JSON document per line for streams) |
+| `-v`, `--version` | Print the ekatools version |
+| `-h`, `--help` | Command help |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success |
+| `1` | Command or validation error (unknown command, missing task, run failed) |
+| `2` | Internal error |
+| `3` | Cancelled by the user (deploy/env confirmation declined, key entry cancelled) |
+| `4` | Policy denial (`POLICY_SECRET_DETECTED`, `POLICY_DENIED`) |
+
+Errors print `error: <message>` plus a `remediation:` line when available. With `--json`, errors are `{"error":{"code":"...","message":"...","remediation":"..."}}` on stderr.
+
+## eka init
+
+Initialize an ekatools project in the current directory.
+
+```text
+eka init [path] [--name <name>] [--idea <text>] [--output-language <lang>]
+```
+
+| Flag | Meaning |
+|---|---|
+| `[path]` | Project directory (default: current directory) |
+| `--name <name>` | Project name (default: directory name) |
+| `--idea <text>` | Product idea to plan |
+| `--output-language <lang>` | `en`, `id`, or `auto` |
+
+Human output: project name, project ID, output language, detected framework, package manager, test runner, git state, gitignore update. JSON: `{project, config, detection, gitignoreUpdated}`. Fails with `CONFLICT_ALREADY_EXISTS` when the directory is already initialized.
+
+## eka doctor
+
+Check runtime, project, providers, and agent CLIs.
+
+```text
+eka doctor
+```
+
+Prints one line per check with status (`✓`, `!`, `✗`) and a remediation when failing. Checks: Bun >= 1.2, Git >= 2.30, project initialization, each model provider key, Ollama reachability, agent CLIs (`opencode`, `claude`, `cursor-agent`, `aider`), deploy tokens. Exits `1` when any check fails (warnings do not fail). JSON: `{ok, version, checks: [{id, label, status, detail, remediation?}]}`.
+
+## eka plan
+
+Generate PRD, stack, and tasks for the project.
+
+```text
+eka plan [--model <provider/model>] [--regenerate] [--idea <text>]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--model <provider/model>` | Override the planner model, e.g. `openai/gpt-4.1` |
+| `--regenerate` | Regenerate existing artifacts instead of stopping when the plan is complete |
+| `--idea <text>` | Override the stored project idea |
+
+Model resolution order: `--model`, then `config.model.planner` in `.ekatools/project.json`, then `EKA_MODEL`, then the first configured provider with a default model. Without any key or model, exits `1` with `AUTH_NO_MODEL_CONFIGURED`. Human output: artifact versions, task count, model, usage summary. JSON: `{projectId, model, artifacts: {prd, stack, tasks}, tasks, topologicalOrder, staleTaskIds, usage, generated}`.
+
+## eka export
+
+Export the plan as Markdown docs or a JSON bundle.
+
+```text
+eka export [--format <format>] [--out <dir>] [--dry-run]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--format <format>` | `markdown` (default) or `json` |
+| `--out <dir>` | Output directory, relative to the project root |
+| `--dry-run` | Report files without writing them |
+
+JSON: `{format, files: [{path, bytes}], dryRun}`. Exits `1` with `VALIDATION_ERROR` for an unknown format.
+
+## eka config
+
+Manage project config and provider keys.
+
+```text
+eka config get [dotPath]
+eka config list [dotPath]
+eka config set <dotPath> <value>
+eka config set-key <provider> [key]
+eka config remove-key <provider>
+eka config list-keys
+```
+
+- `get [dotPath]` prints the merged project config or a nested value (e.g. `model.planner`, `budget.tokensPerRun`). `list [dotPath]` is an alias.
+- `set <dotPath> <value>` sets a value (parsed as JSON when possible) and validates the merged config; invalid values exit `1` with `VALIDATION_ERROR`.
+- `set-key <provider> [key]` stores a provider key in `.ekatools/.env.local` (mode `0600`). The key argument is optional: when omitted, the CLI reads `EKA_KEY` from the environment, or prompts (hidden input) in a TTY, or reads the first line of stdin. JSON: `{provider, masked}`.
+- `remove-key <provider>` deletes the stored key. JSON: `{provider, removed}`.
+- `list-keys` shows each provider's status and masked key. JSON: array of `{provider, envKey, configured, source, masked}`.
+
+Supported providers: `openai`, `anthropic`, `google`, `openrouter`, `groq`, `mistral`, `ollama`. Unknown providers exit `1` with `VALIDATION_ERROR`.
+
+## eka open
+
+Start the local studio server and open it in a browser.
+
+```text
+eka open [--port <port>] [--no-open]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--port <port>` | Port to listen on (default `4321`) |
+| `--no-open` | Print the URL without launching a browser |
+
+Binds `127.0.0.1` only. Writes the session token to `.ekatools/.env.local` so other `eka` commands use the running daemon. The process stays in the foreground; Ctrl-C stops it. JSON (with `--json`): `{url, port, token}`.
+
+## eka workspace
+
+Inspect and prepare the git workspace for task worktrees.
+
+```text
+eka workspace prepare [--base <ref>]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--base <ref>` | Explicit base ref to diff and branch from |
+
+Resolves the base branch, ensures `.ekatools/` directories, and prints workspace info. JSON: the workspace info record (root path, base branch, base SHA, dirty flag).
+
+## eka task
+
+Start, clean and recover task worktrees.
+
+```text
+eka task start <taskId> [--base <ref>]
+eka task clean
+eka task recover <taskId>
+```
+
+| Command | Meaning |
+|---|---|
+| `start <taskId>` | Create an isolated worktree and branch for the task |
+| `clean` | Remove worktrees and branches of completed tasks (never forced) |
+| `recover <taskId>` | Re-attach a missing worktree using the task branch |
+
+`start` JSON: `{task, worktree, warnings}`. `clean` JSON: `{cleaned: [...], skipped: [{taskId, reason}]}`. `recover` JSON: `{taskId, recovered, worktreePath}`. Unknown task IDs exit `1` with `NOT_FOUND`.
+
+## eka board
+
+Show the task board with statuses, dependencies and progress.
+
+```text
+eka board
+```
+
+Human output groups tasks by status and names blockers and branches. JSON: the board record (`projectId`, `progress`, `counts`, `tasks`).
+
+## eka build
+
+Start an agent run for a task and stream its events.
+
+```text
+eka build <taskId> [--agent <id>] [--model <model>] [--budget <n>] [--follow]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--agent <id>` | Agent adapter id (default from project config) |
+| `--model <model>` | Model id, e.g. `openai/gpt-4.1` |
+| `--budget <n>` | Token budget for the run |
+| `--follow` | Stream run events until the run finishes (default in a TTY) |
+
+The run exit code becomes the command exit code (0 on success, 1 on failure or cancellation). Events print one per line; with `--json` each event is a JSON line matching the `RunEvent` schema. When no daemon is running and no in-process runner is available, exits `1` with `DAEMON_NOT_RUNNING` and a remediation to start `eka open`.
+
+## eka runs
+
+List runs, optionally filtered by task.
+
+```text
+eka runs [taskId]
+```
+
+Human output is a table (id, task, agent, status, steps, tokens, finished at). JSON: `{runs: [...]}` with the full run records.
+
+## eka logs
+
+Print or stream the persisted events for a run.
+
+```text
+eka logs <runId> [--follow]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--follow` | Keep streaming until the run finishes |
+
+Unknown run IDs exit `1` with `NOT_FOUND`. With `--json`, each event prints as one JSON line.
+
+## eka review
+
+Show the task diff and approve, reject or request changes.
+
+```text
+eka review <taskId> [--approve] [--decisions <json>] [--strategy <strategy>] [--reject]
+eka review <taskId> --request-changes <note> [--interactive] [--no-delete-worktree] [--keep-branch]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--approve` | Approve all changes (or the selected hunks via `--decisions`) |
+| `--decisions <json>` | JSON array of `{path, hunks}` approval decisions |
+| `--strategy <strategy>` | Merge strategy: `squash` (default), `merge`, `rebase`, or `patch-only` |
+| `--reject` | Reject the task, cancel it and remove worktree and branch |
+| `--request-changes <note>` | Request changes with a review note |
+| `--interactive` | Interactively pick hunks (TTY only; falls back to summary) |
+| `--no-delete-worktree` | Keep the worktree after approval |
+| `--keep-branch` | Keep the task branch after approval |
+
+Without action flags the command prints the diff only. Approve JSON: `{taskId, status, mergeSha, rejected, strategy, branchDeleted, worktreeRemoved, patchPath?, alreadyApproved?}`. Reject JSON: `{taskId, status, worktreeRemoved, branchDeleted}`. Request-changes JSON: `{taskId, iteration, notes}`. Malformed `--decisions` or an empty `--request-changes` note exit `1` with `VALIDATION_ERROR`.
+
+## eka audit
+
+Show the chronological audit trail for a task.
+
+```text
+eka audit <taskId>
+```
+
+Human output: one line per event with timestamp, type, and payload. JSON: `{events: [...]}`. Unknown task IDs exit `1` with `NOT_FOUND`.
+
+## eka adapters
+
+List detected external agent adapters and versions.
+
+```text
+eka adapters
+```
+
+Requires the studio daemon (or `EKA_DAEMON_URL` + `EKA_SESSION_TOKEN`). Human output: a table of ID, binary, version, install hint. JSON: `{adapters: [{id, binary, available, version, installHint}]}`.
+
+## eka preview
+
+Start, stop and inspect live previews for task worktrees.
+
+```text
+eka preview start --task <taskId> [--install]
+eka preview stop <previewId>
+eka preview list [taskId]
+eka preview log <previewId> [--lines <n>] [--follow]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--task <taskId>` | (start) Task whose worktree is previewed — required |
+| `--install` | (start) Install dependencies before starting |
+| `--lines <n>` | (log) Number of trailing lines to show |
+| `--follow` | (log) Stream status events as they happen |
+
+`start` waits up to 60 seconds for readiness, then prints the preview URL, framework, and port; a crashed preview exits `1`. `list` JSON: `{previews: [...]}`. `log` JSON: `{previewId, log}`. All preview commands require the studio daemon.
+
+## eka deploy
+
+Deploy a project to Vercel, Netlify or Cloudflare Pages.
+
+```text
+eka deploy --provider <provider> [--env <environment>] [--yes] [--build-command <command>] [--out-dir <dir>] [--project <id>]
+eka deploy list [--project <id>]
+eka deploy status <deploymentId>
+eka deploy log <deploymentId> [--lines <n>] [--follow]
+eka deploy cancel <deploymentId>
+eka deploy rollback <deploymentId> [--yes]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--provider <provider>` | `vercel`, `netlify`, or `cloudflare` (required on deploy) |
+| `--env <environment>` | Deploy environment (default `production`) |
+| `--yes` | Skip the interactive confirmation (CI); the target is still printed |
+| `--build-command <command>` | Override the build command (space-separated) |
+| `--out-dir <dir>` | Override the build output directory |
+| `--project <id>` | Project id (default from `.ekatools/project.json`) |
+| `--lines <n>` | (log) Number of trailing lines to show |
+| `--follow` | (log) Stream deployment events as they happen |
+
+`deploy` runs the preflight, prints the target, and asks for confirmation (declining exits `3`); `--yes` skips the prompt. A failed deployment exits `1`. `list` JSON: `{deployments: [...]}`. `status`, `cancel`, and `rollback` print the deployment record (JSON: the `DeploymentDto`). `rollback` also requires confirmation unless `--yes` is given.
+
+## eka env
+
+Manage deploy environment variables.
+
+```text
+eka env set <KEY> <VALUE> [--provider <provider>] [--scope <environment>]
+eka env list [--project <id>]
+eka env unset <KEY|id> [--yes] [--project <id>]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--provider <provider>` | Deploy provider the variable applies to |
+| `--scope <environment>` | Environment scope: `production`, `preview`, or `development` |
+| `--yes` | (unset) Skip the interactive confirmation (CI) |
+| `--project <id>` | Project id (default from `.ekatools/project.json`) |
+
+Values are encrypted at rest and only ever displayed masked. `set` JSON: the env var record `{id, key, provider, environment, maskedValue, updatedAt}`. `list` JSON: `{envVars: [...]}`. `unset` matches by key or id, asks for confirmation unless `--yes` is given (declining exits `3`), and JSON-prints `{id, key, deleted: true}`.

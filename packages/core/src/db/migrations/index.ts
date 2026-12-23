@@ -231,9 +231,16 @@ DROP TABLE approvals;
 ALTER TABLE approvals_new RENAME TO approvals;
 `;
 
+// §21.5: a rollback records a NEW deployments row pointing at the one it
+// rolled back from. ekatools never deletes a deployment.
+const deploymentsRollbackOfSql = `
+ALTER TABLE deployments ADD COLUMN rollback_of TEXT;
+`;
+
 export const migrations: Migration[] = [
   { version: 1, name: "init", sql: initSql },
   { version: 2, name: "workspace_audit", sql: workspaceAuditSql },
+  { version: 3, name: "deployments_rollback_of", sql: deploymentsRollbackOfSql },
 ];
 
 function readSchemaVersion(raw: SqliteDatabase): number {

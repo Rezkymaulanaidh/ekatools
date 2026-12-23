@@ -32,6 +32,7 @@ export * from "./llm/router";
 export * from "./llm/types";
 export * from "./llm/usage";
 export * from "./planning/graph";
+export * from "./planning/module-map";
 export * from "./planning/prd";
 export * from "./planning/service";
 export * from "./planning/stack";

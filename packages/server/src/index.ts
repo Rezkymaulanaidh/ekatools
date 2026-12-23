@@ -91,6 +91,7 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     providerId: record.providerId,
     status: record.status,
     logPath: record.logPath,
+    rollbackOf: record.rollbackOf,
     createdAt: record.createdAt,
     finishedAt: record.finishedAt,
   });

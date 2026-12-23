@@ -10,6 +10,8 @@ import type {
   DetectionReport,
   EnvVarDto,
   ExportResult,
+  GraphKind,
+  GraphResponse,
   PlanResult,
   ProjectConfig,
   ProjectDto,
@@ -32,6 +34,7 @@ import { useEffect, useState } from "react";
 import type { AdaptersResponse } from "./adapters";
 import { ApiError, apiFetch, getSessionToken } from "./api";
 import type { DeployEnvironment } from "./deploy";
+import { graphQueryPath } from "./insights";
 
 export interface HealthResponse {
   status: "ok";
@@ -279,6 +282,16 @@ export function useBoard(projectId: string | null | undefined) {
     queryFn: () => apiFetch<TaskBoard>(`/projects/${encodeURIComponent(id)}/board`),
     enabled,
     refetchInterval: 5000,
+  });
+}
+
+export function useGraph(projectId: string | null | undefined, kind: GraphKind) {
+  const id = projectId ?? "";
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["graph", id, kind],
+    queryFn: () => apiFetch<GraphResponse>(graphQueryPath(id, kind)),
+    enabled,
   });
 }
 

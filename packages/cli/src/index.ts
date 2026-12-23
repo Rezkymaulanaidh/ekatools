@@ -2,24 +2,6 @@
 import { homedir } from "node:os";
 import { APP_VERSION, EkaError } from "@ekatools/shared";
 import { Command, CommanderError } from "commander";
-import { registerAdaptersCommand } from "./commands/adapters";
-import { registerAuditCommand } from "./commands/audit";
-import { registerBoardCommand } from "./commands/board";
-import { registerBuildCommand } from "./commands/build";
-import { registerConfigCommand } from "./commands/config";
-import { registerDeployCommand } from "./commands/deploy";
-import { registerDoctorCommand } from "./commands/doctor";
-import { registerEnvCommand } from "./commands/env";
-import { registerExportCommand } from "./commands/export";
-import { registerInitCommand } from "./commands/init";
-import { registerLogsCommand } from "./commands/logs";
-import { registerOpenCommand } from "./commands/open";
-import { registerPlanCommand } from "./commands/plan";
-import { registerPreviewCommand } from "./commands/preview";
-import { registerReviewCommand } from "./commands/review";
-import { registerRunsCommand } from "./commands/runs";
-import { registerTaskCommand } from "./commands/task";
-import { registerWorkspaceCommand } from "./commands/workspace";
 import { type CliContext, CliExitError, type CliIO, type ResolvedCliIO } from "./context";
 import { defaultOpenBrowser } from "./daemon";
 
@@ -62,6 +44,13 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
 
   const stdout = io?.stdout ?? ((chunk: string) => process.stdout.write(chunk));
   const stderr = io?.stderr ?? ((chunk: string) => process.stderr.write(chunk));
+
+  // Fast path: --version needs none of the command modules, whose imports dominate cold start.
+  if (filteredArgv.includes("--version") || filteredArgv.includes("-v")) {
+    stdout(`${APP_VERSION}\n`);
+    return 0;
+  }
+
   const resolved: ResolvedCliIO = {
     stdout,
     stderr,
@@ -89,6 +78,48 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
       },
     });
 
+  const [
+    { registerAdaptersCommand },
+    { registerAuditCommand },
+    { registerBoardCommand },
+    { registerBuildCommand },
+    { registerConfigCommand },
+    { registerDeployCommand },
+    { registerDoctorCommand },
+    { registerEnvCommand },
+    { registerExportCommand },
+    { registerGraphCommand },
+    { registerInitCommand },
+    { registerLogsCommand },
+    { registerOpenCommand },
+    { registerPlanCommand },
+    { registerPreviewCommand },
+    { registerReviewCommand },
+    { registerRunsCommand },
+    { registerTaskCommand },
+    { registerWorkspaceCommand },
+  ] = await Promise.all([
+    import("./commands/adapters"),
+    import("./commands/audit"),
+    import("./commands/board"),
+    import("./commands/build"),
+    import("./commands/config"),
+    import("./commands/deploy"),
+    import("./commands/doctor"),
+    import("./commands/env"),
+    import("./commands/export"),
+    import("./commands/graph"),
+    import("./commands/init"),
+    import("./commands/logs"),
+    import("./commands/open"),
+    import("./commands/plan"),
+    import("./commands/preview"),
+    import("./commands/review"),
+    import("./commands/runs"),
+    import("./commands/task"),
+    import("./commands/workspace"),
+  ]);
+
   registerInitCommand(program, ctx);
   registerDoctorCommand(program, ctx);
   registerPlanCommand(program, ctx);
@@ -98,6 +129,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerWorkspaceCommand(program, ctx);
   registerTaskCommand(program, ctx);
   registerBoardCommand(program, ctx);
+  registerGraphCommand(program, ctx);
   registerBuildCommand(program, ctx);
   registerRunsCommand(program, ctx);
   registerLogsCommand(program, ctx);

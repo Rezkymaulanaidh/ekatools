@@ -14,6 +14,7 @@ import { registerConfigRoutes } from "./routes/config";
 import type { DeployEngineLike, PreviewManagerLike, RouteContext } from "./routes/context";
 import { registerDeploymentRoutes } from "./routes/deployments";
 import { registerExportRoutes } from "./routes/export";
+import { registerGraphRoutes } from "./routes/graph";
 import { registerHealthRoutes } from "./routes/health";
 import { registerPlanRoutes } from "./routes/plan";
 import { registerPreviewRoutes } from "./routes/previews";
@@ -104,6 +105,7 @@ export function createApp(opts: AppOptions): AppHandle {
   registerConfigRoutes(app, ctx);
   registerProviderRoutes(app, ctx);
   registerExportRoutes(app, ctx);
+  registerGraphRoutes(app, ctx);
   if (ctx.previewManager !== undefined) registerPreviewRoutes(app, ctx);
   if (ctx.deployEngine !== undefined) registerDeploymentRoutes(app, ctx);
 

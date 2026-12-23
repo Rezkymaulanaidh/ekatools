@@ -116,6 +116,7 @@ function deploymentFixture(overrides: Partial<DeploymentDtoLike> = {}): Deployme
     providerId: null,
     status: "queued",
     logPath: null,
+    rollbackOf: null,
     createdAt: "2026-12-22T10:00:00Z",
     finishedAt: null,
     ...overrides,

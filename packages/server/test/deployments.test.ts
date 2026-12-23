@@ -39,6 +39,7 @@ function makeDeployment(overrides: Partial<DeploymentDto> = {}): DeploymentDto {
     providerId: null,
     status: "ready",
     logPath: null,
+    rollbackOf: null,
     createdAt: AT,
     finishedAt: AT,
     ...overrides,

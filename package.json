@@ -14,6 +14,7 @@
     "test": "bun --bun vitest run --coverage",
     "build:web": "bun --filter @ekatools/web build",
     "build:binary": "bun run scripts/build-binary.ts",
+    "bench": "bun scripts/bench.ts",
     "build": "bun run build:web && bun run build:binary"
   },
   "devDependencies": {

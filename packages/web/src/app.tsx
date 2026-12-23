@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Layout } from "./components/Layout";
 import { BoardView } from "./routes/BoardView";
 import { DeployView } from "./routes/DeployView";
+import { InsightsView } from "./routes/InsightsView";
 import { PlanView } from "./routes/PlanView";
 import { ProjectOverview } from "./routes/ProjectOverview";
 import { TaskPreviewView } from "./routes/TaskPreviewView";
@@ -15,7 +16,8 @@ export type Route =
   | { name: "task"; projectId: string; taskId: string }
   | { name: "run"; projectId: string; taskId: string; runId: string }
   | { name: "preview"; projectId: string; taskId: string }
-  | { name: "deploy"; projectId: string };
+  | { name: "deploy"; projectId: string }
+  | { name: "insights"; projectId: string };
 
 export function parseRoute(pathname: string): Route {
   const segments = pathname.split("/").filter((segment) => segment.length > 0);
@@ -31,6 +33,9 @@ export function parseRoute(pathname: string): Route {
   }
   if (segments[2] === "deploy") {
     return { name: "deploy", projectId };
+  }
+  if (segments[2] === "insights") {
+    return { name: "insights", projectId };
   }
   if (segments[2] === "tasks" && segments[3] && segments[4] === "run" && segments[5]) {
     return {
@@ -95,6 +100,8 @@ export function App() {
     );
   } else if (route.name === "deploy") {
     view = <DeployView projectId={route.projectId} onNavigate={navigate} />;
+  } else if (route.name === "insights") {
+    view = <InsightsView projectId={route.projectId} onNavigate={navigate} />;
   }
 
   return <Layout onHome={() => navigate("/")}>{view}</Layout>;

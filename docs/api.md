@@ -1,0 +1,221 @@
+# API reference
+
+The local studio exposes an HTTP API on `http://127.0.0.1:4321` (loopback only; the server refuses to bind anything else). It is the same API the web UI and the CLI use.
+
+## Conventions
+
+- Base URL: `http://127.0.0.1:<port>/api`
+- Content type: `application/json; charset=utf-8`
+- Timestamps are ISO 8601 UTC
+- Unknown request fields are rejected (strict schemas)
+- Every response carries an `X-Request-Id` header; error bodies include it
+
+## Authentication
+
+All `/api/*` paths except `GET /api/health` require a session token:
+
+```text
+Authorization: Bearer <session-token>
+```
+
+The token is a 32-byte random hex value generated at server start, written to `.ekatools/.env.local` as `EKA_SESSION_TOKEN`, and printed in the URL by `eka open`. The CLI picks it up automatically; for scripted use set `EKA_DAEMON_URL` and `EKA_SESSION_TOKEN` (optionally `EKA_DAEMON_CSRF` and `EKA_DAEMON_PORT`).
+
+Mutating methods (`POST`, `PUT`, `PATCH`, `DELETE`) additionally require a CSRF token:
+
+- Header `X-EKA-CSRF` whose value matches the `eka_csrf` cookie set on the first GET response.
+
+The web UI handles this automatically. For scripts, send the cookie and header with the same value.
+
+## Error envelope
+
+Every error is a single JSON shape:
+
+```json
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Task T-99 not found",
+    "remediation": "List tasks with `eka task list` and use an existing task id.",
+    "requestId": "req_abc123"
+  }
+}
+```
+
+`code` and `message` are always present; `details` and `remediation` are optional.
+
+### Error codes
+
+| HTTP | Codes | Meaning |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Invalid input (Zod issue list in `details.issues`) |
+| 401 | `AUTH_MISSING_TOKEN`, `AUTH_INVALID_TOKEN`, `AUTH_MISSING_KEY`, `AUTH_NO_MODEL_CONFIGURED` | Missing or bad session token; missing provider key |
+| 403 | `AUTH_CSRF_INVALID`, `EXTERNAL_ORIGIN`, `POLICY_DENIED` | Bad CSRF token; non-loopback origin; policy denial |
+| 404 | `NOT_FOUND` | Unknown resource |
+| 409 | `CONFLICT_ALREADY_EXISTS`, `CONFLICT_TASK_RUNNING`, `CONFLICT_APPROVAL_CONFLICT`, `CONFLICT_WORKTREE_DIRTY`, `CONFLICT_TASK_NOT_REVIEWABLE`, `CONFIRMATION_REQUIRED` | State conflict |
+| 422 | `POLICY_SECRET_DETECTED`, `AGENT_FAILED`, `LLM_REQUEST_FAILED`, `PLAN_PROMPT_INVALID` | Semantically valid but not executable |
+| 429 | `BUDGET_EXCEEDED`, `RATE_LIMITED` | Limit hit |
+| 500 | `INTERNAL_ERROR` | Bug; includes `requestId` |
+
+Deploy-specific codes map to their own statuses: `DEPLOY_NOT_FOUND` 404; `DEPLOY_ALREADY_RUNNING`, `DEPLOY_CANCELLED` 409; `DEPLOY_TOKEN_MISSING`, `DEPLOY_TOKEN_INVALID`, `DEPLOY_CLI_MISSING`, `DEPLOY_MISSING_ENV`, `DEPLOY_BUILD_FAILED` 422; `DEPLOY_UPLOAD_FAILED` 502; `DEPLOY_TIMEOUT` 504.
+
+Unknown routes return 404 with the same envelope.
+
+## Endpoints
+
+### Health
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health` | Liveness, version, schema version (no auth) |
+
+Response: `{status, name, version, schemaVersion}`.
+
+### Projects
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/projects` | List projects |
+| POST | `/api/projects` | Create a project (`{name, path?, idea?, outputLanguage?}`) |
+| GET | `/api/projects/:id` | Project detail with config |
+| PATCH | `/api/projects/:id` | Update name, base branch, output language, model |
+
+`POST /api/projects` returns `201` with `{project, detection, config}`.
+
+### Planning
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/projects/:id/plan` | Generate PRD, stack, and tasks (`{model?, regenerate?, idea?}`) |
+
+### Artifacts
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/projects/:id/artifacts` | List artifacts |
+| GET | `/api/artifacts/:id` | Artifact with current content and versions |
+| GET | `/api/artifacts/:id/versions/:version` | A specific version (`{meta, content}`) |
+| PUT | `/api/artifacts/:id` | Save a user edit as a new version (`{content}`) |
+| POST | `/api/artifacts/:id/regenerate` | Regenerate with options (`{model?}`) |
+
+### Tasks
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/projects/:id/tasks` | List tasks |
+| POST | `/api/projects/:id/tasks` | Create a task (title, description, requirementIds, acceptance, dependsOn, filesHint, priority, estimateRuns) |
+| PATCH | `/api/tasks/:id` | Edit task fields (validates the graph when deps change) |
+
+### Workspace, board, review
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/workspace/prepare` | Resolve the base branch and ensure directories (`{base?}`) |
+| GET | `/api/projects/:id/board` | Task board with statuses and progress |
+| POST | `/api/tasks/:id/start` | Create the worktree and branch (`{base?}`) |
+| GET | `/api/tasks/:id/diff` | Unified diff with per-file hunks |
+| POST | `/api/tasks/:id/approve` | Approve (full or partial via `decisions`) |
+| POST | `/api/tasks/:id/reject` | Reject and clean up |
+| POST | `/api/tasks/:id/request-changes` | Request changes with notes |
+| GET | `/api/tasks/:id/audit` | Chronological audit trail |
+
+### Runs
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/tasks/:id/run` | Start a run (`{agent?, model?, budgetTokens?}`) → `202` `{runId, taskId, status, eventsUrl}` |
+| GET | `/api/runs?taskId=` | List runs, optionally filtered |
+| GET | `/api/runs/:id` | Run detail |
+| POST | `/api/runs/:id/cancel` | Cancel a queued or running run → `202` |
+| GET | `/api/runs/:id/events` | SSE event stream with replay |
+| GET | `/api/runs/:id/log` | Full log as plain text |
+
+### Adapters
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/adapters` | Detected external agents with versions and install hints |
+| POST | `/api/projects/:id/adapter-ack` | Record the adapter isolation acknowledgment (`{acknowledged}`) |
+
+### Config and providers
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/config` | Effective project config |
+| PUT | `/api/config` | Update config (validated, merged) |
+| GET | `/api/providers` | Provider list with configured/source/masked status |
+| POST | `/api/providers/:id/test` | Validate credentials with the cheapest provider call |
+
+### Export
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/export` | Export the plan (`{format, outDir?, dryRun?}`) |
+
+### Graphs
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/projects/:id/graph?kind=task\|module\|both` | Mermaid diagrams and progress (`{task?: {mermaid, progress}, module?: {mermaid, nodeCount, edgeCount, truncated}}`) |
+
+### Previews
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/tasks/:id/preview/start` | Start a preview from the task worktree (`{command?, installFirst?}`) |
+| GET | `/api/previews?taskId=` | List previews |
+| GET | `/api/previews/:id` | Preview detail |
+| POST | `/api/previews/:id/stop` | Stop a preview |
+| GET | `/api/previews/:id/log?lines=` | Preview log as plain text |
+| GET | `/api/previews/:id/events` | SSE status stream |
+
+Preview paths exist when the server was started with a preview manager (the default via `eka open`).
+
+### Deployments and env vars
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/projects/:id/deploy/preflight?provider=` | Preflight checks |
+| POST | `/api/projects/:id/deployments` | Start a deployment (`confirm: true` required) |
+| GET | `/api/deployments?projectId=` | List deployments |
+| GET | `/api/deployments/:id` | Deployment detail |
+| GET | `/api/deployments/:id/log?lines=` | Deployment log as plain text |
+| GET | `/api/deployments/:id/events` | SSE status/log stream |
+| POST | `/api/deployments/:id/cancel` | Cancel a running deployment |
+| POST | `/api/deployments/:id/rollback` | Roll back (`{confirm: true}` required) |
+| GET | `/api/projects/:id/env-vars` | List env vars (masked values only) |
+| PUT | `/api/projects/:id/env-vars` | Set an env var (`{key, value, provider?, environment?}`) |
+| DELETE | `/api/env-vars/:id` | Delete an env var |
+
+Deploy paths exist when the server was started with a deploy engine (the default via `eka open`).
+
+## SSE event streams
+
+`GET /api/runs/:id/events`, `/api/previews/:id/events`, and `/api/deployments/:id/events` stream `text/event-stream`. Every run event frame looks like:
+
+```text
+event: tool.call
+id: 12
+data: {"runId":"run_abc","seq":12,"type":"tool.call","tool":"write_file","input":{},"at":"2026-12-22T10:12:03Z"}
+```
+
+Run event types (see the `RunEvent` union in `packages/shared/src/events.ts`):
+
+| Event | Payload beyond `runId`, `seq`, `at` |
+|---|---|
+| `run.started` | `agent`, `model?` |
+| `agent.message` | `text` |
+| `tool.call` | `tool`, `input` |
+| `tool.result` | `tool`, `ok`, `summary`, `output?` |
+| `tool.denied` | `tool`, `reason` |
+| `command.output` | `stream` (`stdout`\|`stderr`), `chunk` |
+| `usage.updated` | `prompt`, `output`, `costUsd?` |
+| `budget.warning` | `used`, `limit` |
+| `run.finished` | `status`, `summary`, `diffStat` |
+| `run.failed` | `status`, `error` |
+| `run.cancelled` | `reason?` |
+
+Preview streams emit `preview.status` frames (`{previewId, status, at}`); deployment streams emit `deploy.log` and `deploy.status` frames. All streams send a heartbeat comment every 15 seconds. Resume with `Last-Event-ID` (header or `lastEventId` query param): the server replays persisted events after that sequence.
+
+## Loopback only
+
+The server binds `127.0.0.1` (or `localhost`) and refuses any other host. Requests carrying an `Origin` header from a non-loopback origin are rejected with `EXTERNAL_ORIGIN` (403). There is no LAN exposure, no tunnel, and no cloud component.

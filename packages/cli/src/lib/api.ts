@@ -294,6 +294,7 @@ export interface DeploymentDtoLike {
   providerId: string | null;
   status: "queued" | "building" | "ready" | "failed" | "cancelled";
   logPath: string | null;
+  rollbackOf: string | null;
   createdAt: string;
   finishedAt: string | null;
 }

@@ -28,6 +28,7 @@ export interface DeployRecord {
   providerId: string | null;
   status: "queued" | "building" | "ready" | "failed" | "cancelled";
   logPath: string | null;
+  rollbackOf: string | null;
   createdAt: string;
   finishedAt: string | null;
 }
@@ -112,6 +113,7 @@ function toRecord(row: {
   providerId: string | null;
   status: string;
   logPath: string | null;
+  rollbackOf: string | null;
   createdAt: string;
   finishedAt: string | null;
 }): DeployRecord {
@@ -126,6 +128,7 @@ function toRecord(row: {
     providerId: row.providerId,
     status: row.status as DeployRecord["status"],
     logPath: row.logPath,
+    rollbackOf: row.rollbackOf,
     createdAt: row.createdAt,
     finishedAt: row.finishedAt,
   };
@@ -404,6 +407,7 @@ export class DeployEngine {
         providerId: previous.providerId,
         status: "ready",
         logPath,
+        rollbackOf: previous.id,
         createdAt,
       })
       .execute();

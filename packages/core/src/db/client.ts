@@ -15,6 +15,7 @@ export function createDb(dbPath: string): DbHandle {
   mkdirSync(dirname(dbPath), { recursive: true });
   const raw = new SqliteDatabase(dbPath, { create: true });
   raw.exec("PRAGMA journal_mode = WAL;");
+  raw.exec("PRAGMA synchronous = NORMAL;");
   raw.exec("PRAGMA foreign_keys = ON;");
   raw.exec("PRAGMA busy_timeout = 5000;");
 
