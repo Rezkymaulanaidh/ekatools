@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import {
   detectAllAdapters,
+  getProviderSpecs,
   listProviderKeyStatus,
-  PROVIDER_SPECS,
   readProjectConfig,
 } from "@ekatools/core";
 import {
@@ -153,8 +154,17 @@ function checkProviders(
     env,
     ...(homeDir !== undefined ? { homeDir } : {}),
   });
+  const specs = getProviderSpecs(homeDir ?? homedir());
   return statuses.map((status) => {
-    const spec = PROVIDER_SPECS[status.provider];
+    const spec = specs[status.provider];
+    if (!spec) {
+      return {
+        id: `provider:${status.provider}`,
+        label: `${status.provider} API key`,
+        status: "warn" as const,
+        detail: `${status.envKey} configuration could not be inspected`,
+      };
+    }
     if (status.configured) {
       return {
         id: `provider:${status.provider}`,

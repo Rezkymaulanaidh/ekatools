@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { setProviderKey } from "@ekatools/core";
 import type { ProviderInfo } from "@ekatools/shared";
@@ -172,6 +172,216 @@ describe("provider routes", () => {
       });
       expect(response.status).toBe(404);
       expect((await readError(response)).error.code).toBe("NOT_FOUND");
+    } finally {
+      close();
+    }
+  });
+
+  it("sets and removes a provider key in the project env file", async () => {
+    const { app, dir, close } = await createTestApp({ env: {} });
+    try {
+      const saved = await jsonRequest(app, "/api/providers/openai/key", {
+        method: "PUT",
+        body: { key: OPENAI_KEY },
+      });
+      expect(saved.status).toBe(200);
+      const savedRaw = await saved.text();
+      expect(savedRaw).not.toContain(OPENAI_KEY);
+      const savedBody = JSON.parse(savedRaw) as {
+        provider: ProviderInfo;
+        providers: ProviderInfo[];
+      };
+      expect(savedBody.provider).toMatchObject({
+        id: "openai",
+        configured: true,
+        source: "project",
+      });
+      expect(savedBody.provider.masked).toContain("sk-t");
+      expect(savedBody.providers.find((p) => p.id === "openai")?.configured).toBe(true);
+
+      const envPath = join(dir, ".ekatools", ".env.local");
+      expect(statSync(envPath).mode & 0o777).toBe(0o600);
+
+      const removed = await jsonRequest(app, "/api/providers/openai/key", { method: "DELETE" });
+      expect(removed.status).toBe(200);
+      const removedBody = (await removed.json()) as {
+        removed: boolean;
+        providers: ProviderInfo[];
+      };
+      expect(removedBody.removed).toBe(true);
+      expect(removedBody.providers.find((p) => p.id === "openai")).toMatchObject({
+        configured: false,
+        source: "missing",
+        masked: null,
+      });
+    } finally {
+      close();
+    }
+  });
+
+  it("creates, updates, lists and deletes custom providers in the user config file", async () => {
+    const { app, homeDir, close } = await createTestApp({ env: {} });
+    try {
+      const input = {
+        id: "acme",
+        label: "Acme AI",
+        baseUrl: "https://api.acme.test/v1/",
+        envKey: "ACME_API_KEY",
+        keyRequired: true,
+        defaultModels: ["acme-1"],
+      };
+      const created = await jsonRequest(app, "/api/providers/custom", {
+        method: "POST",
+        body: input,
+      });
+      expect(created.status).toBe(201);
+      const createdBody = (await created.json()) as {
+        provider: ProviderInfo;
+        providers: ProviderInfo[];
+      };
+      expect(createdBody.provider).toMatchObject({
+        id: "acme",
+        label: "Acme AI",
+        custom: true,
+        baseUrl: "https://api.acme.test/v1",
+        validatePath: "/models",
+        keyRequired: true,
+        configured: false,
+      });
+      expect(createdBody.providers).toHaveLength(8);
+
+      const file = join(homeDir, ".config", "ekatools", "providers.json");
+      expect(existsSync(file)).toBe(true);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
+        schemaVersion: 1,
+        providers: [{ id: "acme" }],
+      });
+
+      const duplicate = await jsonRequest(app, "/api/providers/custom", {
+        method: "POST",
+        body: input,
+      });
+      expect(duplicate.status).toBe(400);
+      expect((await readError(duplicate)).error.code).toBe("VALIDATION_ERROR");
+
+      const bad = await jsonRequest(app, "/api/providers/custom", {
+        method: "POST",
+        body: { ...input, id: "openai" },
+      });
+      expect(bad.status).toBe(400);
+      expect((await readError(bad)).error.code).toBe("VALIDATION_ERROR");
+
+      const updated = await jsonRequest(app, "/api/providers/custom/acme", {
+        method: "PUT",
+        body: { ...input, label: "Acme Labs" },
+      });
+      expect(updated.status).toBe(200);
+      expect(((await updated.json()) as { provider: ProviderInfo }).provider.label).toBe(
+        "Acme Labs",
+      );
+
+      const removed = await jsonRequest(app, "/api/providers/custom/acme", { method: "DELETE" });
+      expect(removed.status).toBe(200);
+      const listed = (await (await jsonRequest(app, "/api/providers")).json()) as {
+        providers: ProviderInfo[];
+      };
+      expect(listed.providers).toHaveLength(7);
+      expect(listed.providers.some((p) => p.id === "acme")).toBe(false);
+    } finally {
+      close();
+    }
+  });
+
+  it("tests a custom provider with its saved key and masks failures", async () => {
+    const requests: CapturedRequest[] = [];
+    const fetchImpl = stubFetch(
+      requests,
+      (url) =>
+        new Response(JSON.stringify(url.includes("fail") ? { error: OPENAI_KEY } : { data: [] }), {
+          status: url.includes("fail") ? 401 : 200,
+        }),
+    );
+    const { app, close } = await createTestApp({ env: {}, fetchImpl });
+    try {
+      await jsonRequest(app, "/api/providers/custom", {
+        method: "POST",
+        body: {
+          id: "acme",
+          label: "Acme AI",
+          baseUrl: "https://api.acme.test/v1",
+          envKey: "ACME_API_KEY",
+          keyRequired: true,
+          defaultModels: ["acme-1"],
+        },
+      });
+      await jsonRequest(app, "/api/providers/acme/key", {
+        method: "PUT",
+        body: { key: OPENAI_KEY },
+      });
+      const tested = await jsonRequest(app, "/api/providers/acme/test", {
+        method: "POST",
+        body: {},
+      });
+      expect(tested.status).toBe(200);
+      expect(await tested.json()).toEqual({ ok: true, provider: "acme", source: "project" });
+      expect(requests[0]?.url).toBe("https://api.acme.test/v1/models");
+      expect(new Headers(requests[0]?.init?.headers).get("authorization")).toBe(
+        `Bearer ${OPENAI_KEY}`,
+      );
+
+      await jsonRequest(app, "/api/providers/custom", {
+        method: "POST",
+        body: {
+          id: "fail-acme",
+          label: "Fail AI",
+          baseUrl: "https://fail.acme.test/v1",
+          envKey: "FAIL_ACME_API_KEY",
+          keyRequired: true,
+          defaultModels: ["fail-1"],
+        },
+      });
+      await jsonRequest(app, "/api/providers/fail-acme/key", {
+        method: "PUT",
+        body: { key: OPENAI_KEY },
+      });
+      const failed = await jsonRequest(app, "/api/providers/fail-acme/test", {
+        method: "POST",
+        body: {},
+      });
+      expect(failed.status).toBe(422);
+      const raw = await failed.text();
+      expect(raw).not.toContain(OPENAI_KEY);
+      expect((JSON.parse(raw) as { error: { code: string } }).error.code).toBe(
+        "LLM_REQUEST_FAILED",
+      );
+    } finally {
+      close();
+    }
+  });
+
+  it("rejects invalid custom provider details", async () => {
+    const { app, close } = await createTestApp({ env: {} });
+    try {
+      for (const patch of [
+        { id: "Bad_ID" },
+        { envKey: "bad-key" },
+        { baseUrl: "ftp://example.com" },
+      ]) {
+        const response = await jsonRequest(app, "/api/providers/custom", {
+          method: "POST",
+          body: {
+            id: "acme",
+            label: "Acme AI",
+            baseUrl: "https://api.acme.test/v1",
+            envKey: "ACME_API_KEY",
+            keyRequired: true,
+            defaultModels: ["acme-1"],
+            ...patch,
+          },
+        });
+        expect(response.status).toBe(400);
+      }
     } finally {
       close();
     }

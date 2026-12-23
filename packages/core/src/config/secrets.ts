@@ -1,90 +1,33 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { EkaError } from "@ekatools/shared";
+import {
+  BUILTIN_PROVIDER_IDS,
+  getProviderSpec,
+  getProviderSpecs,
+  PROVIDER_SPECS,
+  type ProviderSpec,
+} from "./custom-providers";
 import { readEnvFile, writeEnvVars } from "./env-file";
 
-export type ProviderId =
-  "openai" | "anthropic" | "google" | "openrouter" | "groq" | "mistral" | "ollama";
+export {
+  addCustomProvider,
+  BUILTIN_PROVIDER_IDS,
+  type CustomProviderInput,
+  type CustomProviderSpec,
+  customProvidersPath,
+  getProviderSpec,
+  getProviderSpecs,
+  PROVIDER_SPECS,
+  type ProviderSpec,
+  providerSpecsFor,
+  readCustomProviders,
+  removeCustomProvider,
+  updateCustomProvider,
+  writeCustomProviders,
+} from "./custom-providers";
 
-export interface ProviderSpec {
-  id: ProviderId;
-  label: string;
-  envKey: string;
-  baseUrlEnv?: string;
-  defaultBaseUrl?: string;
-  keyRequired: boolean;
-  defaultModels: string[];
-  validatePath: string;
-}
-
-export const PROVIDER_SPECS: Record<ProviderId, ProviderSpec> = {
-  openai: {
-    id: "openai",
-    label: "OpenAI",
-    envKey: "OPENAI_API_KEY",
-    baseUrlEnv: "OPENAI_BASE_URL",
-    defaultBaseUrl: "https://api.openai.com/v1",
-    keyRequired: true,
-    defaultModels: ["gpt-4.1"],
-    validatePath: "/models",
-  },
-  anthropic: {
-    id: "anthropic",
-    label: "Anthropic",
-    envKey: "ANTHROPIC_API_KEY",
-    baseUrlEnv: "ANTHROPIC_BASE_URL",
-    defaultBaseUrl: "https://api.anthropic.com/v1",
-    keyRequired: true,
-    defaultModels: ["claude-sonnet-4-20250514"],
-    validatePath: "/models",
-  },
-  google: {
-    id: "google",
-    label: "Google",
-    envKey: "GOOGLE_GENERATIVE_AI_API_KEY",
-    baseUrlEnv: "GOOGLE_GENERATIVE_AI_BASE_URL",
-    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    keyRequired: true,
-    defaultModels: ["gemini-2.5-flash"],
-    validatePath: "/models",
-  },
-  openrouter: {
-    id: "openrouter",
-    label: "OpenRouter",
-    envKey: "OPENROUTER_API_KEY",
-    defaultBaseUrl: "https://openrouter.ai/api/v1",
-    keyRequired: true,
-    defaultModels: ["openai/gpt-4.1", "anthropic/claude-sonnet-4"],
-    validatePath: "/models",
-  },
-  groq: {
-    id: "groq",
-    label: "Groq",
-    envKey: "GROQ_API_KEY",
-    defaultBaseUrl: "https://api.groq.com/openai/v1",
-    keyRequired: true,
-    defaultModels: ["llama-3.3-70b-versatile"],
-    validatePath: "/models",
-  },
-  mistral: {
-    id: "mistral",
-    label: "Mistral",
-    envKey: "MISTRAL_API_KEY",
-    defaultBaseUrl: "https://api.mistral.ai/v1",
-    keyRequired: true,
-    defaultModels: ["mistral-large-latest"],
-    validatePath: "/models",
-  },
-  ollama: {
-    id: "ollama",
-    label: "Ollama",
-    envKey: "OLLAMA_HOST",
-    defaultBaseUrl: "http://127.0.0.1:11434/v1",
-    keyRequired: false,
-    defaultModels: ["llama3.2"],
-    validatePath: "/models",
-  },
-};
+export type ProviderId = string;
 
 export function maskSecret(secret: string): string {
   if (secret.length <= 8) {
@@ -107,43 +50,50 @@ export interface ResolvedApiKey {
 }
 
 export interface ProviderKeyStatus {
-  provider: ProviderId;
+  provider: string;
   envKey: string;
   configured: boolean;
   source: KeySource;
   masked: string | null;
 }
 
-function rejectKeychainReference(provider: ProviderId, value: string): void {
+function requireSpec(provider: string, homeDir: string): ProviderSpec {
+  const spec = getProviderSpec(provider, homeDir);
+  if (!spec) {
+    throw new EkaError("NOT_FOUND", `Unknown provider "${provider}"`);
+  }
+  return spec;
+}
+
+function rejectKeychainReference(spec: ProviderSpec, value: string): void {
   if (!value.startsWith("EKA_KEYCHAIN:")) return;
-  const spec = PROVIDER_SPECS[provider];
   throw new EkaError("AUTH_MISSING_KEY", "OS keychain references are not supported yet", {
     remediation: `Set ${spec.envKey} in the process environment, .ekatools/.env.local, or ~/.config/ekatools/.env.`,
   });
 }
 
 export function resolveApiKey(provider: ProviderId, opts: ResolveKeyOptions): ResolvedApiKey {
-  const spec = PROVIDER_SPECS[provider];
+  const homeDir = opts.homeDir ?? homedir();
+  const spec = requireSpec(provider, homeDir);
   const env = opts.env ?? process.env;
 
   const envValue = env[spec.envKey];
   if (envValue !== undefined && envValue.length > 0) {
-    rejectKeychainReference(provider, envValue);
+    rejectKeychainReference(spec, envValue);
     return { key: envValue, source: "env" };
   }
 
   const projectEnv = readEnvFile(join(opts.projectRoot, ".ekatools", ".env.local"));
   const projectValue = projectEnv[spec.envKey];
   if (projectValue !== undefined && projectValue.length > 0) {
-    rejectKeychainReference(provider, projectValue);
+    rejectKeychainReference(spec, projectValue);
     return { key: projectValue, source: "project" };
   }
 
-  const homeDir = opts.homeDir ?? homedir();
   const userEnv = readEnvFile(join(homeDir, ".config", "ekatools", ".env"));
   const userValue = userEnv[spec.envKey];
   if (userValue !== undefined && userValue.length > 0) {
-    rejectKeychainReference(provider, userValue);
+    rejectKeychainReference(spec, userValue);
     return { key: userValue, source: "user" };
   }
 
@@ -153,19 +103,24 @@ export function resolveApiKey(provider: ProviderId, opts: ResolveKeyOptions): Re
 export function setProviderKey(
   provider: ProviderId,
   key: string,
-  opts: { projectRoot: string },
+  opts: { projectRoot: string; homeDir?: string },
 ): { masked: string } {
   const trimmed = key.trim();
   if (trimmed.length === 0) {
     throw new EkaError("VALIDATION_ERROR", "API key must not be empty");
   }
-  const spec = PROVIDER_SPECS[provider];
+  const homeDir = opts.homeDir ?? homedir();
+  const spec = requireSpec(provider, homeDir);
   writeEnvVars(join(opts.projectRoot, ".ekatools", ".env.local"), { [spec.envKey]: trimmed });
   return { masked: maskSecret(trimmed) };
 }
 
-export function removeProviderKey(provider: ProviderId, opts: { projectRoot: string }): boolean {
-  const spec = PROVIDER_SPECS[provider];
+export function removeProviderKey(
+  provider: ProviderId,
+  opts: { projectRoot: string; homeDir?: string },
+): boolean {
+  const homeDir = opts.homeDir ?? homedir();
+  const spec = requireSpec(provider, homeDir);
   const envPath = join(opts.projectRoot, ".ekatools", ".env.local");
   const existing = readEnvFile(envPath);
   if (!(spec.envKey in existing)) return false;
@@ -174,11 +129,12 @@ export function removeProviderKey(provider: ProviderId, opts: { projectRoot: str
 }
 
 export function listProviderKeyStatus(opts: ResolveKeyOptions): ProviderKeyStatus[] {
-  return (Object.keys(PROVIDER_SPECS) as ProviderId[]).map((provider) => {
-    const spec = PROVIDER_SPECS[provider];
-    const resolved = resolveApiKey(provider, opts);
+  const homeDir = opts.homeDir ?? homedir();
+  const specs = getProviderSpecs(homeDir);
+  return Object.values(specs).map((spec) => {
+    const resolved = resolveApiKey(spec.id, { ...opts, homeDir });
     return {
-      provider,
+      provider: spec.id,
       envKey: spec.envKey,
       configured: resolved.key !== null,
       source: resolved.source,
@@ -186,3 +142,6 @@ export function listProviderKeyStatus(opts: ResolveKeyOptions): ProviderKeyStatu
     };
   });
 }
+
+export { BUILTIN_PROVIDER_IDS as BUILTIN_PROVIDER_IDS_LIST };
+export type BuiltinProviderId = (typeof BUILTIN_PROVIDER_IDS)[number];

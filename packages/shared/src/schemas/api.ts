@@ -294,6 +294,28 @@ export type PreviewStatus = z.infer<typeof previewStatusSchema>;
 export type PreviewDto = z.infer<typeof previewDtoSchema>;
 export type ListPreviewsQuery = z.infer<typeof listPreviewsQuerySchema>;
 
+export const customProviderInputSchema = z.strictObject({
+  id: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9-]*$/, "Use lowercase letters, numbers, or hyphens"),
+  label: nonEmptyString.max(80),
+  baseUrl: z.string().trim().url(),
+  envKey: z
+    .string()
+    .trim()
+    .regex(/^[A-Z][A-Z0-9_]*$/, "Use uppercase letters, numbers, or underscores"),
+  keyRequired: z.boolean(),
+  defaultModels: z.array(nonEmptyString).min(1).max(20),
+});
+
+export const setProviderKeyRequestSchema = z.strictObject({
+  key: nonEmptyString,
+});
+
+export type CustomProviderInput = z.infer<typeof customProviderInputSchema>;
+export type SetProviderKeyRequest = z.infer<typeof setProviderKeyRequestSchema>;
+
 export type DeployProvider = z.infer<typeof deployProviderSchema>;
 export type DeploymentStatus = z.infer<typeof deploymentStatusSchema>;
 export type DeploymentDto = z.infer<typeof deploymentDtoSchema>;

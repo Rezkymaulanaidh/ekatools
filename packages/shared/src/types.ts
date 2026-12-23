@@ -132,7 +132,12 @@ export interface ExportResult {
 
 export interface ProviderInfo {
   id: string;
+  label: string;
+  custom: boolean;
   envKey: string;
+  keyRequired: boolean;
+  baseUrl: string | null;
+  validatePath: string;
   configured: boolean;
   source: "env" | "project" | "user" | "missing";
   masked: string | null;

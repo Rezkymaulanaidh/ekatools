@@ -1,14 +1,26 @@
 import {
+  addCustomProvider,
+  getProviderSpec,
+  getProviderSpecs,
   listProviderKeyStatus,
   maskSecret,
-  PROVIDER_SPECS,
-  type ProviderId,
+  type ProviderSpec,
   redactSecret,
+  removeCustomProvider,
+  removeProviderKey,
   resolveApiKey,
+  setProviderKey,
+  updateCustomProvider,
 } from "@ekatools/core";
-import { EkaError, type ProviderInfo } from "@ekatools/shared";
-import type { Hono } from "hono";
+import {
+  customProviderInputSchema,
+  EkaError,
+  type ProviderInfo,
+  setProviderKeyRequestSchema,
+} from "@ekatools/shared";
+import type { Context, Hono } from "hono";
 import type { RouteContext } from "./context";
+import { parseJsonBody, requireProjectById } from "./helpers";
 
 interface ProviderProbe {
   url: string;
@@ -18,23 +30,22 @@ interface ProviderProbe {
 }
 
 function buildProviderProbe(
-  provider: ProviderId,
+  provider: ProviderSpec,
   key: string | null,
   env: Record<string, string | undefined>,
 ): ProviderProbe {
-  const spec = PROVIDER_SPECS[provider];
-  const envBase = spec.baseUrlEnv ? env[spec.baseUrlEnv]?.trim() : undefined;
-  const base = ((envBase && envBase.length > 0 ? envBase : spec.defaultBaseUrl) ?? "").replace(
-    /\/+$/,
-    "",
-  );
+  const envBase = provider.baseUrlEnv ? env[provider.baseUrlEnv]?.trim() : undefined;
+  const base = (
+    (envBase && envBase.length > 0 ? envBase : provider.defaultBaseUrl) ??
+    (provider.custom ? "" : "")
+  ).replace(/\/+$/, "");
 
-  if (provider === "ollama") {
+  if (provider.id === "ollama") {
     const ollamaBase = base.replace(/\/v1$/, "");
     return { url: `${ollamaBase}/api/tags`, method: "GET", headers: {} };
   }
 
-  if (provider === "anthropic") {
+  if (provider.id === "anthropic") {
     return {
       url: `${base}/messages`,
       method: "POST",
@@ -44,16 +55,16 @@ function buildProviderProbe(
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: spec.defaultModels[0] ?? "claude-sonnet-4-20250514",
+        model: provider.defaultModels[0] ?? "claude-sonnet-4-20250514",
         max_tokens: 1,
         messages: [{ role: "user", content: "ping" }],
       }),
     };
   }
 
-  if (provider === "google") {
+  if (provider.id === "google") {
     return {
-      url: `${base}${spec.validatePath}`,
+      url: `${base}${provider.validatePath}`,
       method: "GET",
       headers: { "x-goog-api-key": key ?? "" },
     };
@@ -61,57 +72,129 @@ function buildProviderProbe(
 
   const headers: Record<string, string> = {};
   if (key !== null) headers.Authorization = `Bearer ${key}`;
-  return { url: `${base}${spec.validatePath}`, method: "GET", headers };
+  return { url: `${base}${provider.validatePath}`, method: "GET", headers };
 }
 
-function isProviderId(value: string): value is ProviderId {
-  return value in PROVIDER_SPECS;
+function toProviderInfo(
+  spec: ProviderSpec,
+  status: ReturnType<typeof listProviderKeyStatus>[number],
+): ProviderInfo {
+  return {
+    id: spec.id,
+    label: spec.label,
+    envKey: status.envKey,
+    configured: status.configured,
+    source: status.source,
+    masked: status.masked,
+    defaultModels: spec.defaultModels,
+    custom: spec.custom === true,
+    keyRequired: spec.keyRequired,
+    baseUrl: spec.custom ? (spec.baseUrl ?? null) : (spec.defaultBaseUrl ?? null),
+    validatePath: spec.validatePath,
+  };
+}
+
+function listProviders(ctx: RouteContext): ProviderInfo[] {
+  const specs = getProviderSpecs(ctx.homeDir);
+  const statuses = listProviderKeyStatus({
+    projectRoot: ctx.projectRoot,
+    env: ctx.env,
+    homeDir: ctx.homeDir,
+  });
+  return statuses.flatMap((status) => {
+    const spec = specs[status.provider];
+    return spec ? [toProviderInfo(spec, status)] : [];
+  });
+}
+
+async function resolveProjectRoot(c: Context, ctx: RouteContext): Promise<string> {
+  const projectId = c.req.query("projectId");
+  if (!projectId) return ctx.projectRoot;
+  const project = await requireProjectById(ctx, projectId);
+  return project.rootPath;
 }
 
 export function registerProviderRoutes(app: Hono, ctx: RouteContext): void {
-  app.get("/api/providers", (c) => {
-    const statuses = listProviderKeyStatus({
-      projectRoot: ctx.projectRoot,
-      env: ctx.env,
-      homeDir: ctx.homeDir,
-    });
-    const providers: ProviderInfo[] = statuses.map((status) => {
-      const spec = PROVIDER_SPECS[status.provider];
-      return {
-        id: status.provider,
-        envKey: status.envKey,
-        configured: status.configured,
-        source: status.source,
-        masked: status.masked,
-        defaultModels: spec.defaultModels,
-      };
-    });
-    return c.json({ providers });
+  app.get("/api/providers", (c) => c.json({ providers: listProviders(ctx) }));
+
+  app.post("/api/providers/custom", async (c) => {
+    const body = await parseJsonBody(c, customProviderInputSchema);
+    addCustomProvider(ctx.homeDir, body);
+    const providers = listProviders(ctx);
+    const provider = providers.find((item) => item.id === body.id);
+    if (!provider) {
+      throw new EkaError("VALIDATION_ERROR", `Could not create provider ${body.id}`);
+    }
+    return c.json({ provider, providers }, 201);
+  });
+
+  app.put("/api/providers/custom/:id", async (c) => {
+    const id = c.req.param("id");
+    const body = await parseJsonBody(c, customProviderInputSchema);
+    updateCustomProvider(ctx.homeDir, id, body);
+    const providers = listProviders(ctx);
+    const provider = providers.find((item) => item.id === id);
+    if (!provider) {
+      throw new EkaError("NOT_FOUND", `Unknown provider "${id}"`);
+    }
+    return c.json({ provider, providers });
+  });
+
+  app.delete("/api/providers/custom/:id", (c) => {
+    const id = c.req.param("id");
+    const removed = removeCustomProvider(ctx.homeDir, id);
+    if (!removed) {
+      throw new EkaError("NOT_FOUND", `Unknown provider "${id}"`, {
+        remediation: "List providers with GET /api/providers.",
+      });
+    }
+    return c.json({ removed: true, providers: listProviders(ctx) });
+  });
+
+  app.put("/api/providers/:id/key", async (c) => {
+    const id = c.req.param("id");
+    const body = await parseJsonBody(c, setProviderKeyRequestSchema);
+    const projectRoot = await resolveProjectRoot(c, ctx);
+    setProviderKey(id, body.key, { projectRoot, homeDir: ctx.homeDir });
+    const providers = listProviders(ctx);
+    const provider = providers.find((item) => item.id === id);
+    if (!provider) {
+      throw new EkaError("NOT_FOUND", `Unknown provider "${id}"`);
+    }
+    return c.json({ provider, providers });
+  });
+
+  app.delete("/api/providers/:id/key", async (c) => {
+    const id = c.req.param("id");
+    const projectRoot = await resolveProjectRoot(c, ctx);
+    const removed = removeProviderKey(id, { projectRoot, homeDir: ctx.homeDir });
+    return c.json({ removed, providers: listProviders(ctx) });
   });
 
   app.post("/api/providers/:id/test", async (c) => {
-    const rawId = c.req.param("id");
-    if (!isProviderId(rawId)) {
-      throw new EkaError("NOT_FOUND", `Unknown provider ${rawId}`, {
-        details: { supportedProviders: Object.keys(PROVIDER_SPECS) },
-        remediation: `Use one of: ${Object.keys(PROVIDER_SPECS).join(", ")}.`,
+    const providerId = c.req.param("id");
+    const spec = getProviderSpec(providerId, ctx.homeDir);
+    if (!spec) {
+      const supported = Object.keys(getProviderSpecs(ctx.homeDir));
+      throw new EkaError("NOT_FOUND", `Unknown provider ${providerId}`, {
+        details: { supportedProviders: supported },
+        remediation: `Use one of: ${supported.join(", ")}.`,
       });
     }
-    const provider = rawId;
-    const spec = PROVIDER_SPECS[provider];
-    const resolved = resolveApiKey(provider, {
-      projectRoot: ctx.projectRoot,
+    const projectRoot = await resolveProjectRoot(c, ctx);
+    const resolved = resolveApiKey(providerId, {
+      projectRoot,
       env: ctx.env,
       homeDir: ctx.homeDir,
     });
 
     if (spec.keyRequired && (resolved.key === null || resolved.key.length === 0)) {
-      throw new EkaError("AUTH_MISSING_KEY", `Missing API key for ${provider}`, {
-        remediation: `Set it with \`eka config set-key ${provider}\` or export ${spec.envKey}.`,
+      throw new EkaError("AUTH_MISSING_KEY", `Missing API key for ${providerId}`, {
+        remediation: `Set it with \`eka config set-key ${providerId}\` or export ${spec.envKey}.`,
       });
     }
 
-    const probe = buildProviderProbe(provider, resolved.key, ctx.env);
+    const probe = buildProviderProbe(spec, resolved.key, ctx.env);
     const fetchImpl = ctx.fetchImpl ?? fetch;
     let response: Response;
     try {
@@ -129,9 +212,9 @@ export function registerProviderRoutes(app: Hono, ctx: RouteContext): void {
             : error.message
           : String(error);
       const message = resolved.key ? redactSecret(rawMessage, resolved.key) : rawMessage;
-      throw new EkaError("LLM_REQUEST_FAILED", message || `Could not reach ${provider}`, {
+      throw new EkaError("LLM_REQUEST_FAILED", message || `Could not reach ${providerId}`, {
         details: {
-          provider,
+          provider: providerId,
           masked: resolved.key ? maskSecret(resolved.key) : null,
         },
         remediation: `Check that ${probe.url} is reachable and retry.`,
@@ -154,13 +237,13 @@ export function registerProviderRoutes(app: Hono, ctx: RouteContext): void {
       throw new EkaError("LLM_REQUEST_FAILED", maskedMessage.slice(0, 1000), {
         details: {
           status: response.status,
-          provider,
+          provider: providerId,
           masked: resolved.key ? maskSecret(resolved.key) : null,
         },
-        remediation: `Verify the ${provider} API key with \`eka config set-key ${provider}\` and retry.`,
+        remediation: `Verify the ${providerId} API key with \`eka config set-key ${providerId}\` and retry.`,
       });
     }
 
-    return c.json({ ok: true, provider, source: resolved.source });
+    return c.json({ ok: true, provider: providerId, source: resolved.source });
   });
 }

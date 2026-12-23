@@ -1,4 +1,4 @@
-import { readProjectConfig, writeProjectConfig } from "@ekatools/core";
+import { readProjectConfig, updateProject, writeProjectConfig } from "@ekatools/core";
 import {
   type ProjectConfig,
   projectConfigSchema,
@@ -8,7 +8,7 @@ import {
 import type { Hono } from "hono";
 import { validationError } from "../middleware/errors";
 import type { RouteContext } from "./context";
-import { formatZodIssues, parseJsonBody } from "./helpers";
+import { formatZodIssues, parseJsonBody, requireProjectById } from "./helpers";
 
 function mergeDefined<T extends object>(base: T, patch: Partial<T> | undefined): T {
   if (!patch) return base;
@@ -36,6 +36,15 @@ function mergeConfig(current: ProjectConfig, patch: UpdateConfigRequest): unknow
   };
 }
 
+function parseMergedConfig(rootPath: string, patch: UpdateConfigRequest): ProjectConfig {
+  const current = readProjectConfig(rootPath);
+  const parsed = projectConfigSchema.safeParse(mergeConfig(current, patch));
+  if (!parsed.success) {
+    throw validationError("Invalid project configuration", formatZodIssues(parsed.error.issues));
+  }
+  return parsed.data;
+}
+
 export function registerConfigRoutes(app: Hono, ctx: RouteContext): void {
   app.get("/api/config", (c) => {
     const config = readProjectConfig(ctx.projectRoot);
@@ -44,12 +53,39 @@ export function registerConfigRoutes(app: Hono, ctx: RouteContext): void {
 
   app.put("/api/config", async (c) => {
     const body = await parseJsonBody(c, updateConfigRequestSchema);
-    const current = readProjectConfig(ctx.projectRoot);
-    const parsed = projectConfigSchema.safeParse(mergeConfig(current, body));
-    if (!parsed.success) {
-      throw validationError("Invalid project configuration", formatZodIssues(parsed.error.issues));
+    const config = parseMergedConfig(ctx.projectRoot, body);
+    writeProjectConfig(ctx.projectRoot, config);
+    return c.json({ config });
+  });
+
+  app.get("/api/projects/:id/config", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    const config = readProjectConfig(project.rootPath);
+    return c.json({ config });
+  });
+
+  app.put("/api/projects/:id/config", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    const body = await parseJsonBody(c, updateConfigRequestSchema);
+    const config = parseMergedConfig(project.rootPath, body);
+    writeProjectConfig(project.rootPath, config);
+
+    const updated = await updateProject(ctx.db, project.id, {
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.baseBranch !== undefined ? { baseBranch: body.baseBranch } : {}),
+      ...(body.outputLanguage !== undefined
+        ? {
+            outputLanguage:
+              body.outputLanguage === "auto" ? project.outputLanguage : body.outputLanguage,
+          }
+        : {}),
+      ...(body.model !== undefined
+        ? { modelDefault: config.model.planner ?? config.model.executor }
+        : {}),
+    });
+    if (!updated) {
+      throw validationError("Project could not be updated", ["(root): project no longer exists"]);
     }
-    writeProjectConfig(ctx.projectRoot, parsed.data);
-    return c.json({ config: parsed.data });
+    return c.json({ config });
   });
 }

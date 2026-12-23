@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   type ArtifactDto,
@@ -12,7 +13,7 @@ import {
   type TasksArtifact,
   tasksArtifactSchema,
 } from "@ekatools/shared";
-import { PROVIDER_SPECS, type ProviderId, resolveApiKey } from "../config/secrets";
+import { getProviderSpecs, resolveApiKey } from "../config/secrets";
 import { getArtifactByKind } from "../db/repositories/artifacts";
 import { listTasks } from "../db/repositories/tasks";
 import { openProject } from "../projects/config";
@@ -67,9 +68,10 @@ function collectKnownSecrets(
   opts: { env?: Record<string, string | undefined>; homeDir?: string },
 ): string[] {
   const secrets = new Set<string>();
-  for (const provider of Object.keys(PROVIDER_SPECS) as ProviderId[]) {
-    const spec = PROVIDER_SPECS[provider];
+  const specs = getProviderSpecs(opts.homeDir ?? homedir());
+  for (const spec of Object.values(specs)) {
     if (!spec.keyRequired) continue;
+    const provider = spec.id;
     const { key } = resolveApiKey(provider, {
       projectRoot,
       env: opts.env,

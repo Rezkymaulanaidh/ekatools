@@ -1,7 +1,7 @@
 import { isCancel, password } from "@clack/prompts";
 import {
+  getProviderSpecs,
   listProviderKeyStatus,
-  PROVIDER_SPECS,
   type ProviderId,
   readProjectConfig,
   removeProviderKey,
@@ -14,15 +14,12 @@ import type { CliContext } from "../context";
 import { writeHuman, writeJson } from "../context";
 import { formatProviderStatusHuman } from "../render/output";
 
-function isProviderId(value: string): value is ProviderId {
-  return value in PROVIDER_SPECS;
-}
-
-function requireProvider(raw: string): ProviderId {
-  if (!isProviderId(raw)) {
+function requireProvider(raw: string, homeDir: string): ProviderId {
+  const specs = getProviderSpecs(homeDir);
+  if (!(raw in specs)) {
     throw new EkaError("VALIDATION_ERROR", `Unknown provider "${raw}"`, {
-      details: { supportedProviders: Object.keys(PROVIDER_SPECS) },
-      remediation: `Supported providers: ${Object.keys(PROVIDER_SPECS).join(", ")}.`,
+      details: { supportedProviders: Object.keys(specs) },
+      remediation: `Supported providers: ${Object.keys(specs).join(", ")}.`,
     });
   }
   return raw;
@@ -170,10 +167,13 @@ export function registerConfigCommand(program: Command, ctx: CliContext): void {
     .command("set-key <provider> [key]")
     .description("Store a provider API key in .ekatools/.env.local")
     .action(async (providerArg: string, keyArg: string | undefined) => {
-      const provider = requireProvider(providerArg);
+      const provider = requireProvider(providerArg, ctx.io.homeDir);
       readProjectConfig(ctx.io.cwd);
       const key = await resolveKeyInput(provider, keyArg, ctx);
-      const result = setProviderKey(provider, key, { projectRoot: ctx.io.cwd });
+      const result = setProviderKey(provider, key, {
+        projectRoot: ctx.io.cwd,
+        homeDir: ctx.io.homeDir,
+      });
       if (ctx.json) {
         writeJson(ctx, { provider, masked: result.masked });
       } else {
@@ -185,9 +185,12 @@ export function registerConfigCommand(program: Command, ctx: CliContext): void {
     .command("remove-key <provider>")
     .description("Remove a stored provider API key from .ekatools/.env.local")
     .action((providerArg: string) => {
-      const provider = requireProvider(providerArg);
+      const provider = requireProvider(providerArg, ctx.io.homeDir);
       readProjectConfig(ctx.io.cwd);
-      const removed = removeProviderKey(provider, { projectRoot: ctx.io.cwd });
+      const removed = removeProviderKey(provider, {
+        projectRoot: ctx.io.cwd,
+        homeDir: ctx.io.homeDir,
+      });
       if (ctx.json) {
         writeJson(ctx, { provider, removed });
       } else {
