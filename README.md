@@ -1,15 +1,16 @@
 # ekatools
 
 [![CI](https://github.com/Rezkymaulanaidh/ekatools/actions/workflows/ci.yml/badge.svg)](https://github.com/Rezkymaulanaidh/ekatools/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Rezkymaulanaidh/ekatools?include_prereleases&label=release)](https://github.com/Rezkymaulanaidh/ekatools/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Bun](https://img.shields.io/badge/Bun-1.5.0-black?logo=bun&logoColor=white)](https://bun.sh)
 
-ekatools is a local-first build studio that turns an idea into a versioned plan
-(PRD, stack decision, task graph), executes each task with an agent in an
-isolated git worktree, and walks you through diff review, live preview, and
-deploy. Everything is stored under `.ekatools/` in your project: there is no
-account, no telemetry, and no cloud component. The only network calls are the
-model and deploy providers you configure with your own keys.
+**Local-first, BYOK AI build studio and CLI.** ekatools turns an idea into a
+versioned plan (PRD, stack decision, task graph), executes each task with an
+agent in an isolated git worktree, and walks you through diff review, live
+preview, and deploy. Everything is stored under `.ekatools/` in your project:
+there is no account, no telemetry, and no cloud component. The only network
+calls are the model and deploy providers you configure with your own keys.
 
 ```text
 idea → plan → build → review → preview → deploy → repeat
@@ -18,6 +19,19 @@ idea → plan → build → review → preview → deploy → repeat
 The full loop is implemented in the `0.2.0` beta: built-in agent and external
 adapters, per-hunk approval, loopback-only studio UI, previews, and deploys to
 Vercel, Netlify, and Cloudflare Pages.
+
+## Why ekatools
+
+- **Bring your own key or local model.** Use OpenAI, Anthropic, Google,
+  OpenRouter, Groq, Mistral, Ollama, or any custom OpenAI-compatible endpoint;
+  keys stay on your machine.
+- **Isolated by default.** Each task runs in its own git worktree and branch,
+  so experiments stay off your working tree until you approve them.
+- **You stay in control.** Review diffs per hunk, choose merge strategies, and
+  enforce command allow/deny/confirm policy before the agent acts.
+- **One inspectable workspace.** Plans, runs, previews, deploys, and settings
+  are files and SQLite state under `.ekatools/`, editable from the CLI or the
+  local web studio.
 
 ## Web control panel
 

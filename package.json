@@ -2,8 +2,26 @@
   "name": "ekatools",
   "version": "0.2.0",
   "private": true,
+  "description": "Local-first, BYOK AI build studio and CLI: plan, build in isolated git worktrees, review, preview, and deploy.",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rezkymaulanaidh/ekatools.git"
+  },
+  "keywords": [
+    "ai",
+    "ai-agents",
+    "ai-coding",
+    "bun",
+    "byok",
+    "cli",
+    "developer-tools",
+    "git-worktrees",
+    "local-first",
+    "sqlite",
+    "typescript"
+  ],
   "workspaces": [
     "packages/*"
   ],
