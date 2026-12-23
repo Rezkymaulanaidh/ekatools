@@ -116,6 +116,12 @@ like one the model invented, and the denial is logged. There is no
 content-based "injection detector"; the enforcement is behavioral (the
 policy), not textual.
 
+## Reporting a vulnerability
+
+See [.github/SECURITY.md](../.github/SECURITY.md) for private reporting
+instructions. Do not disclose suspected vulnerabilities in a public issue
+before a fix is available.
+
 ## Limitations
 
 - **Adapter isolation is not a sandbox.** External CLIs run through adapters

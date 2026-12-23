@@ -21,8 +21,9 @@ Release; the tag must match the root `package.json` version.
 
 Dependabot opens weekly grouped pull requests for Bun dependencies and GitHub
 Actions versions. Patch and minor updates are auto-merged with squash once
-required checks pass (enable **Allow auto-merge** and branch protection in
-repository settings); major updates stay manual.
+required checks pass (enable **Allow auto-merge**, branch protection, and the
+Actions policy allowing `pull_request_target` in repository settings); major
+updates are ignored by Dependabot and handled deliberately.
 
 ## Development workflow
 

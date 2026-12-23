@@ -13,6 +13,14 @@ All notable changes to ekatools are documented here. Versions follow semver;
   automation details, project layout, and development commands.
 - Aligned the documented Bun requirement to 1.5.0 in the doctor command,
   quickstart, and CLI reference.
+- Upgraded the web build from Vite 5.4.21 to Vite 6.4.6 (fixes the critical
+  `__vite-browser-external` RCE advisory GHSA-p4f5-76q4-ffq7 and other vite
+  advisories); the preview test fixture also moved to vite 6.4.6 so its
+  HMR/preview tests run in CI instead of being skipped.
+- Documented the actual automation in the release checklist: hosted tag run
+  evidence for v0.1.0, release assets, Linux x64 binary install test, and the
+  measured coverage floors (lines 90.67%, statements 88.33%, functions 88.71%,
+  branches 73.57%).
 
 ### CI
 
@@ -26,6 +34,14 @@ All notable changes to ekatools are documented here. Versions follow semver;
 
 ### Fixed
 
+- GitHub Actions pinned to current majors (`actions/checkout@v7`,
+  `actions/upload-artifact@v7`, `actions/download-artifact@v8`,
+  `dependabot/fetch-metadata@v3`) and Dependabot ignores semver-major
+  dependency updates, so major bumps are handled deliberately.
+- Dependabot auto-merge is idempotent and, after a merged dependency pull
+  request, re-triggers CI on `main` so protected-branch checks run against the
+  updated lockfile; the release job checks out the repository before
+  publishing.
 - Server shares one SQLite connection with the preview manager and starter, and
   closes it once on shutdown.
 - Run routes scope every read/write to the active project, update run and task
@@ -113,6 +129,8 @@ telemetry, no account, no cloud component.
 - Windows native is not supported; use WSL.
 - Rollback is P1: it uses the provider API and has only been tested against
   stub CLIs, not real provider accounts.
+- Cloudflare Pages is P1 per plan.md §8: the adapter is shipped and tested
+  against stub CLIs, but is less tested than Vercel and Netlify.
 - Desktop notifications (F-29) are not implemented.
 
 ### Migration notes
@@ -127,7 +145,8 @@ telemetry, no account, no cloud component.
 
 ### Release communication
 
-- Demo: see the "60-second demo" section in `README.md`.
+- Demo: run `eka init`, `eka plan`, `eka build T-01`, `eka review T-01`,
+  `eka preview start --task T-01`, and `eka open` in an existing project; see
+  the Quickstart in `README.md`.
 - Full acceptance evidence: `docs/release-checklist.md`.
-- License: ekatools Source-Available License v1.0 (Free to Use, Not for Sale).
-  See `LICENSE` and `docs/license-faq.md`.
+- License: MIT. See `LICENSE` and `docs/license-faq.md`.

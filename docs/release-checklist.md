@@ -3,7 +3,7 @@
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
-the repo root before tagging `v0.1.0`.
+the repo root before tagging any release.
 
 ## Automated gates
 
@@ -12,26 +12,26 @@ the repo root before tagging `v0.1.0`.
 | Lint (Biome) | `bun run lint` | PASS (2026-12-23; 0 errors, 9 pre-existing warnings) |
 | Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-23) |
 | Test suite | `bun run test` | PASS (2026-12-23): 101 files / 966 tests |
-| Build (web + binary) | `bun run build` | PASS (2026-12-23) |
+| Build (web + binary) | `bun run build` | PASS (2026-12-23; binary ~157 MB) |
 | Performance budgets | `bun run bench` | PASS on all non-advisory budgets (isolated run, 2026-12-23) |
-| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | Automates Linux x64/arm64 and macOS arm64/x64 cross-builds with checksums and GitHub Release publishing; cross-compile verified locally, first hosted tag run pending |
+| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-23, hosted tag run `51290688672`): 9 assets published to [v0.1.0](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.1.0) — `eka-{linux,darwin}-{x64,arm64}`, per-file `.sha256`, and `SHA256SUMS`; tag `0fbdcae` == HEAD |
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-23): 35 commands in 11 files |
-| Version consistency | `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS: all 0.1.0 |
+| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS: all 0.1.0 |
 
 ## §23.6 Manual release checklist
 
 | # | Step | Evidence | Status |
 |---|---|---|---|
-| 1 | Fresh install on macOS and Linux from the built binary | `release.yml` artifacts; macOS install | **PENDING** (Linux x64 covered by CI smoke test `./dist/eka --version`; no macOS hardware in CI) |
+| 1 | Fresh install on macOS and Linux from the built binary | `release.yml` artifacts; macOS install | **PASS on Linux x64** (2026-12-23: downloaded `eka-linux-x64` from release v0.1.0, `sha256sum -c` against `SHA256SUMS`, `./eka --version` prints `0.1.0`, `eka init` creates `.ekatools/project.json` + `state.db` in a temp dir); macOS: **PENDING** (no macOS hardware in CI; binaries cross-compiled on Linux) |
 | 2 | `eka init` → `eka plan` with two providers | `packages/core/test/planning/service.test.ts` (fake LLM, schema-valid artifacts); real-provider run | **PENDING** (needs real provider keys) |
 | 3 | Build a task with the built-in loop; approve partially | `bun --bun vitest run packages/core/test/agent packages/core/test/workspace/approval.test.ts` (partial hunk approval: "applies only selected hunks with adjusted line numbers") | PASS (test-level) |
 | 4 | Build a task with at least one external adapter | `bun --bun vitest run packages/core/test/adapters` (stub binaries, normalized events, cancel within 2s); real `opencode`/`claude` run | **PENDING** (stub binaries only) |
-| 5 | Preview a task branch; confirm HMR | `bun --bun vitest run packages/core/test/preview/fixture.test.ts` (Vite fixture: ready, serves 200, upgrades HMR websocket, no orphan); `packages/server/test/preview-proxy.test.ts` | PASS (test-level) |
+| 5 | Preview a task branch; confirm HMR | `bun --bun vitest run packages/core/test/preview/fixture.test.ts` (Vite 6.4.6 fixture: ready, serves 200, upgrades HMR websocket, no orphan); `packages/server/test/preview-proxy.test.ts` | PASS (test-level, 2026-12-23) |
 | 6 | Deploy to a staging project on each provider | `bun --bun vitest run packages/core/test/deploy` (stub CLIs for all three providers); real deploy | **PENDING** (stub CLIs only; no provider accounts in CI) |
 | 7 | Verify no secret appears in logs, DB, or exports | `bun --bun vitest run packages/core/test/deploy/secrets.test.ts packages/core/test/export/secret-scan.test.ts packages/core/test/security` | PASS |
 | 8 | Run `eka doctor` on a machine with nothing installed | `bun packages/cli/src/index.ts doctor` (checks bun, git, project, provider keys, agent CLIs, deploy tokens; every failing check carries a remediation); empty-machine run | **PENDING** (needs a clean machine) |
 | 9 | Upgrade from the previous version with an existing project; migrations apply | `bun --bun vitest run packages/core/test/db/legacy-migration.test.ts` (0.0.x dev DB → latest, data preserved) | PASS (test-level); on a real 0.0.x project: **PENDING** |
-| 10 | Uninstall leaves user projects untouched | State lives entirely under `.ekatools/` in each project (`docs/concepts.md`); no global writes except `~/.config/ekatools/.env` (optional keys) and `~/.config/ekatools/key` (local env encryption). Verified by design review; binary uninstall test | **PENDING** |
+| 10 | Uninstall leaves user projects untouched | State lives entirely under `.ekatools/` in each project (`docs/concepts.md`); no global writes except `~/.config/ekatools/.env` (optional keys) and `~/.config/ekatools/key` (local env encryption). Verified by design review; binary uninstall test | **PASS (design review)**; real uninstall run: **PENDING** |
 
 ## §26 DoD — P0 acceptance (F-01..F-29)
 
@@ -61,9 +61,9 @@ test or recording proves it yet.
 | F-19 Embedded preview proxy | HMR through proxy; assets resolve; loopback only; session token required | `bun --bun vitest run packages/server/test/preview-proxy.test.ts packages/core/test/preview/fixture.test.ts` | PASS |
 | F-20 Preview before approval | Preview uses the worktree's code; dependency install explicit and logged; cleanup removes session | `bun --bun vitest run packages/core/test/preview/fixture.test.ts`; base-branch toggle: NOT SUPPORTED (see known limitations) | PASS (task worktree only) |
 | F-21 Runtime error panel | (P1, not required for 0.1.0) | — | N/A |
-| F-22 Deploy adapters | Missing/invalid token fails before build; logs stream live; failed deploys keep logs and never report success | `bun --bun vitest run packages/core/test/deploy` | PASS (Vercel, Netlify); Cloudflare P1 (works, marked in CHANGELOG) |
+| F-22 Deploy adapters | Missing/invalid token fails before build; logs stream live; failed deploys keep logs and never report success | `bun --bun vitest run packages/core/test/deploy`; `scripts/demo-deploy.sh` | PASS (Vercel, Netlify; Cloudflare P1 per plan.md §8, works against stub CLIs, less tested) |
 | F-23 Environment and secret handling | Values never printed unmasked; logs redact known secrets; deleting a var removes it from the next deploy | `bun --bun vitest run packages/core/test/deploy packages/server/test/providers.test.ts` | PASS |
-| F-24 Deployment history and rollback | (P1 per plan.md §8.4, shipped anyway) Rollback explicit and confirmed; action logged with actor and timestamp | `bun --bun vitest run packages/core/test/deploy/rollback.test.ts packages/server/test/deployments.test.ts` (§21.5: new row with `rollback_of`, original never deleted) | PASS |
+| F-24 Deployment history and rollback | (P1 per plan.md §8.4, shipped anyway) Rollback explicit and confirmed; action logged with actor and timestamp | `bun --bun vitest run packages/core/test/deploy/rollback.test.ts packages/server/test/deployments.test.ts` (§21.5: new row with `rollback_of`, original never deleted) | PASS at test level; real-provider rollback untested (see known limitations) |
 | F-25 BYOK key management | Keys never in exported artifacts or logs; invalid keys fail fast; keys removed cleanly | `bun --bun vitest run packages/core/test/config/secrets.test.ts packages/core/test/export/secret-scan.test.ts packages/cli/test/config.test.ts` | PASS |
 | F-26 Agent detection and doctor | Every failed check includes a remediation; no check sends source code anywhere | `bun --bun vitest run packages/cli/test/doctor.test.ts`; `bun packages/cli/src/index.ts doctor` | PASS |
 | F-27 CLI | Every UI action has a command; `--json` stable and documented; exit codes distinguish user vs system error | `bun --bun vitest run packages/cli`; `docs/cli.md` | PASS |
@@ -74,12 +74,12 @@ test or recording proves it yet.
 
 | Check | Evidence | Status |
 |---|---|---|
-| Coverage floors met (80/70/60) | `bun run test` (coverage thresholds in `vitest.config.ts`: lines/functions/statements 70%, branches 60%) | PASS at 70% floor; 80% core target: **PENDING** (see below) |
+| Coverage floors met (80/70/60) | `bun run test` (coverage thresholds in `vitest.config.ts`: lines/functions/statements 70%, branches 60%) | PASS at 70% floor (2026-12-23 measured: lines 90.67%, statements 88.33%, functions 88.71%, branches 73.57%); 80% core target: **PENDING** (see below) |
 | Security test suite passes | `bun --bun vitest run packages/core/test/security packages/server/test/security.test.ts` | PASS |
 | Performance budgets met | `bun run bench` | PASS (all non-advisory budgets) |
 | Quickstart completed by three external users without help | — | **PENDING** (no external users yet) |
 | LICENSE, README license section, docs/license-faq.md consistent | `LICENSE` (MIT), `README.md` §License, `docs/license-faq.md`, package manifests (`"license": "MIT"`) | PASS (manual review, 2026-12-23) |
-| Cloudflare Pages explicitly marked P1 in release notes | `CHANGELOG.md` | PASS |
+| Cloudflare Pages explicitly marked P1 in release notes | `CHANGELOG.md` known limitations; plan.md §8 Cloudflare priority P1 | PASS (CHANGELOG notes Cloudflare less tested than Vercel/Netlify) |
 
 ## Known limitations
 
@@ -104,6 +104,7 @@ test or recording proves it yet.
 
 ## Coverage note
 
-The 2026-12-23 full run passed all 101 test files / 966 tests. The CLI E2E
-flow (`bun run test:e2e`) and docs verification also pass. Re-run the automated
-gates before tagging any release.
+The 2026-12-23 full run passed all 101 test files / 966 tests (including the
+Vite 6.4.6 preview fixture, previously skipped when fixture dependencies were
+absent). The CLI E2E flow (`bun run test:e2e`) and docs verification also
+pass. Re-run the automated gates before tagging any release.

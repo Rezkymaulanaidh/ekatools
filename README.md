@@ -55,6 +55,25 @@ workspace binary or use an alias:
 alias eka="bun /path/to/ekatools/packages/cli/src/index.ts"
 ```
 
+### Download a prebuilt release binary
+
+No Bun install needed for the standalone binary. Grab the build for your
+platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.1.0)
+(0.1.0 is a prerelease, so `/releases/latest` will 404), verify it against
+`SHA256SUMS`, and run it:
+
+```bash
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.1.0/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.1.0/SHA256SUMS
+sha256sum --ignore-missing SHA256SUMS
+chmod +x eka
+./eka --version
+```
+
+Supported builds: `eka-linux-x64`, `eka-linux-arm64`, `eka-darwin-arm64`,
+`eka-darwin-x64` (macOS binaries are cross-compiled on Linux; report anything
+that does not run). Windows needs WSL.
+
 ## Quickstart
 
 ```bash
@@ -108,8 +127,8 @@ repository secrets are required; workflows use the built-in `GITHUB_TOKEN`.
 |---|---|---|
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push to `main`, pull requests, manual | Runs lint, typecheck, full test suite, docs-command verification, CLI E2E flow, and bench; builds web + binary and uploads `dist/eka` as a workflow artifact. |
 | [`.github/workflows/release.yml`](.github/workflows/release.yml) | Tags matching `v*`, manual | Verifies the tag matches `package.json`, runs checks, cross-compiles `eka` for Linux x64/arm64 and macOS arm64/x64, attaches per-file SHA-256 checksums, and creates (or updates) a GitHub Release with a combined `SHA256SUMS`. Manual runs build artifacts without publishing. |
-| [`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml) | Dependabot pull requests | Enables squash auto-merge for patch and minor updates once required checks pass. Major updates stay manual. |
-| [`.github/dependabot.yml`](.github/dependabot.yml) | Weekly schedule | Opens grouped pull requests for Bun dependencies and GitHub Actions versions. |
+| [`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml) | Dependabot pull requests | Enables squash auto-merge for patch and minor updates once required checks pass, then triggers CI on `main` so the protected branch runs against the merged lockfile. Major updates stay manual. |
+| [`.github/dependabot.yml`](.github/dependabot.yml) | Weekly schedule | Opens grouped pull requests for Bun dependencies (root and the preview fixture) and GitHub Actions versions. |
 
 ### Auto build
 
@@ -117,7 +136,9 @@ Every push to `main`, every pull request, and manual runs execute CI. The
 `build` job downloads dependencies from the lockfile, builds the web studio
 and the `eka` binary, smoke-tests `./dist/eka --version`, and uploads the
 binary artifact to the workflow run. The `bench` job checks the local
-performance budgets.
+performance budgets. Because auto-merged dependency pull requests are merged
+by `GITHUB_TOKEN` (which does not create a new `push` workflow run),
+`dependabot-auto-merge.yml` dispatches CI on `main` once the merge completes.
 
 ### Release
 
@@ -147,6 +168,19 @@ squash when required checks pass on protected `main` (lint/types/tests/docs,
 CLI E2E, performance budgets, and auto build). The workflow depends on
 **Allow auto-merge** being enabled in repository settings and on the Actions
 policy allowing the `pull_request_target` event.
+
+## Known limitations
+
+- The compiled binary is ~157 MB (Bun compile baseline), above the 60 MB
+  target; run from source with Bun if size matters.
+- Windows native is not supported; use WSL ([docs/troubleshooting.md](docs/troubleshooting.md)).
+- External agent adapters are not a sandbox: they run with your full user
+  privileges ([docs/security.md](docs/security.md)).
+- Previews run from a task worktree only; the base-branch preview toggle is a
+  disabled placeholder.
+- Rollback and Cloudflare Pages are shipped but less tested than
+  Vercel/Netlify (no real provider accounts in CI).
+- Desktop notifications are not implemented.
 
 ## Project structure
 

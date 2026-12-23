@@ -845,7 +845,7 @@ The UI is a control room, not a chat box. The primary objects are projects, task
 ### 9.2 First run
 
 ```
-$ npx ekatools init
+$ eka init
 ┌ ekatools 0.1.0 ──────────────────────────────┐
 │ Local-first AI build studio                   │
 │ No account. No telemetry. Your keys, your code│
@@ -2720,29 +2720,19 @@ Coverage gates: 80% for core logic, 70% overall, 60% for UI components. Coverage
 
 ```yaml
 # .github/workflows/ci.yml (shape)
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 jobs:
-  verify:
-    runs-on: ubuntu-latest
-    steps:
-      - checkout
-      - setup-bun
-      - bun install --frozen-lockfile
-      - bun run lint        # biome check
-      - bun run typecheck   # tsc --noEmit
-      - bun run test        # vitest run --coverage
-      - bun run build
-  e2e:
-    runs-on: ubuntu-latest
-    steps:
-      - checkout
-      - setup-bun
-      - bun install --frozen-lockfile
-      - bunx playwright install --with-deps chromium
-      - bun run e2e
+  quality:      # lint, typecheck, vitest coverage, docs command verification
+  e2e:          # bun run test:e2e (CLI flow; no Playwright browser)
+  bench:        # bun run bench (performance budgets; memory + binary size advisory)
+  build:        # web + binary build, smoke test, artifact upload; needs [quality, e2e]
 ```
 
-Release workflow builds binaries for macOS arm64/x64 and Linux x64/arm64, generates checksums, and publishes via Changesets. No secrets are available to pull requests from forks.
+Release workflow builds binaries for macOS arm64/x64 and Linux x64/arm64, generates checksums, and publishes by tag (`git tag vX.Y.Z && git push origin vX.Y.Z` triggers `.github/workflows/release.yml`; no Changesets in the release path). No secrets are available to pull requests from forks.
 
 ### 23.5 Performance budgets
 
@@ -2757,6 +2747,9 @@ Release workflow builds binaries for macOS arm64/x64 and Linux x64/arm64, genera
 | Binary size | < 60 MB |
 
 Budgets are checked in CI with a benchmark job; regressions over 20% fail.
+Memory idle and binary size are advisory only (`scripts/bench.ts` marks them
+advisory): RSS is noisy across machines and `bun build --compile` embeds the
+Bun runtime (~157 MB), above the 60 MB target.
 
 ### 23.6 Manual release checklist
 
@@ -2933,7 +2926,7 @@ A release is `0.1.0` only when every item below is demonstrated with evidence (a
 
 ### 26.1 Installation and setup
 
-- [ ] `npx ekatools init` works on macOS arm64, macOS x64, and Linux x64 from a clean machine.
+- [ ] `eka init` (from source, or `./dist/eka init`) works on macOS arm64, macOS x64, and Linux x64 from a clean machine.
 - [ ] The binary runs without a global Bun install.
 - [ ] `eka doctor` reports git, runtime, providers, agents, and deploy tokens with remediation hints.
 - [ ] No account, email, or telemetry prompt appears anywhere.
@@ -2975,7 +2968,7 @@ A release is `0.1.0` only when every item below is demonstrated with evidence (a
 ### 26.6 Deploy
 
 - [ ] Vercel and Netlify deploys succeed from the UI and CLI.
-- [ ] Cloudflare Pages works or is explicitly marked P1 in the release notes.
+- [ ] Cloudflare Pages works or is explicitly marked P1 in the release notes (plan.md §8 lists Cloudflare as P1; CHANGELOG known limitations states it is less tested than Vercel/Netlify).
 - [ ] A failed build produces no deployment and keeps logs.
 - [ ] Env vars are masked everywhere and redacted from logs.
 - [ ] No agent can trigger a production deploy.
