@@ -3,6 +3,7 @@ name: Dependabot auto-merge
 on: pull_request_target
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -13,7 +14,7 @@ jobs:
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.repository == github.event.pull_request.head.repo.full_name
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Fetch Dependabot metadata
         id: metadata
@@ -21,6 +22,7 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Enable auto-merge
+        id: enable
         if: >-
           steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
           steps.metadata.outputs.update-type == 'version-update:semver-minor'
@@ -28,8 +30,34 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: |
-          if gh pr merge --auto --squash "$PR_URL"; then
+          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+            echo "Auto-merge is already enabled for $PR_URL"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif gh pr merge --auto --squash "$PR_URL"; then
             echo "Enabled auto-merge for $PR_URL"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Auto-merge is unavailable; enable 'Allow auto-merge' in repository settings."
           fi
+      - name: Trigger CI on main after merge
+        if: steps.enable.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          attempt=0
+          while [ "$attempt" -lt 60 ]; do
+            attempt=$((attempt + 1))
+            state=$(gh pr view "$PR_URL" --json state --jq .state)
+            if [ "$state" = "MERGED" ]; then
+              gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
+              echo "Triggered CI on main after $PR_URL merged"
+              exit 0
+            fi
+            if [ "$state" = "CLOSED" ]; then
+              echo "PR closed without merging; skipping main CI"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::notice::PR was not merged within 10 minutes; skipping main CI trigger."
