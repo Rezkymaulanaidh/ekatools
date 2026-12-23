@@ -11,6 +11,19 @@ Thanks for helping make ekatools better. Issues and discussions live on GitHub; 
 - Keep docs in sync with the CLI: `bun scripts/verify-docs.ts` checks documented commands against the real command tree.
 - Do not commit secrets, real tokens or personal data. Use fixtures and masked values in screenshots.
 
+## GitHub Actions and automation
+
+Pull requests run the full CI workflow: lint, typecheck, the test suite, docs
+verification, the CLI E2E flow, a web + binary build with artifact upload, and
+the performance bench. Tags matching `v*` run the release workflow, which
+cross-compiles binaries, generates SHA-256 checksums, and publishes a GitHub
+Release; the tag must match the root `package.json` version.
+
+Dependabot opens weekly grouped pull requests for Bun dependencies and GitHub
+Actions versions. Patch and minor updates are auto-merged with squash once
+required checks pass (enable **Allow auto-merge** and branch protection in
+repository settings); major updates stay manual.
+
 ## Development workflow
 
 ```bash
@@ -32,7 +45,7 @@ Use conventional commit messages (`feat(core): ...`, `fix(server): ...`, `docs: 
 git commit -s -m "fix(server): scope runs to the active project"
 ```
 
-There is no CLA that reassigns copyright beyond the project license. By contributing you agree your changes are licensed under the ekatools Source-Available License v1.0.
+There is no CLA that reassigns copyright beyond the project license. By contributing you agree your changes are licensed under the MIT License (see `LICENSE`).
 
 ## Pull requests
 

@@ -1,5 +1,5 @@
 name: License question
-description: Ask a question about the ekatools Source-Available License.
+description: Ask a question about the ekatools MIT License.
 labels: [license]
 body:
   - type: textarea

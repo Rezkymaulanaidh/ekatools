@@ -2,7 +2,7 @@
 
 From an empty folder to a reviewed code change in about 15 minutes. Every command below exists in the `eka` CLI and is checked in CI by `scripts/verify-docs.ts`.
 
-Prerequisites: [Bun](https://bun.sh) 1.2 or newer and Git 2.30 or newer.
+Prerequisites: [Bun](https://bun.sh) 1.5.0 or newer and Git 2.30 or newer.
 
 ## 1. Install
 

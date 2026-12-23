@@ -9,13 +9,13 @@ the repo root before tagging `v0.1.0`.
 
 | Check | Evidence | Status |
 |---|---|---|
-| Lint (Biome) | `bun run lint` | PASS (2026-12-22) |
-| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-22) |
-| Test suite | `bun run test` | NOT GREEN (2026-12-22): 950/958 pass, 8 failures in files owned by other Phase 7 tasks — see coverage note below |
-| Build (web + binary) | `bun run build` | PASS (2026-12-22) |
-| Performance budgets | `bun run bench` | PASS on all non-advisory budgets (2026-12-22) |
-| Release binaries | `.github/workflows/release.yml` (tag push `v*`) | PASS on linux-x64; other targets matrix-ready, untested in CI (PENDING) |
-| Docs commands | `bun scripts/verify-docs.ts` | KNOWN ISSUE: 35 "unknown command" violations caused by the registry not reading lazily imported command modules (`import("./commands/...")` in `packages/cli/src/index.ts`); commands exist in `eka help` and are verified by the CLI test suite instead. Fix tracked separately. |
+| Lint (Biome) | `bun run lint` | PASS (2026-12-23; 0 errors, 9 pre-existing warnings) |
+| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-23) |
+| Test suite | `bun run test` | PASS (2026-12-23): 101 files / 966 tests |
+| Build (web + binary) | `bun run build` | PASS (2026-12-23) |
+| Performance budgets | `bun run bench` | PASS on all non-advisory budgets (isolated run, 2026-12-23) |
+| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | Automates Linux x64/arm64 and macOS arm64/x64 cross-builds with checksums and GitHub Release publishing; cross-compile verified locally, first hosted tag run pending |
+| Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-23): 35 commands in 11 files |
 | Version consistency | `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS: all 0.1.0 |
 
 ## §23.6 Manual release checklist
@@ -78,7 +78,7 @@ test or recording proves it yet.
 | Security test suite passes | `bun --bun vitest run packages/core/test/security packages/server/test/security.test.ts` | PASS |
 | Performance budgets met | `bun run bench` | PASS (all non-advisory budgets) |
 | Quickstart completed by three external users without help | — | **PENDING** (no external users yet) |
-| LICENSE, README license section, docs/license-faq.md consistent | `LICENSE` (Source-Available v1.0), `README.md` §License, `docs/license-faq.md` | PASS (manual review) |
+| LICENSE, README license section, docs/license-faq.md consistent | `LICENSE` (MIT), `README.md` §License, `docs/license-faq.md`, package manifests (`"license": "MIT"`) | PASS (manual review, 2026-12-23) |
 | Cloudflare Pages explicitly marked P1 in release notes | `CHANGELOG.md` | PASS |
 
 ## Known limitations
@@ -98,13 +98,12 @@ test or recording proves it yet.
   rollback records a new deployment row with `rollback_of` (§21.5); ekatools
   never deletes a deployment. Real-provider rollback is untested.
 - **No notifications.** F-29 (desktop notifications) is P1 and not implemented.
+- **macOS binaries are cross-compiled on Linux.** The release workflow verifies
+  the Linux x64 binary with `--version`; macOS artifacts are not smoke-tested on
+  macOS runners.
 
 ## Coverage note
 
-The 2026-12-22 full run reported 950/958 passing with 8 failures, all in
-files owned by other Phase 7 tasks (graph tests in
-`packages/cli/test/graph.test.ts` + `packages/server/test/graph.test.ts`,
-Task 1; one audit-event-order assertion in
-`packages/core/test/workspace/workspace.test.ts`, pre-existing phase 2 scope).
-None are in Task 5 files. Re-run `bun run test` after those are fixed before
-tagging.
+The 2026-12-23 full run passed all 101 test files / 966 tests. The CLI E2E
+flow (`bun run test:e2e`) and docs verification also pass. Re-run the automated
+gates before tagging any release.

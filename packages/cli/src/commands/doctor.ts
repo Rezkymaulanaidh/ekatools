@@ -57,20 +57,20 @@ function atLeast(version: string, major: number, minor: number): boolean {
 
 function checkBun(): DoctorCheck {
   const version = process.versions.bun ?? Bun.version ?? "0.0.0";
-  if (atLeast(version, 1, 2)) {
+  if (atLeast(version, 1, 5)) {
     return {
       id: "bun",
       label: "Bun",
       status: "ok",
-      detail: `Bun ${version} (>= 1.2 required)`,
+      detail: `Bun ${version} (>= 1.5 required)`,
     };
   }
   return {
     id: "bun",
     label: "Bun",
     status: "fail",
-    detail: `Bun ${version} is older than 1.2`,
-    remediation: "Upgrade Bun to 1.2 or newer: bun upgrade",
+    detail: `Bun ${version} is older than 1.5`,
+    remediation: "Upgrade Bun to 1.5 or newer: bun upgrade",
   };
 }
 

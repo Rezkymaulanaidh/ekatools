@@ -1,39 +1,61 @@
 # ekatools
 
-ekatools is a local-first build studio that turns an idea into a versioned plan (PRD, stack, task graph), executes the tasks with an agent in isolated git worktrees, and walks you through review, preview, and deploy. All state lives under `.ekatools/` in your project. There is no telemetry, no account, and no cloud component: the only network calls are the model and deploy providers you configure with your own keys.
+[![CI](https://github.com/Rezkymaulanaidh/ekatools/actions/workflows/ci.yml/badge.svg)](https://github.com/Rezkymaulanaidh/ekatools/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Bun](https://img.shields.io/badge/Bun-1.5.0-black?logo=bun&logoColor=white)](https://bun.sh)
 
-The loop: `idea → plan → build → review → preview → deploy → repeat`.
+ekatools is a local-first build studio that turns an idea into a versioned plan
+(PRD, stack decision, task graph), executes each task with an agent in an
+isolated git worktree, and walks you through diff review, live preview, and
+deploy. Everything is stored under `.ekatools/` in your project: there is no
+account, no telemetry, and no cloud component. The only network calls are the
+model and deploy providers you configure with your own keys.
 
-## Status
-
-Beta, version 0.1.0. The full loop is implemented: planning, task execution with the built-in agent or external adapters (`opencode`, `claude`, `cursor-agent`, `aider`), diff review and approval, live previews, and deploys to Vercel, Netlify, and Cloudflare Pages. Expect rough edges; the [docs](docs/) cover every command and endpoint, and CI verifies them against the real CLI.
-
-## 60-second demo
-
-```bash
-git clone <repo> ekatools && cd ekatools
-bun install
-bun packages/cli/src/index.ts init --name todo-app --idea "A todo app with projects and due dates"
-bun packages/cli/src/index.ts config set-key openai
-bun packages/cli/src/index.ts plan
-bun packages/cli/src/index.ts build T-01
-bun packages/cli/src/index.ts review T-01 --approve
-bun packages/cli/src/index.ts open
+```text
+idea → plan → build → review → preview → deploy → repeat
 ```
 
-`build` creates a worktree, runs the agent, and streams events. `review` shows the diff and squash-merges the approved changes. `open` starts the studio at `http://127.0.0.1:4321`.
+The full loop is implemented in the `0.1.0` beta: built-in agent and external
+adapters, per-hunk approval, loopback-only studio UI, previews, and deploys to
+Vercel, Netlify, and Cloudflare Pages.
+
+## Requirements
+
+- [Bun](https://bun.sh) 1.5.0 or newer
+- Git 2.30 or newer
+
+Windows is not supported natively; use WSL (see
+[docs/troubleshooting.md](docs/troubleshooting.md)).
 
 ## Install
 
-Requires [Bun](https://bun.sh) 1.5.0 or newer and Git 2.30 or newer.
-
 ```bash
+git clone https://github.com/Rezkymaulanaidh/ekatools.git
+cd ekatools
 bun install
 ```
 
-Run the CLI directly (`bun packages/cli/src/index.ts <args>`) or build the `eka` binary with `bun run build`.
+Run the CLI from source:
 
-## First project
+```bash
+bun packages/cli/src/index.ts --version
+```
+
+Or build a standalone binary (also builds the web studio assets):
+
+```bash
+bun run build
+./dist/eka --version
+```
+
+The examples below use `eka`. If it is not on your `PATH`, either link the
+workspace binary or use an alias:
+
+```bash
+alias eka="bun /path/to/ekatools/packages/cli/src/index.ts"
+```
+
+## Quickstart
 
 ```bash
 eka init --name invoice-app --idea "Invoice app for freelancers"
@@ -42,23 +64,122 @@ eka config set-key openai        # BYOK: openai, anthropic, google, openrouter, 
 eka plan                         # PRD + stack + task graph, versioned
 eka board                        # task board with dependencies
 eka build T-01                   # agent run in an isolated worktree
-eka review T-01 --approve        # diff review, squash-merge, audit trail
-eka export --format markdown     # plan as Markdown docs
-eka open                         # local studio UI (loopback only)
+eka review T-01                  # inspect the diff
+eka review T-01 --approve        # squash-merge approved changes, record audit trail
+eka preview start --task T-01    # dev server proxied on loopback
+eka open                         # local studio UI at http://127.0.0.1:4321
 ```
 
-## Features
+Useful next steps:
 
-- **Planning**: PRD, stack decision, and dependency-aware tasks with stable IDs, acceptance criteria, and versioned artifacts.
-- **Execution**: built-in agent loop or external adapters, runs in isolated git worktrees, persisted event streams with resume.
-- **Policy**: allow/deny/confirm rules for agent commands, built-in dangerous-pattern denial, secret redaction.
-- **Review**: per-hunk approval, request-changes iterations, reject with cleanup, merge strategies, audit trail.
-- **Preview**: per-task dev servers proxied on loopback.
-- **Deploy**: Vercel, Netlify, Cloudflare Pages with preflight, encrypted env vars, history and rollback.
-- **Studio**: local web UI on `127.0.0.1` with a Bearer-token + CSRF API.
-- **Export**: Markdown docs or JSON bundle, scanned for secrets.
+```bash
+eka build --all --yes            # run every ready task sequentially
+eka logs T-01 --follow           # stream persisted run events
+eka export --format markdown     # export the plan as Markdown docs
+eka stats                        # local usage and funnel metrics
+```
 
-## Docs
+See [docs/quickstart.md](docs/quickstart.md) for a step-by-step walkthrough.
+
+## What it does
+
+| Area | Capabilities |
+|---|---|
+| Planning | Versioned PRD, stack decision, and dependency-aware task graph with stable IDs and acceptance criteria; edit artifacts with `eka plan edit <artifact>` and export them as Markdown or JSON. |
+| Execution | Built-in agent loop or external adapters (`opencode`, `claude`, `cursor-agent`, `aider`); every task runs in its own git worktree and branch; events are persisted and replayable. |
+| Policy | Allow/deny/confirm rules for agent commands, built-in dangerous-pattern denial, path jail, and secret redaction. |
+| Review | Per-hunk approval (`--decisions` or interactive `--interactive`), request-changes iterations, reject with cleanup, merge strategies, and an audit trail. |
+| Preview | Per-task dev servers on a free port, proxied through the studio with HTTP and WebSocket support. |
+| Deploy | Vercel, Netlify, and Cloudflare Pages with preflight checks, encrypted env vars, streamed logs, history, and rollback. |
+| Studio | Local web UI on `127.0.0.1` with a Bearer-token + CSRF protected API and SSE event streams. |
+| Maintenance | Event retention and log pruning, SQLite vacuum/export, and doctor checks with remediation hints. |
+
+State lives in `.ekatools/` (`project.json`, `state.db`, `worktrees/`,
+`previews/`, `deployments/`, `.env.local`). Provider keys stay local with
+`0600` permissions and are never sent anywhere except the provider you call.
+See [docs/security.md](docs/security.md) for the threat model.
+
+## GitHub Actions and automation
+
+The repository ships with GitHub Actions workflows and bot configuration. No
+repository secrets are required; workflows use the built-in `GITHUB_TOKEN`.
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push to `main`, pull requests, manual | Runs lint, typecheck, full test suite, docs-command verification, CLI E2E flow, and bench; builds web + binary and uploads `dist/eka` as a workflow artifact. |
+| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Tags matching `v*`, manual | Verifies the tag matches `package.json`, runs checks, cross-compiles `eka` for Linux x64/arm64 and macOS arm64/x64, attaches per-file SHA-256 checksums, and creates (or updates) a GitHub Release with a combined `SHA256SUMS`. Manual runs build artifacts without publishing. |
+| [`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml) | Dependabot pull requests | Enables squash auto-merge for patch and minor updates once required checks pass. Major updates stay manual. |
+| [`.github/dependabot.yml`](.github/dependabot.yml) | Weekly schedule | Opens grouped pull requests for Bun dependencies and GitHub Actions versions. |
+
+### Auto build
+
+Every push to `main`, every pull request, and manual runs execute CI. The
+`build` job downloads dependencies from the lockfile, builds the web studio
+and the `eka` binary, smoke-tests `./dist/eka --version`, and uploads the
+binary artifact to the workflow run. The `bench` job checks the local
+performance budgets.
+
+### Release
+
+Releases are tag-driven and automatic:
+
+```bash
+# 1. Bump the version in package.json and add a CHANGELOG entry
+# 2. Commit, then tag and push:
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The tag must equal `v` plus the root `package.json` version. The release
+workflow uploads `eka-linux-x64`, `eka-linux-arm64`, `eka-darwin-arm64`,
+`eka-darwin-x64`, per-file `.sha256` files, and `SHA256SUMS` to the GitHub
+Release for that tag. Re-running the workflow for an existing tag uploads the
+fresh assets with `--clobber`. After downloading a binary, mark it executable
+with `chmod +x eka-<platform>`.
+
+### Dependency bot
+
+Dependabot checks Bun dependencies and GitHub Actions weekly and groups minor
+and patch updates into single pull requests. Patch and minor updates are
+auto-merged with squash when required checks pass; configure branch protection
+and enable **Allow auto-merge** in repository settings for this to take effect.
+Major version updates are never auto-merged.
+
+## Project structure
+
+```text
+packages/
+  shared/   Zod schemas, DTOs, errors, RunEvent union
+  core/     SQLite schema/migrations, planning, agent loop, adapters, worktrees, preview, deploy, retention
+  server/   Hono API on loopback, auth/CSRF/origin guards, SSE, preview proxy, run registry
+  cli/      `eka` command tree and local/daemon-backed commands
+  web/      Studio UI served by the server
+e2e/        End-to-end CLI flow tests
+docs/       User and contributor documentation
+scripts/    Binary build, benchmarks, docs verification
+```
+
+## Development
+
+```bash
+bun install
+bun run lint                  # Biome check
+bun run typecheck             # strict TypeScript
+bun run test                  # Vitest with coverage thresholds
+bun run test:e2e              # CLI end-to-end flow
+bun run bench                 # local performance budgets
+bun scripts/verify-docs.ts    # docs commands vs real CLI registry
+bun run build                 # web assets + dist/eka binary
+```
+
+Run a single suite with
+`bun --bun vitest run packages/core/test/<file>.test.ts`.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
+[ROADMAP.md](ROADMAP.md) for what comes after `0.1.0`. The product plan lives
+in [plan.md](plan.md).
+
+## Documentation
 
 | Document | Contents |
 |---|---|
@@ -70,22 +191,14 @@ eka open                         # local studio UI (loopback only)
 | [Agents](docs/agents.md) | Built-in loop and external adapters |
 | [Deploy](docs/deploy.md) | Providers, env vars, rollback |
 | [Troubleshooting](docs/troubleshooting.md) | Symptoms, causes, fixes |
-| [License FAQ](docs/license-faq.md) | License questions |
 | [Security](docs/security.md) | Threat model and reporting |
-
-## Development
-
-```bash
-bun install
-bun run lint
-bun run typecheck
-bun run test
-bun run build
-bun scripts/verify-docs.ts    # validates docs commands against the CLI registry
-```
-
-See `plan.md` for the full product plan, [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules, and [ROADMAP.md](ROADMAP.md) for what comes after 0.1.0.
+| [License FAQ](docs/license-faq.md) | License questions |
+| [Release checklist](docs/release-checklist.md) | Release evidence and known limitations |
 
 ## License
 
-ekatools is source-available under the ekatools Source-Available License v1.0 (Free to Use, Not for Sale). Use it for anything, including commercial projects. Modify and self-host it freely. Do not sell it or offer it as a paid hosted service. Code and apps you build with ekatools are entirely yours. Not an OSI-approved open-source license. See [LICENSE](LICENSE) and the [License FAQ](docs/license-faq.md).
+MIT. You can use, modify, distribute, and sell ekatools, including as part of a
+commercial product or hosted service, as long as the copyright notice and
+permission notice are included. Plans, code, and other output you generate
+with ekatools are yours. See [LICENSE](LICENSE) and the
+[License FAQ](docs/license-faq.md).

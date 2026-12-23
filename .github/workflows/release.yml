@@ -1,8 +1,8 @@
 name: Release
 
-# Builds the `eka` binaries on a tag push and uploads them with SHA-256
-# checksums (plan.md §23.4). No secrets are needed for the build itself;
-# publishing is a manual step from the uploaded artifacts.
+# Tag-driven release: verifies the tag matches package.json, cross-compiles
+# `eka` binaries, uploads artifacts, and creates/updates the GitHub Release.
+# Manual runs build artifacts without publishing a release.
 
 on:
   push:
@@ -13,20 +13,40 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BUN_VERSION: "1.5.0"
+
 jobs:
   verify:
+    name: Verify release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.5.0
+          bun-version: ${{ env.BUN_VERSION }}
       - run: bun install --frozen-lockfile
+      - name: Verify tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION=$(bun -e 'console.log((await Bun.file("package.json").json()).version)')
+          if [ "v${VERSION}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version v${VERSION}"
+            exit 1
+          fi
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run test
+      - run: bun run test:e2e
+      - run: bun scripts/verify-docs.ts
 
   build:
+    name: Build ${{ matrix.artifact }}
     needs: verify
     strategy:
       fail-fast: false
@@ -34,23 +54,19 @@ jobs:
         include:
           - target: bun-linux-x64
             artifact: eka-linux-x64
-            runs-on: ubuntu-latest
-          # Matrix-ready, enabled when the release actually covers them:
-          # - target: bun-linux-arm64
-          #   artifact: eka-linux-arm64
-          #   runs-on: ubuntu-latest
-          # - target: bun-darwin-x64
-          #   artifact: eka-darwin-x64
-          #   runs-on: macos-13
-          # - target: bun-darwin-arm64
-          #   artifact: eka-darwin-arm64
-          #   runs-on: macos-14
-    runs-on: ${{ matrix.runs-on }}
+          - target: bun-linux-arm64
+            artifact: eka-linux-arm64
+          - target: bun-darwin-arm64
+            artifact: eka-darwin-arm64
+          - target: bun-darwin-x64
+            artifact: eka-darwin-x64
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.5.0
+          bun-version: ${{ env.BUN_VERSION }}
       - run: bun install --frozen-lockfile
       - name: Build web assets
         if: matrix.target == 'bun-linux-x64'
@@ -71,3 +87,50 @@ jobs:
             dist/${{ matrix.artifact }}
             dist/${{ matrix.artifact }}.sha256
           if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: [verify, build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: eka-*
+          path: dist
+          merge-multiple: true
+      - name: Build combined checksums
+        run: |
+          cd dist
+          : > SHA256SUMS
+          for file in eka-linux-x64 eka-linux-arm64 eka-darwin-arm64 eka-darwin-x64; do
+            sha256sum "$file" >> SHA256SUMS
+          done
+          cat SHA256SUMS
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" \
+              dist/eka-linux-x64 dist/eka-linux-x64.sha256 \
+              dist/eka-linux-arm64 dist/eka-linux-arm64.sha256 \
+              dist/eka-darwin-arm64 dist/eka-darwin-arm64.sha256 \
+              dist/eka-darwin-x64 dist/eka-darwin-x64.sha256 \
+              dist/SHA256SUMS \
+              --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              dist/eka-linux-x64 dist/eka-linux-x64.sha256 \
+              dist/eka-linux-arm64 dist/eka-linux-arm64.sha256 \
+              dist/eka-darwin-arm64 dist/eka-darwin-arm64.sha256 \
+              dist/eka-darwin-x64 dist/eka-darwin-x64.sha256 \
+              dist/SHA256SUMS \
+              --title "ekatools ${GITHUB_REF_NAME}" \
+              --generate-notes \
+              --verify-tag
+          fi

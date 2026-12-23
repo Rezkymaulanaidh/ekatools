@@ -5,6 +5,25 @@ All notable changes to ekatools are documented here. Versions follow semver;
 
 ## Unreleased
 
+### Changed
+
+- Relicensed ekatools under the MIT License, replacing the custom
+  source-available license; all package manifests now declare `MIT`.
+- Rewrote `README.md` with requirements, install/build paths, quickstart,
+  automation details, project layout, and development commands.
+- Aligned the documented Bun requirement to 1.5.0 in the doctor command,
+  quickstart, and CLI reference.
+
+### CI
+
+- Added an auto-build CI workflow covering lint, typecheck, tests, docs
+  verification, CLI E2E, performance budgets, and binary artifact upload.
+- Added tag-driven releases that verify the tag against `package.json`,
+  cross-compile Linux x64/arm64 and macOS arm64/x64 binaries, upload
+  checksums, and create or update the GitHub Release.
+- Added Dependabot configuration for Bun and GitHub Actions plus safe
+  auto-merge for patch and minor updates.
+
 ### Fixed
 
 - Server shares one SQLite connection with the preview manager and starter, and

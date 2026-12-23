@@ -47,7 +47,7 @@ Check runtime, project, providers, and agent CLIs.
 eka doctor
 ```
 
-Prints one line per check with status (`✓`, `!`, `✗`) and a remediation when failing. Checks: Bun >= 1.2, Git >= 2.30, project initialization, each model provider key, Ollama reachability, agent CLIs (`opencode`, `claude`, `cursor-agent`, `aider`), deploy tokens. Exits `1` when any check fails (warnings do not fail). JSON: `{ok, version, checks: [{id, label, status, detail, remediation?}]}`.
+Prints one line per check with status (`✓`, `!`, `✗`) and a remediation when failing. Checks: Bun >= 1.5, Git >= 2.30, project initialization, each model provider key, Ollama reachability, agent CLIs (`opencode`, `claude`, `cursor-agent`, `aider`), deploy tokens. Exits `1` when any check fails (warnings do not fail). JSON: `{ok, version, checks: [{id, label, status, detail, remediation?}]}`.
 
 ## eka plan
 

@@ -1,10 +1,10 @@
 # ekatools — Product & Engineering Plan
 
-**Version:** 2.0
+**Version:** 2.1
 **Status:** Planning
-**License:** ekatools Source-Available License v1.0 (Free to Use, Not for Sale)
+**License:** MIT
 **Primary language:** English
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-23
 
 ---
 
@@ -14,7 +14,7 @@
 2. [Background & Motivation](#2-background--motivation)
 3. [Target Users](#3-target-users)
 4. [Design Principles & Values](#4-design-principles--values)
-5. [License & Anti-Resale Policy](#5-license--anti-resale-policy)
+5. [License](#5-license)
 6. [Language & Localization](#6-language--localization)
 7. [Scope](#7-scope)
 8. [Product Features](#8-product-features)
@@ -74,7 +74,7 @@ Most AI coding tools start at "write code in my editor." Most product-planning t
 - **BYOK.** The user supplies their own model keys, or runs a local model through Ollama. ekatools never proxies model traffic through a vendor.
 - **Two execution engines.** A built-in agent loop (default) that works with any supported LLM, plus adapters that drive installed coding agents (OpenCode, Claude Code, Cursor Agent, Aider) as child processes.
 - **Isolation by default.** Every task runs in its own git worktree on its own branch. Nothing lands in the user's working tree without an explicit approval.
-- **Source-available, free to use, not for sale.** The user can use ekatools for anything, including commercial products. Nobody may sell ekatools itself.
+- **Open source under MIT.** The user can use ekatools for anything, including commercial products, and may modify or redistribute it under the MIT terms. See Section 5.
 
 ### What "done" looks like for v0.1.0
 
@@ -219,9 +219,9 @@ The user should always be able to answer: what is the agent doing right now, whi
 
 The execution substrate uses boring, inspectable primitives: git, child processes, a local HTTP server, SQLite, and the filesystem. Cleverness belongs in the planning and orchestration layers, not in the mechanism that touches the user's code.
 
-### 4.9 Free to use, not for sale
+### 4.9 Open source under MIT
 
-The license protects the project from being repackaged and sold. It does not restrict what the user builds with it, including commercial products. See Section 5.
+The MIT license keeps ekatools free to use, modify, and redistribute, including for commercial work and hosted services, provided the copyright and license notice are preserved. See Section 5.
 
 ### 4.10 No dark patterns
 
@@ -229,116 +229,46 @@ No trial timers, no feature gates, no upsell prompts, no "upgrade to unlock depl
 
 ---
 
-## 5. License & Anti-Resale Policy
+## 5. License
 
-### 5.1 Requirements
+### 5.1 Selected license
 
-The license must satisfy four constraints simultaneously:
+ekatools is released under the **MIT License**, an OSI-approved permissive
+open-source license. The authoritative text lives in `LICENSE`; the copyright
+line is `Copyright (c) 2026 ekatools contributors`.
 
-1. **Free to use** for any purpose, including commercial work and client projects.
-2. **Free to modify** for personal or internal organizational use.
-3. **Not for sale.** Nobody may sell ekatools, a rebranded copy, or a paid hosted service whose primary value is ekatools.
-4. **No confusion with OSI open source.** The project must not claim to be "open source" if it restricts sale.
+### 5.2 Why MIT
 
-### 5.2 Options considered
+MIT was selected to make ekatools genuinely open source: short, permissive,
+widely understood, and compatible with commercial adoption, modification,
+redistribution, and hosted offerings. Earlier drafts explored a custom
+source-available license that blocked resale; the project owner replaced it
+with MIT. MIT permits resale and paid hosting as long as the copyright notice
+and permission notice are preserved. The license does not grant trademark
+rights in the ekatools name.
 
-| License | Free use | Free modification | Blocks resale | Fits requirement 1 (commercial use by user) | Verdict |
-|---|---|---|---|---|---|
-| MIT / Apache-2.0 | Yes | Yes | No | Yes | Rejected: allows resale and paid hosting |
-| MIT + no-resale addendum | Yes | Yes | Yes | Yes | Rejected: internally contradictory, legally muddy |
-| BSL 1.1 | Yes | Yes | Yes (until change date) | Yes | Rejected: time-boxed, becomes open source, confusing for a small project |
-| SSPL | Yes | Yes | Partially | Ambiguous | Rejected: crafted for database vendors, heavy compliance language |
-| PolyForm Noncommercial 1.0 | Noncommercial only | Yes | Yes | **No** | Rejected: forbids the user's commercial use |
-| PolyForm Small Business | Conditional | Yes | Yes | Partially | Rejected: revenue thresholds, annual re-evaluation |
-| **Custom source-available license** | Yes | Yes | Yes | Yes | **Selected** |
+### 5.3 What MIT permits
 
-### 5.3 Selected license
+- Use, copy, modify, merge, publish, distribute, sublicense, and sell copies of
+  the software.
+- Use in commercial, personal, and client projects.
+- Self-host or offer hosted and managed services.
+- Output generated with ekatools (plans, code, diffs, exports) belongs to the
+  user and carries no additional license terms from ekatools.
 
-**ekatools Source-Available License v1.0 (Free to Use, Not for Sale)**
+The only condition is preserving the copyright notice and permission notice in
+copies or substantial portions of the software. The software is provided "as
+is" without warranty; see `LICENSE` for the full liability limitation.
 
-Plain-language summary:
+### 5.4 README wording
 
-- You may use ekatools for anything, including paid work and commercial products you build with it.
-- You may read, modify, and self-host the source for yourself or inside your organization.
-- You may redistribute modified versions only non-commercially and only with this license intact.
-- You may not sell ekatools, a derivative, or a hosted service whose primary value is ekatools.
-- Output you generate with ekatools (code, documents, applications) is yours. This license does not claim any rights over it.
-- The software is provided as-is, without warranty.
+> **License:** MIT. You can use, modify, distribute, and sell ekatools, including as part of a commercial product or hosted service, as long as the copyright notice and permission notice are included. Plans, code, and other output you generate with ekatools are yours. See [LICENSE](LICENSE) and the [License FAQ](docs/license-faq.md).
 
-This is **not** an OSI-approved open-source license. The README and site must say "source-available" and must not use the phrase "open source" unqualified.
+### 5.5 FAQ
 
-### 5.4 Draft LICENSE text
-
-```
-ekatools Source-Available License v1.0
-(Free to Use, Not for Sale)
-
-Copyright (c) 2026 ekatools contributors
-
-1. Definitions
-   "Software" means the ekatools source code, documentation, and bundled
-   assets distributed under this license.
-   "You" means the individual or legal entity exercising rights under this
-   license.
-   "Commercial Sale" means offering the Software, a modified version of the
-   Software, or a hosted service whose primary value is the Software, in
-   exchange for payment or other consideration.
-   "Output" means code, documents, plans, and applications generated by using
-   the Software.
-
-2. Grant of Use
-   Subject to the restrictions in Section 3, You are granted a worldwide,
-   royalty-free, non-exclusive license to:
-   (a) use the Software for any purpose, including commercial purposes;
-   (b) modify the Software for Your own use or for use within Your
-       organization;
-   (c) self-host the Software for Your own use or for use within Your
-       organization.
-
-3. Restrictions
-   (a) You may not engage in Commercial Sale of the Software or of any
-       derivative work whose primary value is the Software.
-   (b) You may not remove, obscure, or alter this license or any copyright
-       notice.
-   (c) If You redistribute the Software or a modified version, You must
-       include this license in full and must not charge for it.
-   (d) You may not use the name "ekatools" or the project's marks to imply
-       endorsement of a derivative or a paid service.
-
-4. Output Ownership
-   Output generated by You using the Software is owned by You. This license
-   imposes no restriction on Your use, licensing, or sale of Output.
-
-5. Contributions
-   By submitting a contribution, You agree to license it to the project under
-   this license.
-
-6. Termination
-   Any breach of Section 3 terminates this license automatically. Upon
-   termination, You must stop distributing the Software.
-
-7. No Warranty
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
-
-8. Limitation of Liability
-   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-   DAMAGES, OR OTHER LIABILITY ARISING FROM, OUT OF, OR IN CONNECTION WITH THE
-   SOFTWARE OR THE USE OF THE SOFTWARE.
-```
-
-### 5.5 README wording
-
-> **License:** ekatools is source-available under the ekatools Source-Available License v1.0 (Free to Use, Not for Sale). Use it for anything you want, including commercial projects. You may modify and self-host it. You may not sell it or offer it as a paid hosted service. Apps you build with ekatools are entirely yours. This is not an OSI-approved open-source license.
-
-### 5.6 Enforcement posture
-
-The project relies on license clarity, not technical enforcement. No license checks, no phone-home, no crippled builds. A short FAQ explains the boundary with examples:
-
-- Allowed: using ekatools at work, in a paid client project, to build a product you sell.
-- Allowed: forking for internal use, publishing a non-commercial fork with the license intact.
-- Not allowed: selling a "ekatools Pro" build, running a paid hosted version, bundling ekatools into a paid product as its main value.
+`docs/license-faq.md` answers common questions: commercial use, selling or
+hosting ekatools, modifying and redistributing, ownership of generated output,
+data locality, provider key storage, and trademark clarity.
 
 ---
 
@@ -821,7 +751,7 @@ Priority scale: **P0** = required for v0.1.0, **P1** = next release, **P2** = la
 - **Acceptance:** Every failed check includes a remediation command; no check sends source code anywhere.
 - **Priority:** P0
 - **Depends on:** —
-- **Example:** `eka doctor` → `✓ git 2.43  ✓ bun 1.2  ✗ OPENAI_API_KEY missing`
+- **Example:** `eka doctor` → `✓ git 2.43  ✓ bun 1.5  ✗ OPENAI_API_KEY missing`
 
 #### F-27 — CLI
 
@@ -1319,9 +1249,9 @@ Consequence: the UI must render observations generically (URL, terminal, screens
 
 | Area | Choice | Version target | Why | Alternatives rejected |
 |---|---|---|---|---|
-| Runtime | Bun | 1.2+ | Fast install, built-in SQLite, `Bun.spawn`, single binary bundling | Node 22 (slower installs, needs `better-sqlite3`), Deno (weaker ecosystem) |
+| Runtime | Bun | 1.5+ | Fast install, built-in SQLite, `Bun.spawn`, single binary bundling | Node 22 (slower installs, needs `better-sqlite3`), Deno (weaker ecosystem) |
 | Language | TypeScript (strict) | 5.6+ | Shared types across CLI, server, UI, agents | Go (weaker UI reuse), Python (weaker frontend story) |
-| Package manager | Bun workspaces | 1.2+ | One tool for install, run, test | pnpm (extra dependency) |
+| Package manager | Bun workspaces | 1.5+ | One tool for install, run, test | pnpm (extra dependency) |
 | CLI framework | Commander | 12+ | Mature, predictable help output, low overhead | Clipanion, oclif (heavier) |
 | HTTP server | Hono | 4+ | Small, fast, first-class SSE and streaming, runs on Bun | Fastify (heavier), Express (stale types) |
 | Validation | Zod | 3.23+ | Shared schemas for API, artifacts, tool calls | Valibot (smaller ecosystem) |
@@ -1378,10 +1308,12 @@ ekatools/
 ├── CHANGELOG.md
 ├── .changeset/
 ├── .github/
+│   ├── dependabot.yml
+│   ├── ISSUE_TEMPLATE/
 │   └── workflows/
 │       ├── ci.yml
 │       ├── release.yml
-│       └── e2e.yml
+│       └── dependabot-auto-merge.yml
 ├── docs/
 │   ├── architecture.md
 │   ├── cli.md
@@ -1812,7 +1744,7 @@ CREATE TABLE usage_daily (
 {
   "version": 1,
   "primary": {
-    "runtime": "bun@1.2",
+    "runtime": "bun@1.5",
     "framework": "hono@4",
     "ui": "react@18 + vite@5",
     "db": "sqlite (bun:sqlite)",
@@ -3300,6 +3232,7 @@ All commands support `--json` and `--help`. Exit codes: `0` success, `1` user er
 |---|---|
 | 1.0 | Planning-only product: PRD, stack, tasks, export. CLI-first, local-first, BYOK, source-available. |
 | 2.0 | Reframed as a build studio: added agent runtime (built-in + adapters), workspace/git isolation, diff approval, live preview, deploy, progress tracking, and visualizations. License unchanged. |
+| 2.1 | Relicensed under MIT; added GitHub Actions CI, auto build, Dependabot auto-merge, tag-driven releases, and refreshed the README. |
 
 ### Appendix I — Open questions
 
