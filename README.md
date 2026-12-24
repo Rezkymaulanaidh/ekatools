@@ -278,8 +278,6 @@ policy allowing the `pull_request_target` event.
 
 ## Known limitations
 
-- The compiled binary is ~160 MB (Bun compile baseline plus embedded web UI),
-  above the 60 MB target; run from source with Bun if size matters.
 - Windows native is not supported; use WSL ([docs/troubleshooting.md](docs/troubleshooting.md)).
 - External agent adapters are not a sandbox: they run with your full user
   privileges ([docs/security.md](docs/security.md)).
