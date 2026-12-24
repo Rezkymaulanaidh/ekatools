@@ -74,7 +74,7 @@ jobs:
       - name: Build web and binary
         run: bun run build
       - name: Smoke test binary
-        run: ./dist/eka --version
+        run: bash scripts/smoke-binary.sh ./dist/eka
       - uses: actions/upload-artifact@v7
         with:
           name: eka-linux-x64-ci

@@ -1,4 +1,4 @@
-# Release checklist (0.2.0)
+# Release checklist (0.2.1)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
@@ -11,13 +11,14 @@ the repo root before tagging any release.
 |---|---|---|
 | Lint (Biome) | `bun run lint` | PASS (2026-12-24; 0 errors, 10 warnings) |
 | Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-24) |
-| Test suite | `bun run test` | PASS (2026-12-24): 104 files / 988 tests |
+| Test suite | `bun run test` | PASS (2026-12-24): 104 files / 989 tests |
 | Build (web + binary) | `bun run build`; `.github/workflows/release.yml` | PASS (2026-12-24; `build:web` local + release workflow run `51467276320` built all binaries; binary ~157 MB) |
 | Performance budgets | `bun run bench` | PASS via CI "Performance budgets" job (main run `51467722695`, 2026-12-24) |
-| Installer script | `bash -n install.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-24): 6 offline tests, plus live pre-release install `v0.2.0` with checksum and `--version` check |
+| Installer script | `bash -n install.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-24): 6 offline tests, plus live pre-release install with checksum and `--version` check |
+| Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-24): local standalone binary served `/` and its JS asset from embedded `packages/web/dist` |
 | Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-24, hosted tag run `51467276320`): 9 assets published as **prerelease** [v0.2.0](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.0) — `eka-{linux,darwin}-{x64,arm64}`, per-file `.sha256`, and `SHA256SUMS`; tag `b65c75a` |
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-24): 35 commands in 11 files |
-| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS: all 0.2.0 |
+| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS: all 0.2.1 |
 
 ## §23.6 Manual release checklist
 
@@ -75,7 +76,7 @@ test or recording proves it yet.
 
 | Check | Evidence | Status |
 |---|---|---|
-| Coverage floors met (80/70/60) | `bun run test` (coverage thresholds in `vitest.config.ts`: lines/functions/statements 70%, branches 60%) | PASS at 70% floor (2026-12-24 measured: lines 90.63%, statements 88.29%, functions 88.87%, branches 73.45%); 80% core target: **PENDING** (see below) |
+| Coverage floors met (80/70/60) | `bun run test` (coverage thresholds in `vitest.config.ts`: lines/functions/statements 70%, branches 60%) | PASS at 70% floor (2026-12-24 measured: lines 90.66%, statements 88.33%, functions 88.87%, branches 73.47%); 80% core target: **PENDING** (see below) |
 | Security test suite passes | `bun --bun vitest run packages/core/test/security packages/server/test/security.test.ts` | PASS |
 | Performance budgets met | `bun run bench` | PASS (all non-advisory budgets) |
 | Quickstart completed by three external users without help | — | **PENDING** (no external users yet) |
@@ -105,7 +106,7 @@ test or recording proves it yet.
 
 ## Coverage note
 
-The 2026-12-24 full run passed all 104 test files / 988 tests, including the
+The 2026-12-24 full run passed all 104 test files / 989 tests, including the
 six offline installer tests and the Vite 6.4.6 preview fixture. The CLI E2E
 flow (`bun run test:e2e`, 1/1) and docs verification (35 commands in 11 files)
 also pass. The environment has no stable release channel yet, so `install.sh`

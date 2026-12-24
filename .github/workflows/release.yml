@@ -69,13 +69,12 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - run: bun install --frozen-lockfile
       - name: Build web assets
-        if: matrix.target == 'bun-linux-x64'
         run: bun run build:web
       - name: Compile binary
-        run: bun build --compile --target=${{ matrix.target }} packages/cli/src/index.ts --outfile dist/${{ matrix.artifact }}
+        run: bun scripts/build-binary.ts --target=${{ matrix.target }} --outfile=dist/${{ matrix.artifact }}
       - name: Smoke test the binary
         if: matrix.target == 'bun-linux-x64'
-        run: ./dist/${{ matrix.artifact }} --version
+        run: bash scripts/smoke-binary.sh ./dist/${{ matrix.artifact }}
       - name: Checksums
         run: |
           cd dist

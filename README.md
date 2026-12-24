@@ -16,7 +16,7 @@ calls are the model and deploy providers you configure with your own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.2.0` beta: built-in agent and external
+The full loop is implemented in the `0.2.1` beta: built-in agent and external
 adapters, per-hunk approval, loopback-only studio UI, previews, and deploys to
 Vercel, Netlify, and Cloudflare Pages.
 
@@ -72,7 +72,8 @@ Run the CLI from source:
 bun packages/cli/src/index.ts --version
 ```
 
-Or build a standalone binary (also builds the web studio assets):
+Or build a standalone binary (also builds and embeds the web studio assets, so `eka open`
+works without a repository checkout):
 
 ```bash
 bun run build
@@ -99,7 +100,7 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 
 In an interactive terminal it asks which channel to use:
 
-1. **Pre-release** (default) — newest beta, currently `v0.2.0`.
+1. **Pre-release** (default) — newest beta, currently `v0.2.1`.
 2. **Release** — newest stable release; gives a clear error until one exists.
 
 For scripts, pick a channel explicitly. The same script handles install,
@@ -109,7 +110,7 @@ update/upgrade, and downgrade:
 # Install (defaults to pre-release when stdin is not interactive)
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel pre-release
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel release
-curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.2.0
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.2.1
 
 # Update or upgrade (alias) to the latest build on a channel
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
@@ -137,13 +138,13 @@ bash install.sh update --channel pre-release
 ### Download a prebuilt release binary manually
 
 No Bun install is needed for the standalone binary either. Grab the build for
-your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.0)
-(0.2.0 is a prerelease, so `/releases/latest` will 404), verify it against
+your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.1)
+(0.2.1 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.2.0/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.2.0/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.2.1/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.2.1/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -213,7 +214,7 @@ repository secrets are required; workflows use the built-in `GITHUB_TOKEN`.
 
 Every push to `main`, every pull request, and manual runs execute CI. The
 `build` job downloads dependencies from the lockfile, builds the web studio
-and the `eka` binary, smoke-tests `./dist/eka --version`, and uploads the
+and the `eka` binary, smoke-tests the binary and its embedded web UI, and uploads the
 binary artifact to the workflow run. The `bench` job checks the local
 performance budgets. Because auto-merged dependency pull requests are merged
 by `GITHUB_TOKEN` (which does not create a new `push` workflow run),
@@ -226,8 +227,8 @@ Releases are tag-driven and automatic:
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
 # 2. Commit, then tag and push:
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
 The tag must equal `v` plus the root `package.json` version. The release
@@ -292,7 +293,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for what comes after `0.2.0`. The product plan lives
+[ROADMAP.md](ROADMAP.md) for what comes after `0.2.1`. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation

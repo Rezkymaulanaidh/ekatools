@@ -23,6 +23,8 @@ export function resolveWebDistPath(opts: ResolveWebDistOptions): string | undefi
   const moduleDir = opts.moduleDir ?? import.meta.dir;
   candidates.push(join(moduleDir, "..", "..", "web", "dist"));
   candidates.push(join(moduleDir, "..", "..", "..", "packages", "web", "dist"));
+  // Compiled binaries embed packages/web/dist with --asset; Bun places it at <moduleDir>/dist.
+  candidates.push(join(moduleDir, "dist"));
 
   for (const candidate of candidates) {
     const absolute = resolve(candidate);

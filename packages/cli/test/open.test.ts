@@ -49,6 +49,17 @@ describe("resolveWebDistPath", () => {
     );
   });
 
+  it("finds embedded web dist under the module directory", () => {
+    const moduleDir = tempDir("eka-embedded-");
+    const dist = join(moduleDir, "dist");
+    mkdirSync(dist, { recursive: true });
+    writeFileSync(join(dist, "index.html"), "<html></html>");
+
+    expect(resolveWebDistPath({ cwd: tempDir("eka-other-"), env: {}, moduleDir })).toBe(
+      resolve(dist),
+    );
+  });
+
   it("returns undefined when no candidate contains index.html", () => {
     const cwd = tempDir("eka-empty-");
     const envDist = tempDir("eka-empty-dist-");

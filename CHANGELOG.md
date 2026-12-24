@@ -3,6 +3,23 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.2.1 — 2026-12-24
+
+### Added
+
+- Automatic `install.sh` for Linux and macOS: detects OS and CPU architecture,
+  prompts for the pre-release or release channel, verifies `SHA256SUMS`, and
+  supports install, update/upgrade, and downgrade with explicit versions.
+
+### Fixed
+
+- Standalone release binaries now embed the built web studio (`packages/web/dist`),
+  so `eka open` serves the UI from any project without a repository checkout.
+  Every release matrix job builds the web assets and compiles through
+  `scripts/build-binary.ts`.
+- CI and release builds smoke-test the embedded UI by starting `eka open` and
+  fetching the served page and JavaScript asset.
+
 ## 0.2.0 — 2026-12-24
 
 ### Added
