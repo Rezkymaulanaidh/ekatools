@@ -34,6 +34,8 @@ Cloudflare Pages with provider API rollback.
   are files and SQLite state under `.ekatools/`, editable from the CLI or the
   local web studio.
 
+> Why the name **ekatools**? Read [docs/name.md](docs/name.md).
+
 ## Web control panel
 
 Run `eka open` and open the studio, then choose **Settings** (or open
@@ -50,6 +52,30 @@ Every change is written to disk immediately (text fields debounce for half a
 second): project settings go to `.ekatools/project.json`, provider keys go to
 `.ekatools/.env.local` (mode 0600), and deploy env vars stay encrypted in
 SQLite. Keys are only shown masked in responses and the UI.
+
+## Screenshots
+
+### Studio Overview
+
+<p align="center">
+  <img src="docs/photo-example/screencapture-127-0-0-1-4321-2026-12-24-10_27_18.png" alt="ekatools Studio Overview" width="800" />
+</p>
+
+### CLI
+
+<p align="center">
+  <img src="docs/photo-example/Screenshot_2026-12-24_10-38-30.png" alt="ekatools CLI help and GitHub repo" width="800" />
+</p>
+
+### Settings / Control Panel
+
+<details>
+  <summary><strong>View Settings / Control Panel (long screenshot)</strong></summary>
+  <br />
+  <p align="center">
+    <img src="docs/photo-example/screencapture-127-0-0-1-4321-settings-2026-12-24-10_27_04.png" alt="Settings and Control Panel" width="460" />
+  </p>
+</details>
 
 ## Requirements
 
@@ -254,8 +280,6 @@ policy allowing the `pull_request_target` event.
 
 ## Known limitations
 
-- The compiled binary is ~160 MB (Bun compile baseline plus embedded web UI),
-  above the 60 MB target; run from source with Bun if size matters.
 - Windows native is not supported; use WSL ([docs/troubleshooting.md](docs/troubleshooting.md)).
 - External agent adapters are not a sandbox: they run with your full user
   privileges ([docs/security.md](docs/security.md)).
