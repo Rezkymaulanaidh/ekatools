@@ -50,6 +50,30 @@ second): project settings go to `.ekatools/project.json`, provider keys go to
 `.ekatools/.env.local` (mode 0600), and deploy env vars stay encrypted in
 SQLite. Keys are only shown masked in responses and the UI.
 
+## Screenshots
+
+### Studio Overview
+
+<p align="center">
+  <img src="docs/photo-example/screencapture-127-0-0-1-4321-2026-12-24-10_27_18.png" alt="ekatools Studio Overview" width="800" />
+</p>
+
+### CLI
+
+<p align="center">
+  <img src="docs/photo-example/Screenshot_2026-12-24_10-38-30.png" alt="ekatools CLI help and GitHub repo" width="800" />
+</p>
+
+### Settings / Control Panel
+
+<details>
+  <summary><strong>View Settings / Control Panel (long screenshot)</strong></summary>
+  <br />
+  <p align="center">
+    <img src="docs/photo-example/screencapture-127-0-0-1-4321-settings-2026-12-24-10_27_04.png" alt="Settings and Control Panel" width="460" />
+  </p>
+</details>
+
 ## Requirements
 
 - [Bun](https://bun.sh) 1.5.0 or newer
