@@ -86,10 +86,58 @@ workspace binary or use an alias:
 alias eka="bun /path/to/ekatools/packages/cli/src/index.ts"
 ```
 
-### Download a prebuilt release binary
+### Automatic installer (Linux and macOS)
 
-No Bun install needed for the standalone binary. Grab the build for your
-platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.0)
+The installer detects your OS and CPU architecture (Linux/macOS, x64/arm64),
+downloads the matching standalone binary, verifies it against `SHA256SUMS`, and
+atomically installs it to `~/.local/bin/eka`. It needs neither Bun nor sudo and
+prints a `PATH` hint when the install directory is not on your `PATH`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash
+```
+
+In an interactive terminal it asks which channel to use:
+
+1. **Pre-release** (default) — newest beta, currently `v0.2.0`.
+2. **Release** — newest stable release; gives a clear error until one exists.
+
+For scripts, pick a channel explicitly. The same script handles install,
+update/upgrade, and downgrade:
+
+```bash
+# Install (defaults to pre-release when stdin is not interactive)
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel pre-release
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel release
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.2.0
+
+# Update or upgrade (alias) to the latest build on a channel
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- upgrade --channel release
+
+# Downgrade to a specific version
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- downgrade v0.1.1
+```
+
+Options: `-c|--channel pre-release|release`, `-t|--tag <tag>` (install only),
+`-d|--dir <path>` (default `~/.local/bin`), `-h|--help`. Environment variables:
+`EKA_CHANNEL`, `EKA_INSTALL_DIR`, `EKA_REPOSITORY`. Updating never silently
+downgrades: if the installed version is newer than the channel's latest, the
+script tells you to use `downgrade` or another channel. Checksum mismatches
+abort before replacing the existing binary.
+
+To inspect the script before running it:
+
+```bash
+curl -fsSL -o install.sh https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh
+less install.sh
+bash install.sh update --channel pre-release
+```
+
+### Download a prebuilt release binary manually
+
+No Bun install is needed for the standalone binary either. Grab the build for
+your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.0)
 (0.2.0 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 

@@ -2,9 +2,24 @@
 
 From an empty folder to a reviewed code change in about 15 minutes. Every command below exists in the `eka` CLI and is checked in CI by `scripts/verify-docs.ts`.
 
-Prerequisites: [Bun](https://bun.sh) 1.5.0 or newer and Git 2.30 or newer.
+Prerequisites: Git 2.30 or newer. [Bun](https://bun.sh) 1.5.0 or newer is only needed when running from source.
 
 ## 1. Install
+
+Install the standalone binary on Linux or macOS (x64/arm64 detected automatically; checksum verified; default location `~/.local/bin/eka`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash
+```
+
+The installer offers **pre-release** (default) or **release** and supports lifecycle commands:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- downgrade v0.1.1
+```
+
+Or run from a clone of the repository with Bun:
 
 ```bash
 bun install
