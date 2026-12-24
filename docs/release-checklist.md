@@ -12,19 +12,19 @@ the repo root before tagging any release.
 | Lint (Biome) | `bun run lint` | PASS (2026-12-25; 0 errors, 10 pre-existing warnings) |
 | Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-25) |
 | Test suite | `bun run test`; `bun run test:e2e` | PASS (2026-12-25): 107 files / 1017 tests; CLI E2E 1 file / 1 test |
-| Build (web + binary) | `bun run build`; `.github/workflows/release.yml` | PASS (2026-12-25, local: `dist/eka` 159.88 MB with embedded web UI); 0.3.0 release workflow: **PENDING** (no `v0.3.0` tag/run yet) |
+| Build (web + binary) | `bun run build`; `.github/workflows/release.yml` | PASS (2026-12-25): local `dist/eka` 159.88 MB with embedded web UI; release workflow run `51687631411` succeeded for all four platform builds |
 | Performance budgets | `bun run bench` | PASS (2026-12-25): CLI cold start 124.7 ms <= 150 ms, server healthy 71.5 ms <= 800 ms, event throughput 1258 events/s >= 500, idle RSS 73 MB <= 120 MB; binary size 160 MB vs 60 MB advisory over (see known limitations) |
-| Installer script | `bash -n install.sh scripts/smoke-binary.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-25): shell syntax OK and 6 offline installer tests pass in the full suite; live pre-release install for 0.3.0: **PENDING** (no `v0.3.0` artifact yet) |
-| Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-25): local standalone binary reports `0.3.0` and served `/` plus `/assets/index-B1k6tqUi.js` from embedded `packages/web/dist` |
-| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | **PENDING** for 0.3.0 (no `v0.3.0` tag or hosted release run yet). Previous release: v0.2.2 prerelease (run `51489042891`, 9 assets, tag `76fabf2`). |
-| Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-25): 35 commands in 11 files |
+| Installer script | `bash -n install.sh scripts/smoke-binary.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-25): shell syntax OK and 6 offline installer tests pass in the full suite; live pre-release install for 0.3.0 via `install.sh`: **PENDING** (not run; release asset was verified directly) |
+| Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-25): local standalone binary and the downloaded `v0.3.0` `eka-linux-x64` release asset (checksum matched `SHA256SUMS`) both report `0.3.0` and serve `/` plus `/assets/index-B1k6tqUi.js` from embedded `packages/web/dist` |
+| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-25): `v0.3.0` prerelease published by run `51687631411` with 9 assets (tag `2b12e02`); https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.3.0 |
+| Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-25): 35 commands in 12 files |
 | Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2026-12-25): all 0.3.0 |
 
 ## §23.6 Manual release checklist
 
 | # | Step | Evidence | Status |
 |---|---|---|---|
-| 1 | Fresh install on macOS and Linux from the built binary | `release.yml` artifacts; `install.sh`; `scripts/install.test.ts`; `scripts/smoke-binary.sh` | **PENDING** for 0.3.0 (2026-12-25: local Linux x64 binary reports `0.3.0` and serves the embedded UI via `smoke-binary.sh`; live `install.sh` for a `v0.3.0` artifact and macOS install not yet run). Earlier Linux x64 `install.sh` evidence exists for v0.2.0 (2026-12-24). |
+| 1 | Fresh install on macOS and Linux from the built binary | `release.yml` artifacts; `install.sh`; `scripts/install.test.ts`; `scripts/smoke-binary.sh` | **PENDING** for 0.3.0 (2026-12-25: downloaded Linux x64 release asset matched `SHA256SUMS`, reports `0.3.0`, and serves the embedded UI via `smoke-binary.sh`; live `install.sh` and macOS install not yet run). Earlier Linux x64 `install.sh` evidence exists for v0.2.0 (2026-12-24). |
 | 2 | `eka init` → `eka plan` with two providers | `packages/core/test/planning/service.test.ts` (fake LLM, schema-valid artifacts); real-provider run | **PENDING** (needs real provider keys) |
 | 3 | Build a task with the built-in loop; approve partially | `bun --bun vitest run packages/core/test/agent packages/core/test/workspace/approval.test.ts` (partial hunk approval: "applies only selected hunks with adjusted line numbers") | PASS (test-level) |
 | 4 | Build a task with at least one external adapter | `bun --bun vitest run packages/core/test/adapters` (stub binaries, normalized events, cancel within 2s); real `opencode`/`claude` run | **PENDING** (stub binaries only) |
