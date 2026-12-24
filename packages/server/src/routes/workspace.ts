@@ -3,6 +3,7 @@ import {
   approveTaskChanges,
   buildTaskBoard,
   computeTaskDiff,
+  createTaskPullRequest,
   getProjectById,
   getTaskById,
   listAuditEvents,
@@ -13,6 +14,7 @@ import {
 } from "@ekatools/core";
 import {
   approveTaskRequestSchema,
+  createPullRequestRequestSchema,
   EkaError,
   rejectTaskRequestSchema,
   requestChangesRequestSchema,
@@ -104,6 +106,36 @@ export function registerWorkspaceRoutes(app: Hono, ctx: RouteContext): void {
       request: body,
     });
     return c.json(response, 200);
+  });
+
+  app.post("/api/tasks/:id/pull-request", async (c) => {
+    const task = await requireTaskInContext(ctx, c.req.param("id"));
+    if (!task) {
+      throw new EkaError("NOT_FOUND", `Task ${c.req.param("id")} not found`);
+    }
+    const project = await getProjectById(ctx.db, task.projectId);
+    if (!project) {
+      throw new EkaError("NOT_FOUND", `Task ${task.id} not found`);
+    }
+    const body = await parseJsonBody(c, createPullRequestRequestSchema);
+    if (body.confirm !== true) {
+      throw new EkaError(
+        "CONFIRMATION_REQUIRED",
+        "Creating a pull request pushes the task branch and requires confirmation",
+        {
+          details: { taskId: task.id },
+          remediation: "Review the task branch and repository, then resend with confirm: true.",
+          httpStatus: 409,
+        },
+      );
+    }
+    const pullRequest = await createTaskPullRequest({
+      db: ctx.db,
+      project,
+      taskId: task.id,
+      request: body,
+    });
+    return c.json({ pullRequest }, 200);
   });
 
   app.post("/api/tasks/:id/reject", async (c) => {

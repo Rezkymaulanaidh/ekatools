@@ -46,12 +46,21 @@ const decisionsSchema = z.array(approvalDecisionSchema).superRefine((decisions, 
 
 export const mergeStrategySchema = z.enum(["squash", "merge", "rebase", "patch-only"]);
 
+export const pullRequestOptionsSchema = z.strictObject({
+  title: nonEmptyString.max(256).optional(),
+  body: z.string().max(20000).optional(),
+  draft: z.boolean().optional(),
+  base: nonEmptyString.max(256).optional(),
+});
+
 export const approveTaskRequestSchema = z.strictObject({
   decisions: decisionsSchema.optional(),
   mergeStrategy: mergeStrategySchema.optional(),
   deleteWorktree: z.boolean().optional(),
   deleteBranch: z.boolean().optional(),
   message: nonEmptyString.optional(),
+  createPullRequest: z.boolean().optional(),
+  pullRequest: pullRequestOptionsSchema.optional(),
 });
 
 export const rejectTaskRequestSchema = z.strictObject({

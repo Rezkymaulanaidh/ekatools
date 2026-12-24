@@ -45,15 +45,17 @@ Tasks are the unit of execution. Each task has:
 
 ## Worktrees and branches
 
-Before an agent touches code, ekatools creates an isolated git worktree inside `.ekatools/worktrees/<taskId>` on a local branch `eka/<taskId>-<slug>`, based on the recorded base commit. The main checkout is never modified while the agent works, multiple tasks can run in parallel, and nothing is pushed anywhere.
+Before an agent touches code, ekatools creates an isolated git worktree inside `.ekatools/worktrees/<taskId>` on a local branch `eka/<taskId>-<slug>`, based on the recorded base commit. The main checkout is never modified while the agent works, multiple tasks can run in parallel, and nothing is pushed anywhere unless you explicitly create a GitHub pull request during approval.
 
-After approval the approved hunks are applied to the target branch (squash by default, or `merge`, `rebase`, `patch-only`), the worktree is removed, and the branch is deleted or kept per your flags. `eka task clean` removes leftovers from completed tasks; `eka task recover <taskId>` re-attaches a worktree whose run was interrupted.
+After approval the approved hunks are applied to the target branch (squash by default, or `merge`, `rebase`, `patch-only`), the worktree is removed, and the branch is deleted or kept per your flags. When you create a pull request during full approval, the task branch is pushed to `origin` and an open GitHub PR is created or reused before the local merge. `eka task clean` removes leftovers from completed tasks; `eka task recover <taskId>` re-attaches a worktree whose run was interrupted.
 
 ## Runs
 
 A run is one execution of a task by an agent (built-in loop or an external adapter). A run records the agent, model, status (`queued`, `running`, `succeeded`, `failed`, `cancelled`, `interrupted`), token usage, cost estimate, step count, and exit code. Every tool call, command output chunk, and status change is a persisted event, so `eka logs <runId>` replays history and `GET /api/runs/:id/events` streams it live with resume support.
 
 Runs stop deterministically: step limit (default 40, hard cap 100), token budget (default 200k per run), per-command timeout (300s), or a repeated-identical-tool-call detector.
+
+Opt-in desktop notifications (`notifications.desktop` in project config, off by default) send a best-effort local notification when a run finishes and awaits review, fails, or is cancelled. They use `notify-send` on Linux and `osascript` on macOS; unsupported systems or missing binaries are skipped silently.
 
 ## Policy
 
@@ -76,6 +78,8 @@ After a run, the task is in `review`. `eka review <taskId>` computes the diff ag
 
 Approval is atomic: either the approved patch applies and commits, or nothing changes. Every state change is written to the audit trail (`eka audit <taskId>`).
 
+Full approval can also open a GitHub pull request with `eka review <taskId> --approve --create-pr`, the review-screen checkbox, or `POST /api/tasks/:id/approve` / `POST /api/tasks/:id/pull-request`. This requires a GitHub `origin` remote, committed task changes, an authenticated `gh` CLI, and full approval (partial `--decisions` and `patch-only` are rejected). The branch is pushed and an existing open PR is reused when present; PR metadata is stored in project settings and `pull_request.created` is written to the audit trail. The PR is created before the local merge, so a failed PR leaves the task unmerged.
+
 ## Preview
 
 `eka preview start --task <taskId>` runs the task worktree's dev server (framework detection picks the command; you can pin one in project config) on a free loopback port and proxies it at `http://127.0.0.1:4321/preview/<previewId>`. The preview serves the unmerged code, so you can test exactly what the diff contains before approving. Dependencies are installed only when you pass `--install`. Previews stop on request, on idle timeout (default 60 minutes), or when the ekatools process exits.
@@ -84,7 +88,7 @@ Approval is atomic: either the approved patch applies and commits, or nothing ch
 
 ## Deploy
 
-`eka deploy --provider <provider>` runs a preflight (token present and valid, CLI available, branch and commit SHA, build command, output directory, required env vars, dirty-tree warning), shows the target, and asks for confirmation. `--yes` skips the prompt in CI but still prints the target. Build logs stream to the terminal and are stored under `.ekatools/deployments/`. Deployment history and rollback are covered in [docs/deploy.md](deploy.md).
+`eka deploy --provider <provider>` runs a preflight (token present and valid, CLI available, branch and commit SHA, build command, output directory, required env vars, dirty-tree warning), shows the target, and asks for confirmation. `--yes` skips the prompt in CI but still prints the target. Build logs stream to the terminal and are stored under `.ekatools/deployments/`. Rollback calls the provider restore API and records a new deployment row with `rollback_of`, keeping the original history. Deployment history and rollback are covered in [docs/deploy.md](deploy.md).
 
 ## Exports
 

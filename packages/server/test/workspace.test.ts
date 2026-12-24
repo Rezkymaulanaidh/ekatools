@@ -531,6 +531,79 @@ describe("task workspace routes", () => {
       testApp.close();
     }
   });
+
+  it("creates a GitHub pull request through the API and records it in audit", async () => {
+    const { testApp, dir } = await planned();
+    const originalPath = process.env.PATH ?? "";
+    try {
+      const bare = tempDir("eka-pr-bare-");
+      git(bare, ["init", "--bare"]);
+      git(dir, ["remote", "add", "origin", "https://github.com/acme/demo.git"]);
+      git(dir, ["remote", "set-url", "--push", "origin", bare]);
+      const binDir = tempDir("eka-pr-bin-");
+      writeFileSync(
+        join(binDir, "gh"),
+        `#!/bin/sh
+if [ "$1" = "pr" ] && [ "$2" = "list" ]; then echo "[]"; exit 0; fi
+if [ "$1" = "pr" ] && [ "$2" = "create" ]; then echo "https://github.com/acme/demo/pull/88"; exit 0; fi
+exit 1
+`,
+        { mode: 0o755 },
+      );
+      process.env.PATH = `${binDir}:${originalPath}`;
+
+      const started = await jsonRequest(testApp.app, "/api/tasks/T-01/start", {
+        method: "POST",
+        body: {},
+      });
+      expect(started.status).toBe(201);
+      const startBody = (await started.json()) as {
+        worktree: { worktreePath: string; branch: string };
+      };
+      writeRel(startBody.worktree.worktreePath, "feature.txt", "hello\n");
+      commitAll(startBody.worktree.worktreePath, "feat: add feature");
+
+      const unconfirmed = await jsonRequest(testApp.app, "/api/tasks/T-01/pull-request", {
+        method: "POST",
+        body: { confirm: false },
+      });
+      expect(unconfirmed.status).toBe(409);
+      expect((await readError(unconfirmed)).error.code).toBe("CONFIRMATION_REQUIRED");
+
+      const created = await jsonRequest(testApp.app, "/api/tasks/T-01/pull-request", {
+        method: "POST",
+        body: { confirm: true, title: "API pull request", draft: false },
+      });
+      expect(created.status).toBe(200);
+      const body = (await created.json()) as {
+        pullRequest: {
+          number: number;
+          url: string;
+          title: string;
+          baseBranch: string;
+          headBranch: string;
+          alreadyExisted: boolean;
+        };
+      };
+      expect(body.pullRequest).toMatchObject({
+        number: 88,
+        url: "https://github.com/acme/demo/pull/88",
+        title: "API pull request",
+        baseBranch: "main",
+        headBranch: startBody.worktree.branch,
+        alreadyExisted: false,
+      });
+      expect(
+        git(bare, ["rev-parse", "--verify", `refs/heads/${startBody.worktree.branch}`]),
+      ).toMatch(/^[0-9a-f]{40}$/);
+      const audit = await jsonRequest(testApp.app, "/api/tasks/T-01/audit");
+      const auditBody = (await audit.json()) as { events: Array<{ type: string }> };
+      expect(auditBody.events.map((event) => event.type)).toContain("pull_request.created");
+    } finally {
+      process.env.PATH = originalPath;
+      testApp.close();
+    }
+  });
 });
 
 describe("board route", () => {

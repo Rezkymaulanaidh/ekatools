@@ -16,6 +16,7 @@ interface ReviewOptions {
   approve?: boolean;
   decisions?: string;
   strategy?: string;
+  createPr?: boolean;
   reject?: boolean;
   requestChanges?: string;
   interactive?: boolean;
@@ -67,6 +68,10 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
     .option("--approve", "approve all changes (or the selected hunks via --decisions)")
     .option("--decisions <json>", "JSON array of {path, hunks} approval decisions")
     .option("--strategy <strategy>", "merge strategy: squash, merge, rebase or patch-only")
+    .option(
+      "--create-pr",
+      "open a GitHub pull request from the task branch after full approval (requires gh)",
+    )
     .option("--reject", "reject the task, cancel it and remove worktree and branch")
     .option("--request-changes <note>", "request changes with a review note")
     .option("--interactive", "interactively pick hunks (TTY only; falls back to summary)")
@@ -149,6 +154,7 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
             request: {
               ...(decisions !== undefined ? { decisions: decisions as never } : {}),
               ...(strategy !== undefined ? { mergeStrategy: strategy as never } : {}),
+              ...(opts.createPr ? { createPullRequest: true } : {}),
               ...(opts.noDeleteWorktree ? { deleteWorktree: false } : {}),
               ...(opts.keepBranch ? { deleteBranch: false } : {}),
             },
@@ -266,6 +272,11 @@ interface ApproveResponseLike {
   branchDeleted: boolean;
   worktreeRemoved: boolean;
   patchPath?: string;
+  pullRequest?: {
+    number: number;
+    url: string;
+    alreadyExisted?: boolean;
+  };
   alreadyApproved?: boolean;
 }
 
@@ -280,6 +291,10 @@ function formatApproveHuman(response: ApproveResponseLike): string {
   }
   if (response.patchPath) {
     lines.push(`  Patch: ${response.patchPath}`);
+  }
+  if (response.pullRequest) {
+    const label = response.pullRequest.alreadyExisted ? "Existing PR" : "Pull request";
+    lines.push(`  ${label}: #${response.pullRequest.number} ${response.pullRequest.url}`);
   }
   lines.push(
     `  Rejected files: ${response.rejected.length > 0 ? response.rejected.join(", ") : "none"}`,

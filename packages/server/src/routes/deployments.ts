@@ -33,6 +33,10 @@ const TERMINAL_STATUSES: ReadonlySet<DeploymentStatus> = new Set(["ready", "fail
  * | DEPLOY_BUILD_FAILED     | 422    |
  * | DEPLOY_UPLOAD_FAILED    | 502    |
  * | DEPLOY_TIMEOUT          | 504    |
+ * | DEPLOY_INVALID_STATE    | 409    |
+ * | DEPLOY_ROLLBACK_CONFIG_MISSING | 422 |
+ * | DEPLOY_ROLLBACK_UNSUPPORTED | 422 |
+ * | DEPLOY_ROLLBACK_FAILED  | 502    |
  * | anything else           | 500    |
  */
 const DEPLOY_ERROR_STATUS: Record<string, number> = {
@@ -46,6 +50,10 @@ const DEPLOY_ERROR_STATUS: Record<string, number> = {
   DEPLOY_BUILD_FAILED: 422,
   DEPLOY_UPLOAD_FAILED: 502,
   DEPLOY_TIMEOUT: 504,
+  DEPLOY_INVALID_STATE: 409,
+  DEPLOY_ROLLBACK_CONFIG_MISSING: 422,
+  DEPLOY_ROLLBACK_UNSUPPORTED: 422,
+  DEPLOY_ROLLBACK_FAILED: 502,
 };
 
 function deployError(code: string, message: string, remediation?: string): EkaError {

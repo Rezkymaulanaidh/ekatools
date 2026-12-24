@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { EkaError, newId } from "@ekatools/shared";
 import { readEnvFile } from "../config/env-file";
 import type { DbHandle } from "../db/client";
+import { recordAuditEvent } from "../db/repositories/audit";
 import { getGitStatus, runGit } from "../workspace/git";
 import { getEnvValues } from "./env-store";
 import {
@@ -78,6 +79,7 @@ export interface DeployEngineOptions {
 }
 const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
 const DEFAULT_BUILD_TIMEOUT_MS = 15 * 60 * 1000;
+const ROLLBACK_REQUEST_TIMEOUT_MS = 30 * 1000;
 function maskToken(token: string): string {
   if (token.length <= 8) return "*".repeat(token.length);
   return `${token.slice(0, 4)}…${token.slice(-4)} (len ${token.length})`;
@@ -139,7 +141,7 @@ export class DeployEngine {
   private readonly db: DbHandle;
   private readonly projectRoot: string;
   private readonly homeDir: string;
-  private readonly fetchImpl: typeof fetch | null;
+  private readonly fetchImpl: typeof fetch;
   private readonly clock: () => number;
   private readonly timeoutMs: number;
   private readonly buildTimeoutMs: number;
@@ -151,7 +153,7 @@ export class DeployEngine {
     this.db = options.db;
     this.projectRoot = options.projectRoot;
     this.homeDir = options.homeDir ?? homedir();
-    this.fetchImpl = options.fetchImpl ?? null;
+    this.fetchImpl = options.fetchImpl ?? fetch;
     this.clock = options.clock ?? Date.now;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.buildTimeoutMs = options.buildTimeoutMs ?? DEFAULT_BUILD_TIMEOUT_MS;
@@ -415,57 +417,199 @@ export class DeployEngine {
       throw new EkaError("CONFIRMATION_REQUIRED", "Rollback requires explicit confirmation");
     }
     const previous = await this.getDeployment(deploymentId);
-    if (previous === null) {
+    if (previous === null || previous.projectId !== input.projectId) {
       throw new EkaError("NOT_FOUND", `Deployment ${deploymentId} not found`);
+    }
+    if (previous.status !== "ready") {
+      throw new EkaError(
+        "DEPLOY_INVALID_STATE",
+        `Only ready deployments can be rolled back (${deploymentId} is ${previous.status})`,
+        {
+          details: { deploymentId, status: previous.status },
+          remediation: "Choose a ready deployment from the history.",
+        },
+      );
     }
     if (previous.providerId === null) {
       throw new EkaError(
-        "VALIDATION_ERROR",
+        "DEPLOY_ROLLBACK_FAILED",
         `Deployment ${deploymentId} has no provider id to roll back to`,
+        {
+          details: { deploymentId },
+          remediation: "Redeploy to record the provider deployment id.",
+        },
       );
     }
     const spec = DEPLOY_PROVIDER_SPECS[previous.provider];
-    const statusUrl = spec.statusApi?.(previous.providerId);
-    if (statusUrl !== undefined && this.fetchImpl !== null) {
-      // §21.5: promote via the provider API; the old row is never deleted.
+    const lockKey = `${input.projectId}:${previous.provider}:${previous.environment}`;
+    if (this.locks.has(lockKey)) {
+      throw new EkaError(
+        "DEPLOY_ALREADY_RUNNING",
+        `A deploy to ${previous.provider} (${previous.environment}) is already running`,
+        { details: { provider: previous.provider, environment: previous.environment } },
+      );
+    }
+    this.locks.set(lockKey, "");
+    try {
+      const projectEnv = readEnvFile(join(this.projectRoot, ".ekatools", ".env.local"));
+      const storedEnv = await getEnvValues(
+        this.db.db,
+        {
+          projectId: previous.projectId,
+          provider: previous.provider,
+          environment: previous.environment,
+        },
+        { homeDir: this.homeDir },
+      );
+      const env: Record<string, string | undefined> = {
+        ...process.env,
+        ...projectEnv,
+        ...storedEnv,
+      };
       const token = resolveToken(previous.provider, {
-        env: process.env,
+        env,
         projectRoot: this.projectRoot,
         homeDir: this.homeDir,
       });
-      const headers: Record<string, string> = {};
-      if (token !== null) {
-        headers.Authorization = `Bearer ${token}`;
-        if (previous.provider === "netlify") {
-          headers.Authorization = `Bearer ${token}`;
+      if (token === null) {
+        throw new EkaError(
+          "DEPLOY_TOKEN_MISSING",
+          `No ${spec.label} token configured (${spec.tokenEnvKey})`,
+          {
+            details: { provider: previous.provider },
+            remediation: `Set ${spec.tokenEnvKey} in the environment, .ekatools/.env.local, or \`eka env set ${spec.tokenEnvKey}\`.`,
+          },
+        );
+      }
+      if (token.trim().length === 0 || /\s/.test(token)) {
+        throw new EkaError("DEPLOY_TOKEN_INVALID", `The ${spec.label} token is malformed`, {
+          details: { provider: previous.provider },
+          remediation: `Replace ${spec.tokenEnvKey} with a valid token value.`,
+        });
+      }
+      const missingConfigKeys = spec.rollbackConfigKeys.filter(
+        (key) => (env[key] ?? "").trim().length === 0,
+      );
+      if (missingConfigKeys.length > 0) {
+        throw new EkaError(
+          "DEPLOY_ROLLBACK_CONFIG_MISSING",
+          `Missing rollback config for ${spec.label}: ${missingConfigKeys.join(", ")}`,
+          {
+            details: { provider: previous.provider, missingConfigKeys },
+            remediation: `Set ${missingConfigKeys.join(", ")} in .ekatools/.env.local or the environment before rolling back.`,
+          },
+        );
+      }
+      const rollbackUrl = spec.rollbackApi({
+        deploymentId: previous.providerId,
+        config: env,
+      });
+      if (rollbackUrl === null) {
+        throw new EkaError(
+          "DEPLOY_ROLLBACK_UNSUPPORTED",
+          `${spec.label} rollback is not available for this deployment`,
+          {
+            details: { provider: previous.provider },
+            remediation: "Roll back from the provider dashboard instead.",
+          },
+        );
+      }
+      let response: Response;
+      try {
+        response = await this.fetchImpl(rollbackUrl, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/json",
+          },
+          signal: AbortSignal.timeout(ROLLBACK_REQUEST_TIMEOUT_MS),
+        });
+      } catch (error) {
+        const timedOut = error instanceof Error && error.name === "TimeoutError";
+        throw new EkaError(
+          "DEPLOY_ROLLBACK_FAILED",
+          timedOut
+            ? `${spec.label} rollback request timed out`
+            : `${spec.label} rollback request failed`,
+          {
+            details: { provider: previous.provider, ...(timedOut ? { timedOut: true } : {}) },
+            remediation: "Check network connectivity and the provider status page, then retry.",
+          },
+        );
+      }
+      const bodyText = await response.text().catch(() => "");
+      const secretValues = Object.values(env).filter(
+        (value): value is string => typeof value === "string" && value.length > 0,
+      );
+      const safeSnippet = redactDeployLog(bodyText.trim(), secretValues).slice(0, 200);
+      let providerAccepted = response.ok;
+      if (providerAccepted && bodyText.trim().length > 0) {
+        try {
+          const parsed: unknown = JSON.parse(bodyText);
+          if (
+            typeof parsed === "object" &&
+            parsed !== null &&
+            "success" in parsed &&
+            (parsed as { success?: unknown }).success === false
+          ) {
+            providerAccepted = false;
+          }
+        } catch {
+          // Non-JSON success bodies (for example "ok") are accepted.
         }
       }
-      await this.fetchImpl(statusUrl, { method: "POST", headers }).catch(() => null);
+      if (!providerAccepted) {
+        throw new EkaError("DEPLOY_ROLLBACK_FAILED", `${spec.label} rejected the rollback`, {
+          details: {
+            provider: previous.provider,
+            httpStatus: response.status,
+            ...(safeSnippet.length > 0 ? { response: safeSnippet } : {}),
+          },
+          remediation:
+            "Verify the provider token and rollback config, confirm the deployment is still active in the provider dashboard, then retry.",
+        });
+      }
+      const id = newId("dpl");
+      const createdAt = new Date(this.clock()).toISOString();
+      const logDir = join(this.projectRoot, ".ekatools", "deployments");
+      mkdirSync(logDir, { recursive: true });
+      const logPath = join(logDir, `${id}.log`);
+      appendFileSync(logPath, `[deploy] rollback of ${deploymentId} requested at ${createdAt}\n`);
+      await this.db.db
+        .insertInto("deployments")
+        .values({
+          id,
+          projectId: previous.projectId,
+          provider: previous.provider,
+          environment: previous.environment,
+          branch: previous.branch,
+          commitSha: previous.commitSha,
+          url: previous.url,
+          providerId: previous.providerId,
+          status: "ready",
+          logPath,
+          rollbackOf: previous.id,
+          createdAt,
+          finishedAt: createdAt,
+        })
+        .execute();
+      await recordAuditEvent(this.db.db, {
+        projectId: previous.projectId,
+        type: "deployment.rolled_back",
+        now: createdAt,
+        payload: {
+          deploymentId: id,
+          rollbackOf: previous.id,
+          provider: previous.provider,
+          environment: previous.environment,
+          providerId: previous.providerId,
+          actor: "local-user",
+        },
+      });
+      return await this.getDeployment(id);
+    } finally {
+      this.locks.delete(lockKey);
     }
-    const id = newId("dpl");
-    const createdAt = new Date(this.clock()).toISOString();
-    const logDir = join(this.projectRoot, ".ekatools", "deployments");
-    mkdirSync(logDir, { recursive: true });
-    const logPath = join(logDir, `${id}.log`);
-    appendFileSync(logPath, `[deploy] rollback of ${deploymentId}\n`);
-    await this.db.db
-      .insertInto("deployments")
-      .values({
-        id,
-        projectId: input.projectId,
-        provider: previous.provider,
-        environment: previous.environment,
-        branch: previous.branch,
-        commitSha: previous.commitSha,
-        url: previous.url,
-        providerId: previous.providerId,
-        status: "ready",
-        logPath,
-        rollbackOf: previous.id,
-        createdAt,
-      })
-      .execute();
-    return await this.getDeployment(id);
   }
   private async findUnapprovedTaskBranches(projectId: string): Promise<string[]> {
     const rows = await this.db.db

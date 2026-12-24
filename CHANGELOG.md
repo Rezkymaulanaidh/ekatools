@@ -3,6 +3,47 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.3.0 — 2026-12-25
+
+### Added
+
+- GitHub pull request creation after full task approval, optionally from the
+  approval flow (`createPullRequest`/`pullRequest` on `POST
+  /api/tasks/:id/approve`, `eka review <taskId> --approve --create-pr`, or the
+  review screen checkbox) or standalone via `POST
+  /api/tasks/:id/pull-request`. Pushes the task branch to `origin` and uses the
+  authenticated `gh` CLI, reuses an existing open PR, stores PR metadata in
+  settings, and records `pull_request.created` in the audit trail. Requires a
+  GitHub `origin`, committed changes, full approval (no partial or `patch-only`
+  approval), and `gh` on `PATH`; failures leave the task unmerged.
+- Opt-in desktop notifications (`notifications.desktop`, default `false`):
+  completed runs awaiting review, failed runs, and cancelled runs notify via
+  `notify-send` on Linux or `osascript` on macOS. Best-effort only; unsupported
+  platforms and missing binaries are skipped silently. Messages are sanitized
+  and truncated, with no diffs or secrets.
+- Settings section and config API support for `notifications.desktop`.
+
+### Changed
+
+- Rollback now calls provider restore APIs instead of re-deploying: Vercel
+  project rollback, Netlify deploy restore, and Cloudflare Pages deployment
+  rollback. It requires a ready deployment with a provider id, the provider
+  token, and provider target config (`VERCEL_PROJECT_ID`, `NETLIFY_SITE_ID`, or
+  `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_PROJECT_NAME`), verifies project
+  ownership, holds the deploy lock, propagates provider failures, audits
+  `deployment.rolled_back`, and records a new deployment row with `rollback_of`
+  instead of deleting history. Secrets are redacted from errors.
+- Added rollback error codes (`DEPLOY_INVALID_STATE`,
+  `DEPLOY_ROLLBACK_CONFIG_MISSING`, `DEPLOY_ROLLBACK_UNSUPPORTED`,
+  `DEPLOY_ROLLBACK_FAILED`) with explicit HTTP statuses.
+- Server rollback adapters resolve the deployment's own project instead of
+  assuming the default project.
+
+### Fixed
+
+- Pull request creation validates `gh pr list` JSON before parsing, rejects
+  malformed output, and fails safely if `gh` exits non-zero.
+
 ## 0.2.2 — 2026-12-24
 
 ### Added

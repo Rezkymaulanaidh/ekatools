@@ -92,6 +92,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           ["budget", "Budget"],
           ["safety", "Safety"],
           ["preview", "Preview"],
+          ["notifications", "Notifications"],
           ["deploy", "Deploy"],
         ].map(([id, label]) => (
           <a

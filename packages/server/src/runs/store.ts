@@ -4,6 +4,8 @@ import {
   getTaskById,
   listRunEvents,
   type RunEventDto,
+  readProjectConfig,
+  sendDesktopNotification,
   updateRunStatus,
   updateTask,
 } from "@ekatools/core";
@@ -159,6 +161,7 @@ export class RunRegistry {
       } finally {
         this.active.delete(input.runId);
       }
+      void this.notifyDesktop(input.taskId, finalStatus).catch(() => undefined);
     };
 
     void input
@@ -177,6 +180,31 @@ export class RunRegistry {
       );
 
     return active;
+  }
+
+  private async notifyDesktop(
+    taskId: string,
+    status: "succeeded" | "failed" | "cancelled",
+  ): Promise<void> {
+    let config: ReturnType<typeof readProjectConfig>;
+    try {
+      config = readProjectConfig(this.ctx.projectRoot);
+    } catch {
+      return;
+    }
+    if (config.notifications?.desktop !== true) return;
+    const kind =
+      status === "succeeded"
+        ? "awaiting_review"
+        : status === "failed"
+          ? "run_failed"
+          : "run_cancelled";
+    const input = { kind, taskId } as const;
+    if (this.ctx.notifyDesktop !== undefined) {
+      await this.ctx.notifyDesktop(input);
+      return;
+    }
+    await sendDesktopNotification(input, { env: this.ctx.env });
   }
 
   subscribe(runId: string, subscriber: (event: RunEvent) => void): (() => void) | null {

@@ -21,6 +21,13 @@ export interface DeployProviderSpec {
   uploadArgs(input: DeployUploadInput): string[];
   urlPattern: RegExp;
   statusApi?: (deploymentId: string) => string;
+  /** Provider config keys required by the rollback API, in addition to the token. */
+  rollbackConfigKeys: string[];
+  /** Build the provider API URL that restores a previous deployment. */
+  rollbackApi(input: {
+    deploymentId: string;
+    config: Record<string, string | undefined>;
+  }): string | null;
 }
 
 const VERSION_ARGS = ["--version"];
@@ -70,6 +77,12 @@ export const DEPLOY_PROVIDER_SPECS: Record<DeployProviderId, DeployProviderSpec>
     },
     urlPattern: /https?:\/\/[^\s"']+\.vercel\.app[^\s"']*/,
     statusApi: (deploymentId) => `https://api.vercel.com/v13/deployments/${deploymentId}`,
+    rollbackConfigKeys: ["VERCEL_PROJECT_ID"],
+    rollbackApi({ deploymentId, config }) {
+      const projectId = config.VERCEL_PROJECT_ID?.trim();
+      if (!projectId) return null;
+      return `https://api.vercel.com/v1/projects/${encodeURIComponent(projectId)}/rollback/${encodeURIComponent(deploymentId)}`;
+    },
   },
   netlify: {
     id: "netlify",
@@ -89,6 +102,12 @@ export const DEPLOY_PROVIDER_SPECS: Record<DeployProviderId, DeployProviderSpec>
     },
     urlPattern: /https?:\/\/[^\s"']+\.netlify\.app[^\s"']*/,
     statusApi: (deploymentId) => `https://api.netlify.com/api/v1/deploys/${deploymentId}`,
+    rollbackConfigKeys: ["NETLIFY_SITE_ID"],
+    rollbackApi({ deploymentId, config }) {
+      const siteId = config.NETLIFY_SITE_ID?.trim();
+      if (!siteId) return null;
+      return `https://api.netlify.com/api/v1/sites/${encodeURIComponent(siteId)}/deploys/${encodeURIComponent(deploymentId)}/restore`;
+    },
   },
   cloudflare: {
     id: "cloudflare",
@@ -111,6 +130,13 @@ export const DEPLOY_PROVIDER_SPECS: Record<DeployProviderId, DeployProviderSpec>
     urlPattern: /https?:\/\/[^\s"']+\.pages\.dev[^\s"']*/,
     statusApi: (deploymentId) =>
       `https://api.cloudflare.com/client/v4/pages/deployments/${deploymentId}`,
+    rollbackConfigKeys: ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_PROJECT_NAME"],
+    rollbackApi({ deploymentId, config }) {
+      const accountId = config.CLOUDFLARE_ACCOUNT_ID?.trim();
+      const projectName = config.CLOUDFLARE_PROJECT_NAME?.trim();
+      if (!accountId || !projectName) return null;
+      return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/pages/projects/${encodeURIComponent(projectName)}/deployments/${encodeURIComponent(deploymentId)}/rollback`;
+    },
   },
 };
 

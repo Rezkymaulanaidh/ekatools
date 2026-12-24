@@ -38,6 +38,11 @@ export const projectConfigSchema = z.strictObject({
     outputDir: z.string().nullable(),
   }),
   contextPolicy: z.enum(["minimal", "standard", "full"]),
+  notifications: z
+    .strictObject({
+      desktop: z.boolean(),
+    })
+    .optional(),
   adapterIsolationAck: z.boolean().optional(),
 });
 
@@ -66,5 +71,6 @@ export function defaultProjectConfig(
     preview: overrides.preview ?? { command: null, port: null, idleTimeoutMinutes: 60 },
     deploy: overrides.deploy ?? { provider: "vercel", buildCommand: null, outputDir: null },
     contextPolicy: overrides.contextPolicy ?? "standard",
+    notifications: overrides.notifications ?? { desktop: false },
   });
 }

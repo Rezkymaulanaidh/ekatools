@@ -245,8 +245,10 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
         return toDeployDto(record);
       },
       rollbackDeployment: async (id) => {
+        const existing = await deployEngine.getDeployment(id);
+        if (existing === null) throw new Error(`Deployment ${id} not found`);
         const record = await deployEngine.rollbackDeployment(id, {
-          projectId: opts.projectId ?? "default",
+          projectId: existing.projectId,
           confirm: true,
         });
         if (record === null) throw new Error(`Rollback of ${id} failed`);

@@ -33,6 +33,13 @@ function mergeConfig(current: ProjectConfig, patch: UpdateConfigRequest): unknow
     policy: mergeDefined(current.policy, patch.policy),
     preview: mergeDefined(current.preview, patch.preview),
     deploy: mergeDefined(current.deploy, patch.deploy),
+    ...(patch.notifications !== undefined
+      ? {
+          notifications: {
+            desktop: patch.notifications.desktop ?? current.notifications?.desktop ?? false,
+          },
+        }
+      : {}),
   };
 }
 

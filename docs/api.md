@@ -56,7 +56,9 @@ Every error is a single JSON shape:
 | 429 | `BUDGET_EXCEEDED`, `RATE_LIMITED` | Limit hit |
 | 500 | `INTERNAL_ERROR` | Bug; includes `requestId` |
 
-Deploy-specific codes map to their own statuses: `DEPLOY_NOT_FOUND` 404; `DEPLOY_ALREADY_RUNNING`, `DEPLOY_CANCELLED` 409; `DEPLOY_TOKEN_MISSING`, `DEPLOY_TOKEN_INVALID`, `DEPLOY_CLI_MISSING`, `DEPLOY_MISSING_ENV`, `DEPLOY_BUILD_FAILED` 422; `DEPLOY_UPLOAD_FAILED` 502; `DEPLOY_TIMEOUT` 504.
+Deploy-specific codes map to their own statuses: `DEPLOY_NOT_FOUND` 404; `DEPLOY_ALREADY_RUNNING`, `DEPLOY_CANCELLED`, `DEPLOY_INVALID_STATE` 409; `DEPLOY_TOKEN_MISSING`, `DEPLOY_TOKEN_INVALID`, `DEPLOY_CLI_MISSING`, `DEPLOY_MISSING_ENV`, `DEPLOY_BUILD_FAILED`, `DEPLOY_ROLLBACK_CONFIG_MISSING`, `DEPLOY_ROLLBACK_UNSUPPORTED` 422; `DEPLOY_UPLOAD_FAILED`, `DEPLOY_ROLLBACK_FAILED` 502; `DEPLOY_TIMEOUT` 504.
+
+Pull request codes also use their own statuses: `PR_WORKTREE_DIRTY` 409; `PR_BRANCH_MISSING`, `PR_BASE_INVALID`, `PR_NO_COMMITS`, `PR_REMOTE_NOT_FOUND`, `PR_REMOTE_INVALID`, `PR_GH_MISSING`, `PR_AUTH_REQUIRED` 422; `PR_PUSH_FAILED`, `PR_CREATE_FAILED` 502. Pull request creation also returns `CONFLICT_TASK_RUNNING` or `CONFLICT_TASK_NOT_REVIEWABLE` 409 for invalid task states and `CONFIRMATION_REQUIRED` 409 when `confirm: true` is missing.
 
 Unknown routes return 404 with the same envelope.
 
@@ -114,10 +116,13 @@ Response: `{status, name, version, schemaVersion}`.
 | GET | `/api/projects/:id/board` | Task board with statuses and progress |
 | POST | `/api/tasks/:id/start` | Create the worktree and branch (`{base?}`) |
 | GET | `/api/tasks/:id/diff` | Unified diff with per-file hunks |
-| POST | `/api/tasks/:id/approve` | Approve (full or partial via `decisions`) |
+| POST | `/api/tasks/:id/approve` | Approve (full or partial via `decisions`; optional pull request via `createPullRequest` / `pullRequest`) |
+| POST | `/api/tasks/:id/pull-request` | Push the task branch and create or reuse an open GitHub pull request (`{confirm: true, title?, body?, draft?, base?}`) |
 | POST | `/api/tasks/:id/reject` | Reject and clean up |
 | POST | `/api/tasks/:id/request-changes` | Request changes with notes |
 | GET | `/api/tasks/:id/audit` | Chronological audit trail |
+
+`POST /api/tasks/:id/approve` accepts optional `createPullRequest: true` and `pullRequest: {title?, body?, draft?, base?}`. Pull request creation is allowed only for full approval (not partial `decisions` or `patch-only`) and runs before the local merge, so a failed push or PR leaves the task unmerged. The standalone endpoint requires `confirm: true` (409 `CONFIRMATION_REQUIRED` otherwise) and returns `{pullRequest}`. A pull request DTO is `{taskId, provider: "github", owner, repo, number, url, title, baseBranch, headBranch, draft, alreadyExisted, createdAt}`. The task branch must have committed changes and a clean worktree (when present), `origin` must be a GitHub remote, and `gh` must be installed and authenticated. Creating a pull request pushes the branch to `origin`; an existing open PR for the same head/base is returned with `alreadyExisted: true`. Metadata is stored in project settings and the action is recorded as `pull_request.created` in the audit trail.
 
 ### Runs
 
@@ -157,6 +162,8 @@ Provider responses never contain plaintext keys; only masked values and the
 key source (`env`, `project`, `user`, or `missing`) are returned. Custom
 providers accept an OpenAI-compatible base URL; connection tests request
 `<baseUrl>/models` with a Bearer token when one is configured.
+
+The project config includes `notifications: {desktop: boolean}` (default `false`). `PUT /api/config` and `PUT /api/projects/:id/config` accept `notifications: {desktop?: boolean}` and merge it with the current value. When enabled, supported desktop environments (Linux `notify-send`, macOS `osascript`) receive best-effort notifications when a run finishes and awaits review, fails, or is cancelled; unsupported or missing notification binaries are skipped silently.
 
 ### Export
 
@@ -201,6 +208,8 @@ Preview paths exist when the server was started with a preview manager (the defa
 | DELETE | `/api/env-vars/:id` | Delete an env var owned by the active project |
 
 Deploy paths exist when the server was started with a deploy engine (the default via `eka open`).
+
+`POST /api/deployments/:id/rollback` requires a `ready` deployment with a provider id, the provider token, and target config keys (`VERCEL_PROJECT_ID` for Vercel, `NETLIFY_SITE_ID` for Netlify, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_PROJECT_NAME` for Cloudflare Pages), read from the environment, `.ekatools/.env.local`, or deploy env vars scoped to that provider and environment. It calls the provider's restore API, propagates failures, records a new deployment row with `rollbackOf` set to the restored deployment (original rows are never deleted), and writes a `deployment.rolled_back` audit event.
 
 ## SSE event streams
 

@@ -245,12 +245,40 @@ export interface ApprovalDecision {
   hunks: "all" | string[];
 }
 
+export interface PullRequestOptions {
+  title?: string;
+  body?: string;
+  draft?: boolean;
+  base?: string;
+}
+
+export interface PullRequestDto {
+  taskId: string;
+  provider: "github";
+  owner: string;
+  repo: string;
+  number: number;
+  url: string;
+  title: string;
+  baseBranch: string;
+  headBranch: string;
+  draft: boolean;
+  alreadyExisted: boolean;
+  createdAt: string;
+}
+
+export interface CreatePullRequestRequest extends PullRequestOptions {
+  confirm: boolean;
+}
+
 export interface ApproveTaskRequest {
   decisions?: ApprovalDecision[];
   mergeStrategy?: MergeStrategy;
   deleteWorktree?: boolean;
   deleteBranch?: boolean;
   message?: string;
+  createPullRequest?: boolean;
+  pullRequest?: PullRequestOptions;
 }
 
 export interface ApproveTaskResponse {
@@ -262,6 +290,7 @@ export interface ApproveTaskResponse {
   branchDeleted: boolean;
   worktreeRemoved: boolean;
   patchPath?: string;
+  pullRequest?: PullRequestDto;
   alreadyApproved?: boolean;
 }
 

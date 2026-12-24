@@ -24,6 +24,11 @@ import { promoteReadyTasks } from "./board";
 import { type ApprovedPatchResult, buildApprovedPatch, computeTaskDiff } from "./diff";
 import { getGitStatus, isGitRepository, resolveCommit, runGit, runGitChecked } from "./git";
 import { cleanupTaskWorktree } from "./manager";
+import {
+  createTaskPullRequest,
+  getTaskPullRequest,
+  type PullRequestDependencies,
+} from "./pull-request";
 import { assertSafeTaskId } from "./slug";
 
 export interface ApproveTaskInput {
@@ -31,6 +36,7 @@ export interface ApproveTaskInput {
   project: ProjectRow;
   taskId: string;
   request?: ApproveTaskRequest;
+  pullRequestDeps?: PullRequestDependencies;
 }
 
 export interface RejectTaskInput {
@@ -599,7 +605,7 @@ async function finalizeApproval(
 }
 
 export async function approveTaskChanges(input: ApproveTaskInput): Promise<ApproveTaskResponse> {
-  const { db, project, taskId } = input;
+  const { db, project, taskId, pullRequestDeps } = input;
   const request = input.request ?? {};
   const task = await loadTask(db, project, taskId);
 
@@ -618,6 +624,24 @@ export async function approveTaskChanges(input: ApproveTaskInput): Promise<Appro
         alreadyApproved: true,
       };
       if (scope.patchPath) replay.patchPath = scope.patchPath;
+      const storedPullRequest = await getTaskPullRequest(db, project.id, task.id);
+      if (storedPullRequest) {
+        replay.pullRequest = storedPullRequest;
+      } else if (
+        request.createPullRequest === true ||
+        (request.createPullRequest === undefined && request.pullRequest !== undefined)
+      ) {
+        replay.pullRequest = await createTaskPullRequest({
+          db,
+          project,
+          taskId: task.id,
+          request: {
+            confirm: true,
+            ...(request.pullRequest ?? {}),
+          },
+          ...(pullRequestDeps !== undefined ? { deps: pullRequestDeps } : {}),
+        });
+      }
       return replay;
     }
     throw conflictNotReviewable(
@@ -701,6 +725,35 @@ export async function approveTaskChanges(input: ApproveTaskInput): Promise<Appro
     });
   }
   const worktree = resolve(project.rootPath, worktreePath);
+  const wantsPullRequest =
+    request.createPullRequest === true ||
+    (request.createPullRequest === undefined && request.pullRequest !== undefined);
+  if (wantsPullRequest && strategy === "patch-only") {
+    throw new EkaError(
+      "VALIDATION_ERROR",
+      "Creating a pull request is not supported with the patch-only strategy",
+      {
+        details: { taskId: task.id, strategy },
+        remediation:
+          "Use squash, merge, or rebase with full approval to open a pull request, or apply the patch manually.",
+      },
+    );
+  }
+  if (wantsPullRequest && isPartial) {
+    throw new EkaError(
+      "VALIDATION_ERROR",
+      "Creating a pull request requires approving all files and hunks",
+      {
+        details: {
+          taskId: task.id,
+          strategy,
+          rejected: built.rejectedFiles,
+        },
+        remediation:
+          "Approve every file and hunk to open a pull request, or create the PR from a manually committed branch.",
+      },
+    );
+  }
 
   if (strategy === "patch-only") {
     assertSafeTaskId(task.id);
@@ -787,22 +840,39 @@ export async function approveTaskChanges(input: ApproveTaskInput): Promise<Appro
   const { root, targetShaBefore } = await resolveTargetCheckout(ctx);
   const message = resolveCommitMessage(request.message, task);
 
+  if (strategy === "merge" || strategy === "rebase") {
+    assertCommittedWorktree(ctx, worktree);
+    assertTargetClean(ctx, root, targetShaBefore);
+  }
+
+  const pullRequest = wantsPullRequest
+    ? await createTaskPullRequest({
+        db,
+        project,
+        taskId: task.id,
+        request: {
+          confirm: true,
+          ...(request.pullRequest ?? {}),
+        },
+        ...(pullRequestDeps !== undefined ? { deps: pullRequestDeps } : {}),
+      })
+    : undefined;
+
+  let response: ApproveTaskResponse;
   if (strategy === "squash") {
-    return finalizeApproval(
+    response = await finalizeApproval(
       ctx,
       targetShaBefore,
       await applySquash(ctx, root, targetShaBefore, worktree),
     );
-  }
-
-  assertCommittedWorktree(ctx, worktree);
-  assertTargetClean(ctx, root, targetShaBefore);
-  if (strategy === "merge") {
+  } else if (strategy === "merge") {
     const mergeSha = await executeMerge(ctx, root, task.branch, targetShaBefore, message);
-    return finalizeApproval(ctx, targetShaBefore, mergeSha);
+    response = await finalizeApproval(ctx, targetShaBefore, mergeSha);
+  } else {
+    const rebaseSha = await executeRebase(ctx, root, worktree, task.branch, targetShaBefore);
+    response = await finalizeApproval(ctx, targetShaBefore, rebaseSha);
   }
-  const rebaseSha = await executeRebase(ctx, root, worktree, task.branch, targetShaBefore);
-  return finalizeApproval(ctx, targetShaBefore, rebaseSha);
+  return pullRequest ? { ...response, pullRequest } : response;
 }
 
 function reviewNotesKey(projectId: string, taskId: string): string {

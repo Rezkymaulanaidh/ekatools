@@ -552,6 +552,41 @@ export function ProjectSettingsForm({
           </div>
         </section>
 
+        <section id="notifications" className="eka-card scroll-mt-24 space-y-3 p-5">
+          <div>
+            <p className="eka-kicker">Notifications</p>
+            <h2 className="mt-1 font-display text-2xl text-ink">Desktop alerts</h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Best-effort system notifications when a run finishes, fails, or awaits review. They
+              never include secrets or full diffs.
+            </p>
+          </div>
+          <label className="flex items-start gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={draft.notifications?.desktop === true}
+              onChange={(event) => {
+                const value = event.target.checked;
+                updateText(
+                  () =>
+                    setDraft((current) => ({
+                      ...current,
+                      notifications: { desktop: value },
+                    })),
+                  { notifications: { desktop: value } },
+                  true,
+                );
+              }}
+            />
+            <span>
+              Enable desktop notifications
+              <span className="mt-1 block text-xs text-muted">
+                Uses notify-send on Linux and osascript on macOS. Silently skipped when unavailable.
+              </span>
+            </span>
+          </label>
+        </section>
+
         <section id="deploy" className="eka-card scroll-mt-24 space-y-3 p-5">
           <div>
             <p className="eka-kicker">Deploy</p>

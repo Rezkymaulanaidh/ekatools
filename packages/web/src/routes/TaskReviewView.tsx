@@ -202,6 +202,7 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
   const [selections, setSelections] = useState<Selections>({});
   const [selectionsReady, setSelectionsReady] = useState(false);
   const [message, setMessage] = useState("");
+  const [createPullRequest, setCreatePullRequest] = useState(false);
   const [notes, setNotes] = useState("");
   const [confirmingReject, setConfirmingReject] = useState(false);
   const [agentId, setAgentId] = useState<string | null>(null);
@@ -286,6 +287,7 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
           decisions,
           mergeStrategy: strategy,
           ...(message.trim().length > 0 ? { message: message.trim() } : {}),
+          ...(createPullRequest && !isPartial ? { createPullRequest: true } : {}),
         },
       });
       setApproved(result);
@@ -426,6 +428,20 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
             {approved.alreadyApproved ? "Already approved." : "Approved."} Merge SHA:{" "}
             <span className="font-mono">{approved.mergeSha ?? "(none)"}</span>
           </p>
+          {approved.pullRequest ? (
+            <p className="mt-1 text-xs">
+              {approved.pullRequest.alreadyExisted ? "Existing pull request" : "Pull request"} #
+              {approved.pullRequest.number}:{" "}
+              <a
+                href={approved.pullRequest.url}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono underline"
+              >
+                {approved.pullRequest.url}
+              </a>
+            </p>
+          ) : null}
           {approved.rejected.length > 0 ? (
             <p className="mt-1 text-xs">
               Rejected files: <span className="font-mono">{approved.rejected.join(", ")}</span>
@@ -630,6 +646,21 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
                 </button>
               )}
             </div>
+            <label className="flex items-start gap-2 text-xs text-muted">
+              <input
+                type="checkbox"
+                checked={createPullRequest && !isPartial}
+                disabled={isPartial || approveTask.isPending}
+                onChange={(event) => setCreatePullRequest(event.target.checked)}
+              />
+              <span>
+                Create GitHub pull request from the task branch
+                <span className="mt-0.5 block">
+                  Pushes the branch with git and runs the GitHub CLI (`gh`) after full approval. The
+                  branch must have committed changes and `gh` must be authenticated.
+                </span>
+              </span>
+            </label>
             <div>
               <label htmlFor="review-notes" className="eka-kicker">
                 Request changes

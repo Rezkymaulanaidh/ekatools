@@ -51,6 +51,7 @@ export interface TestAppOptions {
   adapterDetector?: AppOptions["adapterDetector"];
   previewManager?: AppOptions["previewManager"];
   deployEngine?: AppOptions["deployEngine"];
+  notifyDesktop?: AppOptions["notifyDesktop"];
 }
 
 export interface TestApp {
@@ -88,6 +89,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.adapterDetector ? { adapterDetector: opts.adapterDetector } : {}),
     ...(opts.previewManager ? { previewManager: opts.previewManager } : {}),
     ...(opts.deployEngine ? { deployEngine: opts.deployEngine } : {}),
+    ...(opts.notifyDesktop ? { notifyDesktop: opts.notifyDesktop } : {}),
   });
 
   return {

@@ -105,6 +105,11 @@ export const updateConfigRequestSchema = z.strictObject({
     })
     .optional(),
   contextPolicy: z.enum(["minimal", "standard", "full"]).optional(),
+  notifications: z
+    .strictObject({
+      desktop: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export const patchProjectRequestSchema = z.strictObject({
@@ -117,6 +122,14 @@ export const patchProjectRequestSchema = z.strictObject({
       executor: z.string().nullable().optional(),
     })
     .optional(),
+});
+
+export const createPullRequestRequestSchema = z.strictObject({
+  confirm: z.boolean(),
+  title: nonEmptyString.max(256).optional(),
+  body: z.string().max(20000).optional(),
+  draft: z.boolean().optional(),
+  base: nonEmptyString.max(256).optional(),
 });
 
 export const startRunRequestSchema = z.strictObject({

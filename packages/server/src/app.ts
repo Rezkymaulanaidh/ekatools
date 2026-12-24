@@ -42,6 +42,7 @@ export interface AppOptions {
   previewManager?: PreviewManagerLike;
   previewLookup?: PreviewLookup;
   deployEngine?: DeployEngineLike;
+  notifyDesktop?: RouteContext["notifyDesktop"];
   /** Reuse an existing connection instead of opening and owning one. */
   db?: RouteContext["db"];
 }
@@ -91,6 +92,7 @@ export function createApp(opts: AppOptions): AppHandle {
     ...(opts.previewManager ? { previewManager: opts.previewManager } : {}),
     ...(opts.previewLookup ? { previewLookup: opts.previewLookup } : {}),
     ...(opts.deployEngine ? { deployEngine: opts.deployEngine } : {}),
+    ...(opts.notifyDesktop ? { notifyDesktop: opts.notifyDesktop } : {}),
   };
 
   const app = new Hono();

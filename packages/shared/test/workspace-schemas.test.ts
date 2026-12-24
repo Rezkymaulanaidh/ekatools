@@ -193,6 +193,13 @@ describe("approveTaskRequestSchema", () => {
       deleteWorktree: false,
       deleteBranch: false,
       message: "feat: custom",
+      createPullRequest: true,
+      pullRequest: {
+        title: "Add feature",
+        body: "Pull request body",
+        draft: true,
+        base: "main",
+      },
     };
     expect(approveTaskRequestSchema.safeParse(request).success).toBe(true);
   });
@@ -211,6 +218,12 @@ describe("approveTaskRequestSchema", () => {
     expect(approveTaskRequestSchema.safeParse({ mergeStrategy: "octopus" }).success).toBe(false);
     expect(approveTaskRequestSchema.safeParse({ message: "   " }).success).toBe(false);
     expect(approveTaskRequestSchema.safeParse({ force: true }).success).toBe(false);
+    expect(approveTaskRequestSchema.safeParse({ pullRequest: { title: "  " } }).success).toBe(
+      false,
+    );
+    expect(approveTaskRequestSchema.safeParse({ pullRequest: { draft: "yes" } }).success).toBe(
+      false,
+    );
   });
 });
 

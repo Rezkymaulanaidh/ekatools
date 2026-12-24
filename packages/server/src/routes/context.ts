@@ -1,4 +1,9 @@
-import type { AdapterInfo, DbHandle, LlmClientFactory } from "@ekatools/core";
+import type {
+  AdapterInfo,
+  DbHandle,
+  DesktopNotificationInput,
+  LlmClientFactory,
+} from "@ekatools/core";
 import type {
   DeploymentDto,
   DeploymentStatus,
@@ -108,4 +113,5 @@ export interface RouteContext {
   previewManager?: PreviewManagerLike;
   previewLookup?: PreviewLookup;
   deployEngine?: DeployEngineLike;
+  notifyDesktop?: (input: DesktopNotificationInput) => Promise<unknown>;
 }

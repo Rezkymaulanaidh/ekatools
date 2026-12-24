@@ -1,13 +1,13 @@
 # Roadmap
 
-This mirrors Section 25 of `plan.md`. Version `0.2.x` adds the web control panel (provider keys, custom providers, models, budget, safety policy, preview, deploy, live file persistence), installer/update script, embedded web UI in release binaries, and base-branch preview. The `0.1.x` line delivered the MVP loop: planning, built-in and external agents, review, preview, deploy, and hardening.
+This mirrors Section 25 of `plan.md`. Version `0.3.x` adds GitHub pull request creation from task approval, opt-in desktop notifications, and real-provider rollback/deploy hardening. Version `0.2.x` added the web control panel (provider keys, custom providers, models, budget, safety policy, preview, deploy, live file persistence), installer/update script, embedded web UI in release binaries, and base-branch preview. The `0.1.x` line delivered the MVP loop: planning, built-in and external agents, review, preview, deploy, and hardening.
 
 ## After MVP
 
 | Version | Focus |
 |---|---|
 | 0.2 | Web control panel, installer/update script, embedded web UI in release binaries, base-branch preview (shipped) |
-| 0.3 | PR creation, desktop notifications, real-provider rollback and deploy hardening |
+| 0.3 | PR creation, desktop notifications, real-provider rollback and deploy hardening (shipped) |
 | 0.3.x | Project templates, multi-project support |
 | 0.4 | Continuous mode (build the queue), Docker sandbox option |
 | 0.5 | Module-map visualization, monorepo multi-app preview, plugin API for adapters and deploy providers |

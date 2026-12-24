@@ -57,7 +57,7 @@ The task has no completed run to review, or it is not in `review` status. Check 
 
 ## `CONFIRMATION_REQUIRED` (409)
 
-A mutating API call (deploy, rollback, env unset) was sent without `confirm: true`. The CLI prompts interactively instead; in scripts, pass `--yes`.
+A mutating API call (deploy, rollback, pull request creation, env unset) was sent without `confirm: true`. The CLI prompts interactively instead; in scripts, pass `--yes`.
 
 ## `POLICY_DENIED` (exit 4)
 
@@ -115,6 +115,34 @@ eka deploy --provider vercel
 ## Deploy failed: `DEPLOY_BUILD_FAILED`, `DEPLOY_UPLOAD_FAILED`, `DEPLOY_TIMEOUT`
 
 Read the stored build log (`eka deploy log <deploymentId>`) and the terminal output. Build failures are ordinary project build errors; upload failures are usually network or auth; timeouts retry from the deployment list.
+
+## Rollback failed: `DEPLOY_ROLLBACK_CONFIG_MISSING`, `DEPLOY_INVALID_STATE`, `DEPLOY_ROLLBACK_UNSUPPORTED`, `DEPLOY_ROLLBACK_FAILED`
+
+- `DEPLOY_ROLLBACK_CONFIG_MISSING`: set the provider target keys (`VERCEL_PROJECT_ID`, `NETLIFY_SITE_ID`, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_PROJECT_NAME`) in `.ekatools/.env.local`, the environment, or scoped deploy env vars.
+- `DEPLOY_INVALID_STATE`: only a `ready` deployment with a provider deployment id that belongs to the active project can be rolled back.
+- `DEPLOY_ROLLBACK_UNSUPPORTED`: this deployment cannot be rolled back through the provider API; use the provider dashboard instead.
+- `DEPLOY_ROLLBACK_FAILED`: check the provider token, provider status, and network, then retry. Provider details are redacted in the error.
+
+## Pull request failed: `PR_GH_MISSING`, `PR_AUTH_REQUIRED`
+
+Pull request creation requires the GitHub CLI. Install `gh` and authenticate before retrying:
+
+```bash
+gh auth status
+gh auth login
+```
+
+## Pull request failed: `PR_REMOTE_NOT_FOUND`, `PR_REMOTE_INVALID`, `PR_BRANCH_MISSING`, `PR_BASE_INVALID`, `PR_NO_COMMITS`, `PR_WORKTREE_DIRTY`
+
+- `PR_REMOTE_NOT_FOUND` / `PR_REMOTE_INVALID`: `origin` must be a GitHub HTTPS, SSH, or `git://` URL.
+- `PR_BRANCH_MISSING`: the task branch was deleted after approval; keep it with `--keep-branch` / `deleteBranch: false` or create the PR during approval.
+- `PR_BASE_INVALID`: the requested base branch does not exist locally.
+- `PR_NO_COMMITS`: commit task changes in the worktree before creating a PR.
+- `PR_WORKTREE_DIRTY`: commit or discard uncommitted worktree changes. Pull request creation also requires full approval; partial `--decisions` and `patch-only` are rejected with `VALIDATION_ERROR`.
+
+## Pull request failed: `PR_PUSH_FAILED`, `PR_CREATE_FAILED`
+
+Check that `gh` is authenticated (`gh auth status`), git can push to the repository (`gh auth setup-git` or SSH), and your account can create pull requests (branch protection or repository permissions may block it). Then retry.
 
 ## `eka doctor` reports git version too old
 

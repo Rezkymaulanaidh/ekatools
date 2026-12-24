@@ -6,6 +6,7 @@ ekatools deploys to Vercel, Netlify, and Cloudflare Pages. Deployments run from 
 
 - A provider token, configured like a model key: `eka config set-key vercel` (also `netlify`, `cloudflare`). The key is stored in `.ekatools/.env.local` and masked in every output.
 - The provider CLI on `PATH` when the adapter requires it (`vercel`, `netlify`, `wrangler`). `eka doctor` checks deploy tokens and CLIs.
+- Rollback target config: `VERCEL_PROJECT_ID` for Vercel, `NETLIFY_SITE_ID` for Netlify, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_PROJECT_NAME` for Cloudflare Pages. Set these in the environment, `.ekatools/.env.local`, or as deploy env vars scoped to the provider and environment (`eka env set <KEY> <value> --provider <provider> --scope <environment>`).
 
 ## Deploying
 
@@ -58,7 +59,15 @@ eka deploy cancel <deploymentId>
 eka deploy rollback <deploymentId>
 ```
 
-`rollback` re-deploys the previous successful deployment and asks for confirmation unless `--yes` is given. Cancellation only works while a deployment is running; cancelling exits with the deployment record. All commands require the studio daemon (`eka open`) or `EKA_DAEMON_URL` + `EKA_SESSION_TOKEN`.
+`rollback` asks for confirmation unless `--yes` is given, then calls the provider's restore API:
+
+- Vercel: `POST https://api.vercel.com/v1/projects/{projectId}/rollback/{deploymentId}` (requires `VERCEL_PROJECT_ID`)
+- Netlify: `POST https://api.netlify.com/api/v1/sites/{siteId}/deploys/{deployId}/restore` (requires `NETLIFY_SITE_ID`)
+- Cloudflare Pages: `POST https://api.cloudflare.com/client/v4/accounts/{accountId}/pages/projects/{projectName}/deployments/{deploymentId}/rollback` (requires `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_PROJECT_NAME`)
+
+The deployment must belong to the project, be in `ready` status, and have a provider deployment id. Rollback requires the provider token and target config keys above, takes the per-project/provider/environment deploy lock, and propagates provider or network failures. It records a new deployment row with `rollback_of` pointing to the restored deployment; original rows are never deleted. The action is recorded as `deployment.rolled_back` in the audit trail. Typical errors are `DEPLOY_INVALID_STATE` (invalid deployment state or ownership), `DEPLOY_ROLLBACK_CONFIG_MISSING` (missing target config), `DEPLOY_ROLLBACK_UNSUPPORTED` (the provider/deployment cannot be rolled back through the API), and `DEPLOY_ROLLBACK_FAILED` (provider rejection or timeout). Tokens and provider response details are redacted from errors.
+
+Cancellation only works while a deployment is running; cancelling exits with the deployment record. All commands require the studio daemon (`eka open`) or `EKA_DAEMON_URL` + `EKA_SESSION_TOKEN`. Rollback is covered by automated tests with injected provider responses; live rollback against real provider accounts is not part of the test suite.
 
 ## Security notes
 

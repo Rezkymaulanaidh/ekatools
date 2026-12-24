@@ -220,7 +220,7 @@ The argument may be a run id or a task id (resolved to the task's latest run). U
 Show the task diff and approve, reject or request changes.
 
 ```text
-eka review <taskId> [--approve] [--decisions <json>] [--strategy <strategy>] [--reject]
+eka review <taskId> [--approve] [--decisions <json>] [--strategy <strategy>] [--create-pr] [--reject]
 eka review <taskId> --request-changes <note> [--interactive] [--no-delete-worktree] [--keep-branch]
 ```
 
@@ -229,13 +229,16 @@ eka review <taskId> --request-changes <note> [--interactive] [--no-delete-worktr
 | `--approve` | Approve all changes (or the selected hunks via `--decisions`) |
 | `--decisions <json>` | JSON array of `{path, hunks}` approval decisions |
 | `--strategy <strategy>` | Merge strategy: `squash` (default), `merge`, `rebase`, or `patch-only` |
+| `--create-pr` | Open a GitHub pull request from the task branch after full approval (requires committed changes and an authenticated `gh` CLI) |
 | `--reject` | Reject the task, cancel it and remove worktree and branch |
 | `--request-changes <note>` | Request changes with a review note |
 | `--interactive` | Interactively pick hunks (TTY only; falls back to summary) |
 | `--no-delete-worktree` | Keep the worktree after approval |
 | `--keep-branch` | Keep the task branch after approval |
 
-Without action flags the command prints the diff only. Approve JSON: `{taskId, status, mergeSha, rejected, strategy, branchDeleted, worktreeRemoved, patchPath?, alreadyApproved?}`. Reject JSON: `{taskId, status, worktreeRemoved, branchDeleted}`. Request-changes JSON: `{taskId, iteration, notes}`. Malformed `--decisions` or an empty `--request-changes` note exit `1` with `VALIDATION_ERROR`.
+Without action flags the command prints the diff only. Approve JSON: `{taskId, status, mergeSha, rejected, strategy, branchDeleted, worktreeRemoved, patchPath?, pullRequest?, alreadyApproved?}`. Reject JSON: `{taskId, status, worktreeRemoved, branchDeleted}`. Request-changes JSON: `{taskId, iteration, notes}`. Malformed `--decisions` or an empty `--request-changes` note exit `1` with `VALIDATION_ERROR`.
+
+`--create-pr` pushes the task branch to `origin` and creates (or reuses) an open GitHub pull request through `gh`. It requires full approval (not partial `--decisions` or `patch-only`), a GitHub `origin` remote, committed task changes, and an authenticated `gh` CLI. Human approval output prints `Pull request` or `Existing PR` with `#number url`.
 
 ## eka audit
 
@@ -309,7 +312,7 @@ eka deploy rollback <deploymentId> [--yes]
 | `--lines <n>` | (log) Number of trailing lines to show |
 | `--follow` | (log) Stream deployment events as they happen |
 
-`deploy history` is an alias for `deploy list`. `deploy` runs the preflight, prints the target, and asks for confirmation (declining exits `3`); `--yes` skips the prompt. A failed deployment exits `1`. `list` JSON: `{deployments: [...]}`. `status`, `cancel`, and `rollback` print the deployment record (JSON: the `DeploymentDto`). `rollback` also requires confirmation unless `--yes` is given.
+`deploy history` is an alias for `deploy list`. `deploy` runs the preflight, prints the target, and asks for confirmation (declining exits `3`); `--yes` skips the prompt. A failed deployment exits `1`. `list` JSON: `{deployments: [...]}`. `status`, `cancel`, and `rollback` print the deployment record (JSON: the `DeploymentDto`). `rollback` also requires confirmation unless `--yes` is given. Rollback calls the provider restore API and requires the provider token plus target config (`VERCEL_PROJECT_ID`, `NETLIFY_SITE_ID`, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_PROJECT_NAME`); see `docs/deploy.md`.
 
 ## eka env
 
