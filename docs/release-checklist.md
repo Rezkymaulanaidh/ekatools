@@ -12,11 +12,11 @@ the repo root before tagging any release.
 | Lint (Biome) | `bun run lint` | PASS (2026-12-24; 0 errors, 10 warnings) |
 | Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-24) |
 | Test suite | `bun run test` | PASS (2026-12-24): 104 files / 989 tests |
-| Build (web + binary) | `bun run build`; `.github/workflows/release.yml` | PASS (2026-12-24; `build:web` local + release workflow run `51467276320` built all binaries; binary ~157 MB) |
+| Build (web + binary) | `bun run build`; `.github/workflows/release.yml` | PASS (2026-12-24; local `bun run build` built `dist/eka` 159.84 MB with embedded web UI; release workflow run `51477268841` built all binaries) |
 | Performance budgets | `bun run bench` | PASS via CI "Performance budgets" job (main run `51467722695`, 2026-12-24) |
 | Installer script | `bash -n install.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-24): 6 offline tests, plus live pre-release install with checksum and `--version` check |
 | Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-24): local standalone binary served `/` and its JS asset from embedded `packages/web/dist` |
-| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-24, hosted tag run `51467276320`): 9 assets published as **prerelease** [v0.2.0](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.0) — `eka-{linux,darwin}-{x64,arm64}`, per-file `.sha256`, and `SHA256SUMS`; tag `b65c75a` |
+| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-24, hosted tag run `51477268841`): 9 assets published as **prerelease** [v0.2.1](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.1) — `eka-{linux,darwin}-{x64,arm64}`, per-file `.sha256`, and `SHA256SUMS`; tag `6d3b386`. Earlier `v0.2.0` prerelease (run `51467276320`) did not embed the web UI and is superseded. |
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-24): 35 commands in 11 files |
 | Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS: all 0.2.1 |
 
