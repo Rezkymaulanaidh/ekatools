@@ -16,7 +16,7 @@ the repo root before tagging any release.
 | Performance budgets | `bun run bench` | PASS via CI "Performance budgets" job (main run `51467722695`, 2026-12-24) |
 | Installer script | `bash -n install.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-24): 6 offline tests, plus live pre-release install with checksum and `--version` check |
 | Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-24): local standalone binary served `/` and its JS asset from embedded `packages/web/dist` |
-| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-24, hosted tag run `51477268841`): 9 assets published as **prerelease** [v0.2.2](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.2) — `eka-{linux,darwin}-{x64,arm64}`, per-file `.sha256`, and `SHA256SUMS`; tag `6d3b386`. Earlier `v0.2.0` prerelease (run `51467276320`) did not embed the web UI and is superseded. |
+| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-24, hosted tag run `51489042891`): 9 assets published as **prerelease** [v0.2.2](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.2) — `eka-{linux,darwin}-{x64,arm64}`, per-file `.sha256`, and `SHA256SUMS`; tag `76fabf2`. Earlier `v0.2.0` prerelease (run `51467276320`) did not embed the web UI and is superseded. |
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-24): 35 commands in 11 files |
 | Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS: all 0.2.2 |
 

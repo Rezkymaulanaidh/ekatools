@@ -22,6 +22,10 @@ All notable changes to ekatools are documented here. Versions follow semver;
   desktop notifications, and real-provider rollback/deploy hardening; templates
   and multi-project support follow in 0.3.x.
 
+### Fixed
+
+- Preview list queries now honor the `taskId` filter, keeping task and base-branch previews isolated.
+
 ### Changed
 
 - Documentation covers base-branch previews in the README, CLI docs, concepts,
