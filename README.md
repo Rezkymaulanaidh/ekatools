@@ -33,6 +33,8 @@ Vercel, Netlify, and Cloudflare Pages.
   are files and SQLite state under `.ekatools/`, editable from the CLI or the
   local web studio.
 
+> Why the name **ekatools**? Read [docs/name.md](docs/name.md).
+
 ## Web control panel
 
 Run `eka open` and open the studio, then choose **Settings** (or open
