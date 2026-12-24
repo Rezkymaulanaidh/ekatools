@@ -138,6 +138,9 @@ describe("PreviewManager", () => {
       expect(session.pid).not.toBeNull();
       expect(existsSync(session.logPath)).toBe(true);
       expect(mgr.getStatus(session.id)?.port).toBe(session.port);
+      expect(mgr.list("T-1")).toHaveLength(1);
+      expect(mgr.list("base")).toHaveLength(0);
+      expect(mgr.list()).toHaveLength(1);
       await mgr.stop(session.id);
       expect(mgr.getStatus(session.id)).toBeNull();
     } finally {

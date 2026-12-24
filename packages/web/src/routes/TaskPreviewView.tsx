@@ -3,7 +3,13 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { PreviewFrame } from "../components/PreviewFrame";
 import { getSessionToken } from "../lib/api";
 import { type ConsoleEntry, groupConsoleErrors } from "../lib/preview";
-import { usePreview, usePreviews, useStartPreview, useStopPreview } from "../lib/queries";
+import {
+  usePreview,
+  usePreviews,
+  useStartBasePreview,
+  useStartPreview,
+  useStopPreview,
+} from "../lib/queries";
 
 export interface TaskPreviewViewProps {
   projectId: string;
@@ -26,9 +32,14 @@ function usePreviewMessages(onEntry: (text: string) => void) {
 
 export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewViewProps) {
   const tokenPresent = getSessionToken() !== null;
-  const previews = usePreviews(taskId);
+  const [source, setSource] = useState<"base" | "task">("task");
+  const isBase = source === "base";
+  const previews = usePreviews(isBase ? "base" : taskId);
   const startPreview = useStartPreview(taskId);
+  const startBasePreview = useStartBasePreview(projectId);
   const stopPreview = useStopPreview();
+  const startPending = isBase ? startBasePreview.isPending : startPreview.isPending;
+  const startError = isBase ? startBasePreview.error : startPreview.error;
 
   const [consoleEntries, setConsoleEntries] = useState<ConsoleEntry[]>([]);
   const entryId = useRef(0);
@@ -61,13 +72,24 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
   };
 
   const start = async () => {
+    if (isBase) {
+      await startBasePreview.mutateAsync({ installFirst: false }).catch(() => {});
+      return;
+    }
     await startPreview.mutateAsync({ installFirst: false }).catch(() => {});
   };
 
   const restart = async () => {
     if (preview === undefined) return;
     await stopPreview.mutateAsync(preview.id).catch(() => {});
-    await startPreview.mutateAsync({ installFirst: false }).catch(() => {});
+    await start();
+  };
+
+  const selectSource = (next: "base" | "task") => {
+    if (next === source) return;
+    setSource(next);
+    setConsoleEntries([]);
+    setShowConsole(false);
   };
 
   const stop = async () => {
@@ -109,20 +131,22 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
             {taskId}
           </h1>
         </div>
-        <div className="flex flex-wrap gap-2" title="Base-branch preview is not supported yet">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled
-            className="eka-button eka-button-quiet cursor-not-allowed opacity-50"
+            onClick={() => selectSource("base")}
+            aria-pressed={isBase}
+            className={`eka-button ${isBase ? "eka-button-primary" : "eka-button-quiet"}`}
           >
-            Base
+            Base branch
           </button>
           <button
             type="button"
-            disabled
-            className="eka-button eka-button-primary cursor-default opacity-60"
+            onClick={() => selectSource("task")}
+            aria-pressed={!isBase}
+            className={`eka-button ${isBase ? "eka-button-quiet" : "eka-button-primary"}`}
           >
-            Task
+            Task worktree
           </button>
         </div>
       </header>
@@ -131,9 +155,7 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
         <ErrorBanner error={previews.error} title="Could not load previews" />
       ) : null}
       {detail.error ? <ErrorBanner error={detail.error} title="Could not load preview" /> : null}
-      {startPreview.error ? (
-        <ErrorBanner error={startPreview.error} title="Could not start preview" />
-      ) : null}
+      {startError ? <ErrorBanner error={startError} title="Could not start preview" /> : null}
       {stopPreview.error ? (
         <ErrorBanner error={stopPreview.error} title="Could not stop preview" />
       ) : null}
@@ -142,19 +164,22 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
         <section className="eka-card p-5">
           <p className="eka-kicker">No preview yet</p>
           <h2 className="mt-1 font-display text-xl font-semibold text-ink">
-            Start a preview from the task worktree
+            {isBase
+              ? "Start a preview from the base branch"
+              : "Start a preview from the task worktree"}
           </h2>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
-            Runs the detected dev command from the task worktree and proxies it here. Dependency
-            install is explicit and not run automatically.
+            {isBase
+              ? "Runs the detected dev command from your current project checkout (your base branch, usually main or master) and proxies it here. Dependency install is explicit and not run automatically."
+              : "Runs the detected dev command from the task worktree and proxies it here. Dependency install is explicit and not run automatically."}
           </p>
           <button
             type="button"
             onClick={() => void start()}
-            disabled={startPreview.isPending}
+            disabled={startPending}
             className="eka-button eka-button-primary mt-4"
           >
-            {startPreview.isPending ? "Starting…" : "Start preview"}
+            {startPending ? "Starting…" : isBase ? "Start base branch preview" : "Start preview"}
           </button>
         </section>
       ) : (
@@ -164,7 +189,7 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
           onStop={() => void stop()}
           onRestart={() => void restart()}
           stopPending={stopPreview.isPending}
-          restartPending={stopPreview.isPending || startPreview.isPending}
+          restartPending={stopPreview.isPending || startPending}
           onOpenConsole={() => setShowConsole(true)}
         />
       )}

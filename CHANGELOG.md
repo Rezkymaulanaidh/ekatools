@@ -3,6 +3,30 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.2.2 — 2026-12-24
+
+### Added
+
+- Base-branch preview: the studio preview screen now has a working Base branch /
+  Task worktree toggle that runs the project's detected dev command from the
+  checked-out base branch (`main`/`master`), proxied through the same preview
+  server and console capture as task previews.
+- `POST /api/projects/:id/preview/start` starts a base-branch preview with the
+  same command-confirmation and error handling as task previews; `GET
+  /api/previews?taskId=base` lists it. The preview manager now filters lists by
+  task id.
+- CLI support: `eka preview start --base [--project <projectId>] [--install]`
+  starts a preview from the base branch. Without `--project`, the project id is
+  read from `.ekatools/project.json`.
+- The roadmap and product plan now share one sequence: 0.3 covers PR creation,
+  desktop notifications, and real-provider rollback/deploy hardening; templates
+  and multi-project support follow in 0.3.x.
+
+### Changed
+
+- Documentation covers base-branch previews in the README, CLI docs, concepts,
+  API reference, and release checklist.
+
 ## 0.2.1 — 2026-12-24
 
 ### Added

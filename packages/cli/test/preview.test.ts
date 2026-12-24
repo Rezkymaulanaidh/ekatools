@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PreviewDtoLike } from "../src/lib/api";
 import { cleanupDirs, parseJsonOutput, runEka, tempDir } from "./helpers";
@@ -150,6 +152,34 @@ describe("eka preview", () => {
     expect(result.code).toBe(0);
     const body = JSON.parse(calls[0]?.body ?? "{}") as { installFirst?: boolean };
     expect(body.installFirst).toBe(true);
+  });
+
+  it("starts a base-branch preview from the local project id", async () => {
+    const dir = tempDir();
+    mkdirSync(join(dir, ".ekatools"), { recursive: true });
+    writeFileSync(join(dir, ".ekatools", "project.json"), JSON.stringify({ id: "proj_local" }));
+    const calls: FetchCall[] = [];
+    const dto = previewFixture({ id: "pv_base_test", taskId: "base" });
+    const handlers = [
+      jsonHandler(
+        (url, method) =>
+          method === "POST" && url.endsWith("/api/projects/proj_local/preview/start"),
+        { preview: dto },
+        201,
+      ),
+      jsonHandler((url, method) => method === "GET" && url.endsWith("/api/previews/pv_base_test"), {
+        preview: dto,
+      }),
+    ];
+    const result = await runEka(["preview", "start", "--base"], {
+      cwd: dir,
+      homeDir: dir,
+      env: daemonEnv,
+      fetchImpl: stubFetch(handlers, calls),
+    });
+    expect(result.code).toBe(0);
+    expect(calls[0]?.url).toBe("http://127.0.0.1:4321/api/projects/proj_local/preview/start");
+    expect(result.stdout).toContain("✓ Preview ready: http://127.0.0.1:5173");
   });
 
   it("lists previews as a human table", async () => {

@@ -175,6 +175,7 @@ providers accept an OpenAI-compatible base URL; connection tests request
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/api/tasks/:id/preview/start` | Start a preview from the task worktree (`{command?, confirmCommand?, installFirst?, envOptIn?}`) |
+| POST | `/api/projects/:id/preview/start` | Start a preview from the project base-branch checkout (same body; listed with `taskId=base`) |
 | GET | `/api/previews?taskId=` | List previews |
 | GET | `/api/previews/:id` | Preview detail |
 | POST | `/api/previews/:id/stop` | Stop a preview |

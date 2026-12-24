@@ -847,6 +847,27 @@ export function useStartPreview(taskId: string) {
   });
 }
 
+export interface BasePreviewRequestVariables {
+  command?: string[];
+  confirmCommand?: boolean;
+  installFirst?: boolean;
+  envOptIn?: boolean;
+}
+
+export function useStartBasePreview(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: BasePreviewRequestVariables) =>
+      apiFetch<PreviewResponse>(`/projects/${encodeURIComponent(projectId)}/preview/start`, {
+        method: "POST",
+        body: variables ?? {},
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["previews"] });
+    },
+  });
+}
+
 export function useStopPreview() {
   const queryClient = useQueryClient();
   return useMutation({

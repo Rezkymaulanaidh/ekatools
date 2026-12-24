@@ -98,6 +98,7 @@ interface Planned {
   app: AppHandle["app"];
   close: () => void;
   dir: string;
+  projectId: string;
   state: StubState;
 }
 
@@ -119,7 +120,13 @@ async function planned(opts: { startError?: Error } = {}): Promise<Planned> {
     init: false,
     previewManager: stubManager(state),
   });
-  return { app: testApp.app, close: testApp.close, dir: testApp.dir, state };
+  return {
+    app: testApp.app,
+    close: testApp.close,
+    dir: testApp.dir,
+    projectId: seeded.projectId,
+    state,
+  };
 }
 
 async function startWorktree(app: AppHandle["app"], taskId = "T-01"): Promise<string> {
@@ -171,6 +178,71 @@ describe("preview routes", () => {
       expect(state.started[0]?.taskId).toBe("T-01");
       expect(state.started[0]?.worktree).toBe(join(dir, EKATOOLS_DIR, "worktrees", "T-01"));
       expect(worktree).toBe(join(dir, EKATOOLS_DIR, "worktrees", "T-01"));
+    } finally {
+      close();
+    }
+  });
+
+  it("starts a base-branch preview from the project root (201)", async () => {
+    const { app, close, dir, projectId, state } = await planned();
+    try {
+      const response = await jsonRequest(app, `/api/projects/${projectId}/preview/start`, {
+        method: "POST",
+        body: {},
+      });
+      expect(response.status).toBe(201);
+      const body = (await response.json()) as { preview: PreviewDto };
+      expect(body.preview.id).toBe("pv_T-01_test");
+      expect(state.started).toHaveLength(1);
+      expect(state.started[0]?.taskId).toBe("base");
+      expect(state.started[0]?.worktree).toBe(dir);
+    } finally {
+      close();
+    }
+  });
+
+  it("returns 404 when starting a base preview for an unknown project", async () => {
+    const { app, close, state } = await planned();
+    try {
+      const response = await jsonRequest(app, "/api/projects/proj_missing/preview/start", {
+        method: "POST",
+        body: {},
+      });
+      expect(response.status).toBe(404);
+      const error = await readError(response);
+      expect(error.error.code).toBe("NOT_FOUND");
+      expect(state.started).toHaveLength(0);
+    } finally {
+      close();
+    }
+  });
+
+  it("rejects unknown body fields on base preview start with 400", async () => {
+    const { app, close, projectId } = await planned();
+    try {
+      const response = await jsonRequest(app, `/api/projects/${projectId}/preview/start`, {
+        method: "POST",
+        body: { unknown: true },
+      });
+      expect(response.status).toBe(400);
+      const error = await readError(response);
+      expect(error.error.code).toBe("VALIDATION_ERROR");
+    } finally {
+      close();
+    }
+  });
+
+  it("requires command confirmation for dangerous base preview commands", async () => {
+    const { app, close, projectId, state } = await planned();
+    try {
+      const response = await jsonRequest(app, `/api/projects/${projectId}/preview/start`, {
+        method: "POST",
+        body: { command: ["sudo", "rm", "-rf", "/"] },
+      });
+      expect(response.status).toBe(409);
+      const error = await readError(response);
+      expect(error.error.code).toBe("CONFIRMATION_REQUIRED");
+      expect(state.started).toHaveLength(0);
     } finally {
       close();
     }

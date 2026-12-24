@@ -16,7 +16,7 @@ calls are the model and deploy providers you configure with your own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.2.1` beta: built-in agent and external
+The full loop is implemented in the `0.2.2` beta: built-in agent and external
 adapters, per-hunk approval, loopback-only studio UI, previews, and deploys to
 Vercel, Netlify, and Cloudflare Pages.
 
@@ -100,7 +100,7 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 
 In an interactive terminal it asks which channel to use:
 
-1. **Pre-release** (default) — newest beta, currently `v0.2.1`.
+1. **Pre-release** (default) — newest beta, currently `v0.2.2`.
 2. **Release** — newest stable release; gives a clear error until one exists.
 
 For scripts, pick a channel explicitly. The same script handles install,
@@ -110,7 +110,7 @@ update/upgrade, and downgrade:
 # Install (defaults to pre-release when stdin is not interactive)
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel pre-release
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel release
-curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.2.1
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.2.2
 
 # Update or upgrade (alias) to the latest build on a channel
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
@@ -138,13 +138,13 @@ bash install.sh update --channel pre-release
 ### Download a prebuilt release binary manually
 
 No Bun install is needed for the standalone binary either. Grab the build for
-your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.1)
-(0.2.1 is a prerelease, so `/releases/latest` will 404), verify it against
+your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.2)
+(0.2.2 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.2.1/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.2.1/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.2.2/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.2.2/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -165,7 +165,8 @@ eka board                        # task board with dependencies
 eka build T-01                   # agent run in an isolated worktree
 eka review T-01                  # inspect the diff
 eka review T-01 --approve        # squash-merge approved changes, record audit trail
-eka preview start --task T-01    # dev server proxied on loopback
+eka preview start --task T-01    # task worktree dev server proxied on loopback
+eka preview start --base         # base branch (main/master) dev server preview
 eka open                         # local studio UI at http://127.0.0.1:4321
 ```
 
@@ -227,8 +228,8 @@ Releases are tag-driven and automatic:
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
 # 2. Commit, then tag and push:
-git tag v0.2.1
-git push origin v0.2.1
+git tag v0.2.2
+git push origin v0.2.2
 ```
 
 The tag must equal `v` plus the root `package.json` version. The release
@@ -251,16 +252,16 @@ policy allowing the `pull_request_target` event.
 
 ## Known limitations
 
-- The compiled binary is ~157 MB (Bun compile baseline), above the 60 MB
-  target; run from source with Bun if size matters.
+- The compiled binary is ~160 MB (Bun compile baseline plus embedded web UI),
+  above the 60 MB target; run from source with Bun if size matters.
 - Windows native is not supported; use WSL ([docs/troubleshooting.md](docs/troubleshooting.md)).
 - External agent adapters are not a sandbox: they run with your full user
   privileges ([docs/security.md](docs/security.md)).
-- Previews run from a task worktree only; the base-branch preview toggle is a
-  disabled placeholder.
 - Rollback and Cloudflare Pages are shipped but less tested than
   Vercel/Netlify (no real provider accounts in CI).
 - Desktop notifications are not implemented.
+- macOS binaries are cross-compiled on Linux and not smoke-tested on macOS
+  runners; release CI smoke-tests the embedded web UI on Linux x64 only.
 
 ## Project structure
 
@@ -293,7 +294,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for what comes after `0.2.1`. The product plan lives
+[ROADMAP.md](ROADMAP.md) for what comes after `0.2.2`. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation

@@ -313,8 +313,10 @@ export class PreviewManager {
     return internal === undefined ? null : { ...internal.session };
   }
 
-  list(): PreviewSession[] {
-    return [...this.sessions.values()].map((internal) => ({ ...internal.session }));
+  list(taskId?: string): PreviewSession[] {
+    return [...this.sessions.values()]
+      .filter((internal) => taskId === undefined || internal.session.taskId === taskId)
+      .map((internal) => ({ ...internal.session }));
   }
 
   getLastLogLines(previewId: string, count = 100): string[] {

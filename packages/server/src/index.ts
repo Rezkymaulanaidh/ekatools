@@ -165,19 +165,16 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
         };
       },
       list: (taskId) =>
-        previewManager
-          .list()
-          .filter((session) => taskId === undefined || session.taskId === taskId)
-          .map((session) => ({
-            id: session.id,
-            taskId: session.taskId,
-            port: session.port,
-            url: `http://127.0.0.1:${session.port}`,
-            status: session.status,
-            framework: session.framework,
-            startedAt: session.startedAt,
-            lastActivityAt: session.startedAt,
-          })),
+        previewManager.list(taskId).map((session) => ({
+          id: session.id,
+          taskId: session.taskId,
+          port: session.port,
+          url: `http://127.0.0.1:${session.port}`,
+          status: session.status,
+          framework: session.framework,
+          startedAt: session.startedAt,
+          lastActivityAt: session.startedAt,
+        })),
       log: (id, lines) => previewManager.log(id, lines),
     },
     deployEngine: {

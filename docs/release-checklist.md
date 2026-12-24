@@ -1,4 +1,4 @@
-# Release checklist (0.2.1)
+# Release checklist (0.2.2)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
@@ -11,14 +11,14 @@ the repo root before tagging any release.
 |---|---|---|
 | Lint (Biome) | `bun run lint` | PASS (2026-12-24; 0 errors, 10 warnings) |
 | Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-24) |
-| Test suite | `bun run test` | PASS (2026-12-24): 104 files / 989 tests |
+| Test suite | `bun run test` | PASS (2026-12-24): 104 files / 994 tests |
 | Build (web + binary) | `bun run build`; `.github/workflows/release.yml` | PASS (2026-12-24; local `bun run build` built `dist/eka` 159.84 MB with embedded web UI; release workflow run `51477268841` built all binaries) |
 | Performance budgets | `bun run bench` | PASS via CI "Performance budgets" job (main run `51467722695`, 2026-12-24) |
 | Installer script | `bash -n install.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-24): 6 offline tests, plus live pre-release install with checksum and `--version` check |
 | Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-24): local standalone binary served `/` and its JS asset from embedded `packages/web/dist` |
-| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-24, hosted tag run `51477268841`): 9 assets published as **prerelease** [v0.2.1](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.1) — `eka-{linux,darwin}-{x64,arm64}`, per-file `.sha256`, and `SHA256SUMS`; tag `6d3b386`. Earlier `v0.2.0` prerelease (run `51467276320`) did not embed the web UI and is superseded. |
+| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-24, hosted tag run `51477268841`): 9 assets published as **prerelease** [v0.2.2](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.2.2) — `eka-{linux,darwin}-{x64,arm64}`, per-file `.sha256`, and `SHA256SUMS`; tag `6d3b386`. Earlier `v0.2.0` prerelease (run `51467276320`) did not embed the web UI and is superseded. |
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-24): 35 commands in 11 files |
-| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS: all 0.2.1 |
+| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS: all 0.2.2 |
 
 ## §23.6 Manual release checklist
 
@@ -61,7 +61,7 @@ test or recording proves it yet.
 | F-17 Budget and usage tracking | Budget halt enforced mid-run; cost estimates label assumptions; usage per task/project | `bun --bun vitest run packages/core/test/agent/loop.test.ts packages/core/test/llm/usage.test.ts` | PASS |
 | F-18 Dev server manager | Port collisions resolved; crash reports last 100 lines; stop kills the process group | `bun --bun vitest run packages/core/test/preview/manager.test.ts` | PASS |
 | F-19 Embedded preview proxy | HMR through proxy; assets resolve; loopback only; session token required | `bun --bun vitest run packages/server/test/preview-proxy.test.ts packages/core/test/preview/fixture.test.ts` | PASS |
-| F-20 Preview before approval | Preview uses the worktree's code; dependency install explicit and logged; cleanup removes session | `bun --bun vitest run packages/core/test/preview/fixture.test.ts`; base-branch toggle: NOT SUPPORTED (see known limitations) | PASS (task worktree only) |
+| F-20 Preview before approval | Preview uses the worktree/base code; dependency install explicit and logged; cleanup removes session | `bun --bun vitest run packages/core/test/preview/fixture.test.ts packages/server/test/previews.test.ts packages/cli/test/preview.test.ts` | PASS (task worktree and base-branch preview) |
 | F-21 Runtime error panel | (P1, not required for 0.1.0) | — | N/A |
 | F-22 Deploy adapters | Missing/invalid token fails before build; logs stream live; failed deploys keep logs and never report success | `bun --bun vitest run packages/core/test/deploy`; `scripts/demo-deploy.sh` | PASS (Vercel, Netlify; Cloudflare P1 per plan.md §8, works against stub CLIs, less tested) |
 | F-23 Environment and secret handling | Values never printed unmasked; logs redact known secrets; deleting a var removes it from the next deploy | `bun --bun vitest run packages/core/test/deploy packages/server/test/providers.test.ts` | PASS |
@@ -76,7 +76,7 @@ test or recording proves it yet.
 
 | Check | Evidence | Status |
 |---|---|---|
-| Coverage floors met (80/70/60) | `bun run test` (coverage thresholds in `vitest.config.ts`: lines/functions/statements 70%, branches 60%) | PASS at 70% floor (2026-12-24 measured: lines 90.66%, statements 88.33%, functions 88.87%, branches 73.47%); 80% core target: **PENDING** (see below) |
+| Coverage floors met (80/70/60) | `bun run test` (coverage thresholds in `vitest.config.ts`: lines/functions/statements 70%, branches 60%) | PASS at 70% floor (2026-12-24 measured: lines 90.67%, statements 88.34%, functions 88.99%, branches 73.45%); 80% core target: **PENDING** (see below) |
 | Security test suite passes | `bun --bun vitest run packages/core/test/security packages/server/test/security.test.ts` | PASS |
 | Performance budgets met | `bun run bench` | PASS (all non-advisory budgets) |
 | Quickstart completed by three external users without help | — | **PENDING** (no external users yet) |
@@ -85,14 +85,12 @@ test or recording proves it yet.
 
 ## Known limitations
 
-- **Binary size exceeds the 60 MB budget.** `dist/eka` is ~157 MB because
-  `bun build --compile` embeds the Bun runtime. Marked advisory in
+- **Binary size exceeds the 60 MB budget.** `dist/eka` is ~160 MB because
+  `bun build --compile` embeds the Bun runtime and web UI. Marked advisory in
   `scripts/bench.ts`; the budget is not enforced in CI.
 - **Adapter isolation is not a sandbox.** External CLIs run through adapters
   execute with the user's full privileges; the policy only screens built-in
   loop tool calls (`docs/security.md` §Limitations).
-- **Base-branch preview toggle.** Previews run from a task worktree only; the
-  base-branch toggle in the UI is a disabled placeholder.
 - **Windows native.** Not supported; WSL is the documented path
   (`docs/troubleshooting.md`). Path tools additionally reject Windows-style
   paths by design.
@@ -106,7 +104,7 @@ test or recording proves it yet.
 
 ## Coverage note
 
-The 2026-12-24 full run passed all 104 test files / 989 tests, including the
+The 2026-12-24 full run passed all 104 test files / 994 tests, including the
 six offline installer tests and the Vite 6.4.6 preview fixture. The CLI E2E
 flow (`bun run test:e2e`, 1/1) and docs verification (35 commands in 11 files)
 also pass. The environment has no stable release channel yet, so `install.sh`

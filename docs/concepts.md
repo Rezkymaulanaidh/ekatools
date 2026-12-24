@@ -80,6 +80,8 @@ Approval is atomic: either the approved patch applies and commits, or nothing ch
 
 `eka preview start --task <taskId>` runs the task worktree's dev server (framework detection picks the command; you can pin one in project config) on a free loopback port and proxies it at `http://127.0.0.1:4321/preview/<previewId>`. The preview serves the unmerged code, so you can test exactly what the diff contains before approving. Dependencies are installed only when you pass `--install`. Previews stop on request, on idle timeout (default 60 minutes), or when the ekatools process exits.
 
+`eka preview start --base` (or the **Base branch** toggle in the live preview screen) starts the detected dev server from the current project checkout — usually `main`/`master` — without a task worktree. This is useful for checking the base app before starting task work, and uses the same proxy, log, idle-timeout, and explicit `--install` rules.
+
 ## Deploy
 
 `eka deploy --provider <provider>` runs a preflight (token present and valid, CLI available, branch and commit SHA, build command, output directory, required env vars, dirty-tree warning), shows the target, and asks for confirmation. `--yes` skips the prompt in CI but still prints the target. Build logs stream to the terminal and are stored under `.ekatools/deployments/`. Deployment history and rollback are covered in [docs/deploy.md](deploy.md).

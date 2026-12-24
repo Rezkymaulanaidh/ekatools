@@ -2899,10 +2899,11 @@ Estimates assume one full-time engineer. Phases are sequential; each has an exit
 
 | Version | Focus |
 |---|---|
-| 0.2 | Rollback, PR creation, notifications, templates, multi-project |
-| 0.3 | Continuous mode (build the queue), Docker sandbox option |
-| 0.4 | Module-map visualization, monorepo multi-app preview |
-| 0.5 | Plugin API for adapters and deploy providers |
+| 0.2 | Web control panel, installer/update script, embedded web UI in release binaries, base-branch preview (shipped as 0.2.x) |
+| 0.3 | PR creation, desktop notifications, real-provider rollback and deploy hardening |
+| 0.3.x | Project templates, multi-project support |
+| 0.4 | Continuous mode (build the queue), Docker sandbox option |
+| 0.5 | Module-map visualization, monorepo multi-app preview, plugin API for adapters and deploy providers |
 | 1.0 | Stable API, migration guarantees, localization (`ekatools-id`) |
 
 ### 25.1 Milestone summary

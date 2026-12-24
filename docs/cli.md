@@ -262,10 +262,11 @@ Requires the studio daemon (or `EKA_DAEMON_URL` + `EKA_SESSION_TOKEN`). Human ou
 
 ## eka preview
 
-Start, stop and inspect live previews for task worktrees.
+Start, stop and inspect live previews for task worktrees or the base branch.
 
 ```text
 eka preview start --task <taskId> [--install]
+eka preview start --base [--project <projectId>] [--install]
 eka preview stop <previewId>
 eka preview status <previewId>
 eka preview list [taskId]
@@ -274,7 +275,9 @@ eka preview log <previewId> [--lines <n>] [--follow]
 
 | Flag | Meaning |
 |---|---|
-| `--task <taskId>` | (start) Task whose worktree is previewed — required |
+| `--task <taskId>` | (start) Task whose worktree is previewed; pass this or `--base` |
+| `--base` | (start) Preview the current project checkout, typically the base branch (`main`/`master`) |
+| `--project <projectId>` | (start, `--base`) Project id; defaults to `.ekatools/project.json` |
 | `--install` | (start) Install dependencies before starting |
 | `--lines <n>` | (log) Number of trailing lines to show |
 | `--follow` | (log) Stream status events as they happen |

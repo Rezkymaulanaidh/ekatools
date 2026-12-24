@@ -103,7 +103,11 @@ export function PreviewFrame({
         <iframe
           key={reloadKey}
           src={proxySrc}
-          title={`Preview of task ${preview.taskId}`}
+          title={
+            preview.taskId === "base"
+              ? "Preview of base branch"
+              : `Preview of task ${preview.taskId}`
+          }
           sandbox="allow-scripts allow-same-origin allow-forms"
           className="h-[560px] rounded-sm border border-line bg-white"
           style={width !== null ? { width } : { width: "100%" }}

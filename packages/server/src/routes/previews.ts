@@ -5,7 +5,7 @@ import type { PreviewDto } from "@ekatools/shared";
 import { EkaError, listPreviewsQuerySchema, startPreviewRequestSchema } from "@ekatools/shared";
 import type { Hono } from "hono";
 import type { RouteContext } from "./context";
-import { parseJsonBody, requireProject } from "./helpers";
+import { parseJsonBody, requireProject, requireProjectById } from "./helpers";
 
 const HEARTBEAT_MS = 15_000;
 
@@ -114,6 +114,39 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
       const preview = await manager.start({
         taskId: task.id,
         worktree: task.worktreePath,
+        ...(body.command !== undefined ? { command: body.command } : {}),
+        ...(body.installFirst !== undefined ? { installFirst: body.installFirst } : {}),
+        ...(body.envOptIn !== undefined ? { envOptIn: body.envOptIn } : {}),
+      });
+      return c.json({ preview }, 201);
+    } catch (error) {
+      if (error instanceof EkaError && Object.hasOwn(PREVIEW_ERROR_STATUS, error.code)) {
+        throw previewError(error.code, error.message, error.remediation);
+      }
+      throw error;
+    }
+  });
+
+  app.post("/api/projects/:id/preview/start", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    const body = await parseJsonBody(c, startPreviewRequestSchema, { allowEmpty: true });
+    if (body.command !== undefined) {
+      const shown = body.command.join(" ");
+      if (
+        isDangerousPreviewCommand(body.command, project.rootPath) &&
+        body.confirmCommand !== true
+      ) {
+        throw previewError(
+          "CONFIRMATION_REQUIRED",
+          `Confirm the preview command before starting: ${shown}`,
+          "Retry with confirmCommand: true after verifying the command.",
+        );
+      }
+    }
+    try {
+      const preview = await manager.start({
+        taskId: "base",
+        worktree: project.rootPath,
         ...(body.command !== undefined ? { command: body.command } : {}),
         ...(body.installFirst !== undefined ? { installFirst: body.installFirst } : {}),
         ...(body.envOptIn !== undefined ? { envOptIn: body.envOptIn } : {}),

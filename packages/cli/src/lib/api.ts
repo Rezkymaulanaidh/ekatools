@@ -136,6 +136,13 @@ export class ApiClient {
     );
   }
 
+  startBasePreview(projectId: string, request: StartPreviewRequest): Promise<StartPreviewResponse> {
+    return this.request<StartPreviewResponse>(
+      `/api/projects/${encodeURIComponent(projectId)}/preview/start`,
+      { method: "POST", body: request },
+    );
+  }
+
   stopPreview(previewId: string): Promise<StartPreviewResponse> {
     return this.request<StartPreviewResponse>(
       `/api/previews/${encodeURIComponent(previewId)}/stop`,

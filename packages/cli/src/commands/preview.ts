@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { EkaError } from "@ekatools/shared";
 import type { Command } from "commander";
 import pc from "picocolors";
@@ -11,7 +13,37 @@ const POLL_INTERVAL_MS = 500;
 
 export interface PreviewStartOptions {
   task?: string;
+  base?: boolean;
+  project?: string;
   install?: boolean;
+}
+
+function readProjectId(ctx: CliContext, explicit: string | undefined): string {
+  if (explicit !== undefined && explicit.trim().length > 0) return explicit.trim();
+  const path = join(ctx.io.cwd, ".ekatools", "project.json");
+  if (!existsSync(path)) {
+    throw new EkaError("VALIDATION_ERROR", "No project id: run `eka init` or pass --project", {
+      remediation: "Run `eka init` first, or pass the project id with --project.",
+    });
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    throw new EkaError("VALIDATION_ERROR", "Invalid .ekatools/project.json", {
+      remediation: "Fix the project config or pass the project id with --project.",
+    });
+  }
+  const id =
+    typeof parsed === "object" && parsed !== null
+      ? (parsed as Record<string, unknown>).id
+      : undefined;
+  if (typeof id !== "string" || id.length === 0) {
+    throw new EkaError("VALIDATION_ERROR", "Missing project id in .ekatools/project.json", {
+      remediation: "Fix the project config or pass the project id with --project.",
+    });
+  }
+  return id;
 }
 
 export interface PreviewListOptions {
@@ -108,18 +140,27 @@ export function registerPreviewCommand(program: Command, ctx: CliContext): void 
 
   preview
     .command("start")
-    .description("Start a preview from a task worktree")
-    .requiredOption("--task <taskId>", "task id whose worktree is previewed")
+    .description("Start a preview from a task worktree or the base branch")
+    .option("--task <taskId>", "task id whose worktree is previewed")
+    .option("--base", "preview the base branch from the project root", false)
+    .option("--project <projectId>", "project id for --base (defaults to .ekatools/project.json)")
     .option("--install", "install dependencies before starting", false)
     .action(async (opts: PreviewStartOptions) => {
-      const taskId = opts.task;
-      if (taskId === undefined || taskId.trim().length === 0) {
-        throw new EkaError("VALIDATION_ERROR", "task id is required", {});
+      const hasTask = opts.task !== undefined && opts.task.trim().length > 0;
+      if (opts.base === true && hasTask) {
+        throw new EkaError("VALIDATION_ERROR", "Use either --task or --base, not both", {});
       }
-      const client = requireApiClient(ctx);
-      const { preview: started } = await client.startPreview(taskId.trim(), {
+      if (opts.base !== true && !hasTask) {
+        throw new EkaError("VALIDATION_ERROR", "Pass --task <taskId> or --base", {});
+      }
+      const request = {
         ...(opts.install === true ? { installFirst: true } : {}),
-      });
+      };
+      const client = requireApiClient(ctx);
+      const { preview: started } =
+        opts.base === true
+          ? await client.startBasePreview(readProjectId(ctx, opts.project), request)
+          : await client.startPreview(opts.task?.trim() ?? "", request);
       const ready = await waitForReady(client, started, DEFAULT_START_TIMEOUT_MS);
       if (ctx.json) {
         writeJson(ctx, ready);
