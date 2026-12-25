@@ -9,6 +9,7 @@ import {
   MANAGED_GITIGNORE_BLOCK,
   newId,
   type ProjectConfig,
+  type ProjectTemplateSummary,
   resolveOutputLanguage,
 } from "@ekatools/shared";
 import { createDb } from "../db/client";
@@ -17,6 +18,12 @@ import { insertProject, type ProjectRow } from "../db/repositories/projects";
 import { setSetting } from "../db/repositories/settings";
 import { writeProjectJsonAtomic } from "./config";
 import { detectProject } from "./detect";
+import {
+  getProjectTemplate,
+  type ProjectTemplateDefinition,
+  scaffoldProjectTemplate,
+  seedProjectTemplate,
+} from "./templates";
 
 export { writeProjectJsonAtomic };
 
@@ -26,6 +33,7 @@ export interface InitProjectInput {
   idea?: string;
   outputLanguage?: "en" | "id" | "auto";
   baseBranch?: string;
+  template?: string;
 }
 
 export interface InitProjectResult {
@@ -33,6 +41,7 @@ export interface InitProjectResult {
   config: ProjectConfig;
   detection: DetectionReport;
   gitignoreUpdated: boolean;
+  template: ProjectTemplateSummary | null;
 }
 
 function ensureGitignoreBlock(rootPath: string): boolean {
@@ -49,7 +58,8 @@ function ensureGitignoreBlock(rootPath: string): boolean {
 
 export async function initProject(input: InitProjectInput): Promise<InitProjectResult> {
   const rootPath = resolve(input.rootPath);
-  mkdirSync(rootPath, { recursive: true });
+  const template: ProjectTemplateDefinition | null =
+    input.template !== undefined ? getProjectTemplate(input.template) : null;
 
   const ekatoolsDir = join(rootPath, EKATOOLS_DIR);
   const projectJsonPath = join(ekatoolsDir, "project.json");
@@ -57,6 +67,12 @@ export async function initProject(input: InitProjectInput): Promise<InitProjectR
     throw new EkaError("CONFLICT_ALREADY_EXISTS", `Project already initialized at ${rootPath}`, {
       remediation: `Project already initialized at ${rootPath}; open the existing project instead.`,
     });
+  }
+
+  if (template) {
+    scaffoldProjectTemplate(rootPath, template);
+  } else {
+    mkdirSync(rootPath, { recursive: true });
   }
 
   const detection = detectProject(rootPath);
@@ -70,7 +86,8 @@ export async function initProject(input: InitProjectInput): Promise<InitProjectR
     migrateHandle.close();
   }
 
-  const outputLanguage = resolveOutputLanguage(input.outputLanguage ?? "auto", input.idea ?? "");
+  const idea = input.idea ?? template?.summary.idea;
+  const outputLanguage = resolveOutputLanguage(input.outputLanguage ?? "auto", idea ?? "");
   const baseBranch = input.baseBranch ?? detection.git.branch ?? "main";
   const id = newId("prj");
 
@@ -88,8 +105,11 @@ export async function initProject(input: InitProjectInput): Promise<InitProjectR
       budgetTokens: DEFAULT_BUDGET_TOKENS,
       autoApprove: false,
     });
-    if (input.idea !== undefined) {
-      await setSetting(handle.db, "idea", input.idea);
+    if (idea !== undefined) {
+      await setSetting(handle.db, "idea", idea);
+    }
+    if (template) {
+      await seedProjectTemplate(handle.db, id, template);
     }
   } finally {
     handle.close();
@@ -105,5 +125,11 @@ export async function initProject(input: InitProjectInput): Promise<InitProjectR
 
   const gitignoreUpdated = detection.git.isRepo ? ensureGitignoreBlock(rootPath) : false;
 
-  return { project, config, detection, gitignoreUpdated };
+  return {
+    project,
+    config,
+    detection,
+    gitignoreUpdated,
+    template: template ? { ...template.summary } : null,
+  };
 }

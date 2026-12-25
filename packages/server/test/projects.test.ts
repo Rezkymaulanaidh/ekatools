@@ -18,7 +18,7 @@ interface ProjectBody {
 interface CreateProjectResponse {
   project: ProjectBody;
   config: { id: string; name: string; outputLanguage: string };
-  detection: { git: { isRepo: boolean }; packageManager: string | null };
+  detection: { git: { isRepo: boolean }; packageManager: string | null; framework: string };
 }
 
 describe("project routes", () => {
@@ -125,6 +125,56 @@ describe("project routes", () => {
         method: "DELETE",
       });
       expect(missing.status).toBe(404);
+    } finally {
+      close();
+    }
+  });
+
+  it("creates a project from a template preset and seeds preset artifacts and tasks", async () => {
+    const { app, close } = await createTestApp({ init: false });
+    try {
+      const created = await jsonRequest(app, "/api/projects", {
+        method: "POST",
+        body: { name: "Template API", template: "hono-api" },
+      });
+      expect(created.status).toBe(201);
+      const body = (await created.json()) as CreateProjectResponse & {
+        template: { id: string; version: number } | null;
+      };
+      expect(body.template?.id).toBe("hono-api");
+      expect(body.template?.version).toBeGreaterThan(0);
+      expect(body.detection.framework).toBe("hono");
+      expect(existsSync(join(body.project.rootPath, "src", "index.ts"))).toBe(true);
+
+      const artifacts = await jsonRequest(app, `/api/projects/${body.project.id}/artifacts`);
+      expect(artifacts.status).toBe(200);
+      const artifactBody = (await artifacts.json()) as {
+        artifacts: Array<{ kind: string; content: { version: number } }>;
+      };
+      expect(artifactBody.artifacts.map((artifact) => artifact.kind).sort()).toEqual([
+        "stack",
+        "tasks",
+      ]);
+      expect(artifactBody.artifacts.every((artifact) => artifact.content.version === 1)).toBe(true);
+
+      const tasks = await jsonRequest(app, `/api/projects/${body.project.id}/tasks`);
+      expect(tasks.status).toBe(200);
+      const taskBody = (await tasks.json()) as { tasks: Array<{ id: string }> };
+      expect(taskBody.tasks.map((task) => task.id)).toEqual(["T-01", "T-02", "T-03", "T-04"]);
+    } finally {
+      close();
+    }
+  });
+
+  it("rejects unknown templates without creating the target folder", async () => {
+    const { app, close } = await createTestApp({ init: false });
+    try {
+      const response = await jsonRequest(app, "/api/projects", {
+        method: "POST",
+        body: { name: "Bad Template", path: "bad-template", template: "unknown" },
+      });
+      expect(response.status).toBe(400);
+      expect((await readError(response)).error.code).toBe("VALIDATION_ERROR");
     } finally {
       close();
     }

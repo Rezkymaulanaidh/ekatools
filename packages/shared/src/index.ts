@@ -12,4 +12,5 @@ export * from "./schemas/export";
 export * from "./schemas/project";
 export * from "./schemas/tools";
 export * from "./schemas/workspace";
+export * from "./templates";
 export * from "./types";

@@ -16,6 +16,8 @@ import type {
   PlanResult,
   ProjectConfig,
   ProjectDto,
+  ProjectTemplateId,
+  ProjectTemplateSummary,
   ProviderInfo,
   RejectTaskRequest,
   RejectTaskResponse,
@@ -84,12 +86,32 @@ export interface CreateProjectRequest {
   idea?: string;
   path?: string;
   outputLanguage?: "en" | "id" | "auto";
+  template?: ProjectTemplateId;
 }
 
 export interface CreateProjectResponse {
   project: ProjectDto;
   detection: DetectionReport;
   config: ProjectConfig;
+  template?: ProjectTemplateSummary | null;
+}
+
+export function createProjectPayload(input: {
+  name: string;
+  idea?: string;
+  path?: string;
+  outputLanguage?: "en" | "id" | "auto";
+  template?: ProjectTemplateId | "" | null;
+}): CreateProjectRequest {
+  const name = input.name.trim();
+  const idea = (input.idea ?? "").trim();
+  return {
+    name,
+    ...(idea.length > 0 ? { idea } : {}),
+    ...(input.path !== undefined ? { path: input.path } : {}),
+    ...(input.outputLanguage !== undefined ? { outputLanguage: input.outputLanguage } : {}),
+    ...(input.template ? { template: input.template } : {}),
+  };
 }
 
 export interface PlanVariables {

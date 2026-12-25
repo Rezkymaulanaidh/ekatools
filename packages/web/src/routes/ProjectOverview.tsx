@@ -1,8 +1,13 @@
-import type { DetectionReport } from "@ekatools/shared";
+import {
+  type DetectionReport,
+  type ProjectTemplateId,
+  projectTemplateSummaries,
+} from "@ekatools/shared";
 import { useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { getSessionToken } from "../lib/api";
 import {
+  createProjectPayload,
   useArtifacts,
   useCreateProjectMutation,
   useExportMutation,
@@ -22,6 +27,7 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
   const projects = useProjects();
   const [name, setName] = useState("");
   const [idea, setIdea] = useState("");
+  const [template, setTemplate] = useState<ProjectTemplateId | "">("");
   const [detection, setDetection] = useState<DetectionReport | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [exported, setExported] = useState<string[]>([]);
@@ -37,10 +43,9 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
   const initialize = async () => {
     setNotice(null);
     try {
-      const result = await createProject.mutateAsync({
-        name: name.trim(),
-        ...(idea.trim().length > 0 ? { idea: idea.trim() } : {}),
-      });
+      const result = await createProject.mutateAsync(
+        createProjectPayload({ name, idea, template }),
+      );
       setDetection(result.detection);
       setNotice(`Initialized ${result.project.name}. Generate a plan to create the artifacts.`);
       onNavigate(`/p/${result.project.id}/plan`);
@@ -311,6 +316,26 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                 placeholder="invoice-app"
                 className="mt-1 w-full rounded-sm border border-line bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
               />
+            </label>
+            <label className="block">
+              <span className="eka-kicker">Template</span>
+              <select
+                value={template}
+                onChange={(event) => setTemplate(event.target.value as ProjectTemplateId | "")}
+                className="mt-1 w-full rounded-sm border border-line bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+              >
+                <option value="">None (custom project)</option>
+                {projectTemplateSummaries.map((summary) => (
+                  <option key={summary.id} value={summary.id}>
+                    {summary.name} (v{summary.version})
+                  </option>
+                ))}
+              </select>
+              {template ? (
+                <span className="mt-1 block text-xs leading-relaxed text-muted">
+                  {projectTemplateSummaries.find((summary) => summary.id === template)?.description}
+                </span>
+              ) : null}
             </label>
             <label className="block">
               <span className="eka-kicker">One-sentence idea (optional)</span>

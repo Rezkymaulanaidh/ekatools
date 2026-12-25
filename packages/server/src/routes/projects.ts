@@ -32,12 +32,14 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
       name: body.name,
       ...(body.idea !== undefined ? { idea: body.idea } : {}),
       ...(body.outputLanguage !== undefined ? { outputLanguage: body.outputLanguage } : {}),
+      ...(body.template !== undefined ? { template: body.template } : {}),
     });
     return c.json(
       {
         project: result.project,
         detection: result.detection,
         config: result.config,
+        template: result.template,
       },
       201,
     );

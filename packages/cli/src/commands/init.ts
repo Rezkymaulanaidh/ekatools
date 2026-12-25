@@ -11,6 +11,7 @@ interface InitOptions {
   name?: string;
   idea?: string;
   outputLanguage?: string;
+  template?: string;
 }
 
 function parseOutputLanguage(value: string | undefined): "en" | "id" | "auto" | undefined {
@@ -29,6 +30,7 @@ export function registerInitCommand(program: Command, ctx: CliContext): void {
     .option("--name <name>", "project name (defaults to the directory name)")
     .option("--idea <text>", "product idea to plan")
     .option("--output-language <lang>", "en, id, or auto")
+    .option("--template <id>", "project template preset id")
     .action(async (pathArg: string | undefined, opts: InitOptions) => {
       const rootPath = resolve(ctx.io.cwd, pathArg ?? ".");
       const name = (opts.name ?? basename(rootPath)).trim() || "project";
@@ -48,6 +50,7 @@ export function registerInitCommand(program: Command, ctx: CliContext): void {
         name,
         ...(idea !== undefined ? { idea } : {}),
         ...(outputLanguage !== undefined ? { outputLanguage } : {}),
+        ...(opts.template !== undefined ? { template: opts.template } : {}),
       });
       if (ctx.json) {
         writeJson(ctx, result);

@@ -9,6 +9,9 @@ export function formatInitHuman(result: InitProjectResult): string {
   return [
     `✓ Initialized ${project.name} at ${project.rootPath}`,
     `  Project ID: ${project.id}`,
+    ...(result.template
+      ? [`  Template: ${result.template.name} (${result.template.id} v${result.template.version})`]
+      : []),
     `  Output language: ${project.outputLanguage}`,
     `  Framework: ${detection.framework}`,
     `  Package manager: ${detection.packageManager ?? "none"}`,

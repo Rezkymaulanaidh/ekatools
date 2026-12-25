@@ -80,6 +80,37 @@ describe("cli basics and init", () => {
     expect(result.stderr.length).toBeGreaterThan(0);
   });
 
+  it("initializes a project from a template preset", async () => {
+    const cwd = tempDir();
+    const result = await runEka(
+      ["init", "app", "--name", "Templated App", "--template", "vite-spa", "--json"],
+      { cwd },
+    );
+    expect(result.code).toBe(0);
+    const body = parseJsonOutput<{
+      project: { name: string; outputLanguage: string };
+      template: { id: string; name: string; version: number } | null;
+      detection: { framework: string };
+    }>(result.stdout);
+    expect(body.template?.id).toBe("vite-spa");
+    expect(body.template?.version).toBeGreaterThan(0);
+    expect(body.detection.framework).toBe("vite");
+    expect(body.project.outputLanguage).toBe("en");
+    expect(existsSync(join(cwd, "app", "vite.config.ts"))).toBe(true);
+    expect(existsSync(join(cwd, "app", "src", "App.tsx"))).toBe(true);
+  });
+
+  it("rejects unknown template ids before creating the project directory", async () => {
+    const cwd = tempDir();
+    const result = await runEka(
+      ["init", "missing", "--name", "Missing", "--template", "unknown", "--json"],
+      { cwd },
+    );
+    expect(result.code).toBe(1);
+    expect(parseErrorOutput(result.stderr).error.code).toBe("VALIDATION_ERROR");
+    expect(existsSync(join(cwd, "missing"))).toBe(false);
+  });
+
   it("writes project.json with the resolved output language", async () => {
     const cwd = tempDir();
     const result = await runEka(

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PROJECT_TEMPLATE_IDS } from "../templates";
 import {
   modelStringSchema,
   prioritySchema,
@@ -15,6 +16,7 @@ export const createProjectRequestSchema = z.strictObject({
   name: nonEmptyString,
   idea: z.string().optional(),
   outputLanguage: z.enum(["en", "id", "auto"]).optional(),
+  template: z.enum(PROJECT_TEMPLATE_IDS).optional(),
 });
 
 export const planRequestSchema = z.strictObject({
