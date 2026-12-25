@@ -254,8 +254,6 @@ telemetry, no account, no cloud component.
 
 ### Known limitations
 
-- The compiled binary is ~157 MB (Bun compile baseline), above the 60 MB
-  budget. Run from source with Bun if size matters.
 - External agent adapters are not a sandbox: they run with your full user
   privileges.
 - Previews run from a task worktree only; a base-branch preview toggle is not

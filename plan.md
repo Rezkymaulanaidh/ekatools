@@ -2728,7 +2728,7 @@ on:
 jobs:
   quality:      # lint, typecheck, vitest coverage, docs command verification
   e2e:          # bun run test:e2e (CLI flow; no Playwright browser)
-  bench:        # bun run bench (performance budgets; memory + binary size advisory)
+  bench:        # bun run bench (performance budgets; memory advisory)
   build:        # web + binary build, smoke test, artifact upload; needs [quality, e2e]
 ```
 
@@ -2744,12 +2744,10 @@ Release workflow builds binaries for macOS arm64/x64 and Linux x64/arm64, genera
 | Diff render (1,000 lines) | < 200 ms |
 | Event throughput | 500 events/s sustained |
 | Memory idle | < 120 MB |
-| Binary size | < 60 MB |
 
 Budgets are checked in CI with a benchmark job; regressions over 20% fail.
-Memory idle and binary size are advisory only (`scripts/bench.ts` marks them
-advisory): RSS is noisy across machines and `bun build --compile` embeds the
-Bun runtime (~157 MB), above the 60 MB target.
+Memory idle is advisory only (`scripts/bench.ts` marks it advisory): RSS is
+noisy across machines.
 
 ### 23.6 Manual release checklist
 

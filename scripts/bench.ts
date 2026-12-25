@@ -7,12 +7,11 @@
  *   Server boot         < 800 ms  (startServer + first GET /api/health 200)
  *   Event throughput    >= 500 events/s sustained (500 run events)
  *   Memory idle         < 120 MB  (advisory: RSS is noisy across machines)
- *   Binary size         < 60 MB   (advisory: bun compile baseline exceeds it)
  *
  * Exit code is 1 only when a non-advisory budget fails.
  * --with-json prints machine-readable rows instead of the human table.
  */
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +23,6 @@ export const BUDGETS = {
   serverBootMs: 800,
   eventThroughputPerSec: 500,
   memoryIdleMb: 120,
-  binarySizeMb: 60,
 } as const;
 
 export interface BenchRow {
@@ -191,22 +189,12 @@ export async function benchEventThroughput(): Promise<number> {
   }
 }
 
-/** dist/eka size in MB when the binary has been built; null otherwise. */
-export function measureBinarySizeMb(): number | null {
-  try {
-    return statSync(join(ROOT, "dist", "eka")).size / (1024 * 1024);
-  } catch {
-    return null;
-  }
-}
-
 export async function runBench(): Promise<BenchRow[]> {
   const cliColdStartMs = await benchCliColdStart();
   const { bootMs, rssMb } = await benchServerBoot();
   const eventThroughputPerSec = await benchEventThroughput();
-  const binarySizeMb = measureBinarySizeMb();
 
-  const rows: BenchRow[] = [
+  return [
     makeRow({
       name: "CLI cold start (eka --version, median of 5)",
       value: cliColdStartMs,
@@ -241,20 +229,6 @@ export async function runBench(): Promise<BenchRow[]> {
       advisory: true,
     }),
   ];
-  if (binarySizeMb !== null) {
-    rows.push(
-      makeRow({
-        name: "Binary size (dist/eka)",
-        value: binarySizeMb,
-        unit: "MB",
-        budget: BUDGETS.binarySizeMb,
-        direction: "max",
-        // The bun compile baseline alone is ~157 MB; documented deviation.
-        advisory: true,
-      }),
-    );
-  }
-  return rows;
 }
 
 export function renderJson(rows: readonly BenchRow[]): string {

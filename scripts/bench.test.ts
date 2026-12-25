@@ -114,7 +114,7 @@ describe("formatTable", () => {
 
   it("marks an over-budget advisory row without FAIL", () => {
     const output = formatTable([
-      row({ name: "Binary size", value: 157, unit: "MB", budget: 60, advisory: true, ok: false }),
+      row({ name: "Memory idle", value: 200, unit: "MB", budget: 120, advisory: true, ok: false }),
     ]);
     expect(output).toContain("over (advisory)");
     expect(output).not.toContain("FAIL");

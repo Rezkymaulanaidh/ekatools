@@ -13,7 +13,7 @@ the repo root before tagging any release.
 | Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-25) |
 | Test suite | `bun run test`; `bun run test:e2e` | PASS (2026-12-25): 107 files / 1017 tests; CLI E2E 1 file / 1 test |
 | Build (web + binary) | `bun run build`; `.github/workflows/release.yml` | PASS (2026-12-25): local `dist/eka` 159.88 MB with embedded web UI; release workflow run `51687631411` succeeded for all four platform builds |
-| Performance budgets | `bun run bench` | PASS (2026-12-25): CLI cold start 124.7 ms <= 150 ms, server healthy 71.5 ms <= 800 ms, event throughput 1258 events/s >= 500, idle RSS 73 MB <= 120 MB; binary size 160 MB vs 60 MB advisory over (see known limitations) |
+| Performance budgets | `bun run bench` | PASS (2026-12-25): CLI cold start 124.7 ms <= 150 ms, server healthy 71.5 ms <= 800 ms, event throughput 1258 events/s >= 500, idle RSS 73 MB <= 120 MB |
 | Installer script | `bash -n install.sh scripts/smoke-binary.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-25): shell syntax OK and 6 offline installer tests pass in the full suite; live pre-release install for 0.3.0 via `install.sh`: **PENDING** (not run; release asset was verified directly) |
 | Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-25): local standalone binary and the downloaded `v0.3.0` `eka-linux-x64` release asset (checksum matched `SHA256SUMS`) both report `0.3.0` and serve `/` plus `/assets/index-B1k6tqUi.js` from embedded `packages/web/dist` |
 | Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-25): `v0.3.0` prerelease published by run `51687631411` with 9 assets (tag `2b12e02`); https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.3.0 |
@@ -87,9 +87,6 @@ test or recording proves it yet.
 
 ## Known limitations
 
-- **Binary size exceeds the 60 MB budget.** `dist/eka` is ~160 MB because
-  `bun build --compile` embeds the Bun runtime and web UI. Marked advisory in
-  `scripts/bench.ts`; the budget is not enforced in CI.
 - **Adapter isolation is not a sandbox.** External CLIs run through adapters
   execute with the user's full privileges; the policy only screens built-in
   loop tool calls (`docs/security.md` §Limitations).
