@@ -4,14 +4,31 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { EkaError } from "@ekatools/shared";
-import { generateText, type LanguageModel } from "ai";
+import {
+  type AssistantModelMessage,
+  generateText,
+  type JSONSchema7,
+  jsonSchema,
+  type LanguageModel,
+  type ModelMessage,
+  streamText,
+  type ToolSet,
+  tool,
+} from "ai";
 import {
   getProviderSpec,
   getProviderSpecs,
   type ProviderSpec,
   resolveApiKey,
 } from "../config/secrets";
-import type { LlmClient, LlmTextResult } from "./types";
+import type {
+  LlmChatClient,
+  LlmChatMessage,
+  LlmStreamEvent,
+  LlmStreamInput,
+  LlmTextResult,
+  LlmToolDefinition,
+} from "./types";
 
 export interface ParsedModelString {
   provider: string;
@@ -92,13 +109,74 @@ function buildModel(
   })(modelId);
 }
 
+export function toSdkChatMessages(messages: LlmChatMessage[]): ModelMessage[] {
+  const output: ModelMessage[] = [];
+  for (const message of messages) {
+    if (message.role === "user") {
+      output.push({ role: "user", content: message.content });
+      continue;
+    }
+    if (message.role === "assistant") {
+      const toolCalls = message.toolCalls ?? [];
+      if (toolCalls.length === 0) {
+        output.push({ role: "assistant", content: message.content });
+        continue;
+      }
+      const content: Exclude<AssistantModelMessage["content"], string> = [];
+      if (message.content.length > 0) {
+        content.push({ type: "text", text: message.content });
+      }
+      for (const call of toolCalls) {
+        content.push({
+          type: "tool-call",
+          toolCallId: call.id,
+          toolName: call.name,
+          input: call.input,
+        });
+      }
+      output.push({ role: "assistant", content });
+      continue;
+    }
+    output.push({
+      role: "tool",
+      content: [
+        {
+          type: "tool-result",
+          toolCallId: message.toolCallId,
+          toolName: message.toolName,
+          output: { type: "text", value: message.content },
+        },
+      ],
+    });
+  }
+  return output;
+}
+
+export function toSdkChatTools(tools: LlmToolDefinition[]): ToolSet {
+  const result: ToolSet = {};
+  for (const definition of tools) {
+    result[definition.name] = tool({
+      description: definition.description,
+      inputSchema: jsonSchema(definition.parameters as JSONSchema7),
+    });
+  }
+  return result;
+}
+
+function normalizeToolInput(input: unknown): Record<string, unknown> {
+  if (typeof input === "object" && input !== null && !Array.isArray(input)) {
+    return input as Record<string, unknown>;
+  }
+  return {};
+}
+
 export function createLlmClient(opts: {
   model: string;
   projectRoot: string;
   env?: Record<string, string | undefined>;
   homeDir?: string;
   fetch?: typeof fetch;
-}): LlmClient {
+}): LlmChatClient {
   const { provider, modelId } = parseModelString(opts.model, opts.homeDir);
   const spec = getProviderSpec(provider, opts.homeDir ?? homedir());
   if (!spec) {
@@ -141,6 +219,55 @@ export function createLlmClient(opts: {
           finishReason: result.finishReason,
         };
       } catch (error) {
+        const rawMessage = error instanceof Error ? error.message : String(error);
+        const message = redactSecret(rawMessage, apiKey);
+        throw new EkaError("LLM_REQUEST_FAILED", message || "LLM request failed", { cause: error });
+      }
+    },
+
+    async *streamChat(input: LlmStreamInput): AsyncIterable<LlmStreamEvent> {
+      try {
+        const result = streamText({
+          model,
+          system: input.system,
+          messages: toSdkChatMessages(input.messages),
+          tools: toSdkChatTools(input.tools),
+          maxOutputTokens: input.maxOutputTokens,
+          temperature: input.temperature,
+          abortSignal: input.signal,
+        });
+        for await (const part of result.stream) {
+          if (part.type === "text-delta") {
+            yield { type: "text-delta", delta: part.text };
+          } else if (part.type === "reasoning-delta") {
+            yield { type: "thinking-delta", delta: part.text };
+          } else if (part.type === "tool-call") {
+            yield {
+              type: "tool-call",
+              toolCall: {
+                id: part.toolCallId,
+                name: part.toolName,
+                input: normalizeToolInput(part.input),
+              },
+            };
+          } else if (part.type === "error") {
+            throw part.error;
+          }
+        }
+        const usage = await result.usage;
+        const finishReason = await result.finishReason;
+        yield {
+          type: "finish",
+          usage: {
+            inputTokens: usage.inputTokens ?? 0,
+            outputTokens: usage.outputTokens ?? 0,
+          },
+          finishReason,
+        };
+      } catch (error) {
+        if (input.signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
+          throw error;
+        }
         const rawMessage = error instanceof Error ? error.message : String(error);
         const message = redactSecret(rawMessage, apiKey);
         throw new EkaError("LLM_REQUEST_FAILED", message || "LLM request failed", { cause: error });
