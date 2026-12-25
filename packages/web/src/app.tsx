@@ -122,7 +122,11 @@ export function App() {
   const settingsPath = projectId ? `/p/${encodeURIComponent(projectId)}/settings` : "/settings";
 
   return (
-    <Layout onHome={() => navigate("/")} onSettings={() => navigate(settingsPath)}>
+    <Layout
+      projectId={projectId ?? null}
+      onHome={() => navigate("/")}
+      onSettings={() => navigate(settingsPath)}
+    >
       {view}
     </Layout>
   );

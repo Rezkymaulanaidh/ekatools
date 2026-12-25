@@ -98,6 +98,7 @@ export function buildApiHeaders(options: BuildApiHeadersOptions): Record<string,
 export interface ApiFetchInit {
   method?: string;
   body?: unknown;
+  signal?: AbortSignal;
 }
 
 function apiUrl(path: string): string {
@@ -109,6 +110,19 @@ function apiUrl(path: string): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export async function parseApiErrorResponse(response: Response): Promise<ApiError> {
+  const text = await response.text();
+  let parsed: unknown;
+  if (text.length > 0) {
+    try {
+      parsed = JSON.parse(text) as unknown;
+    } catch {
+      parsed = undefined;
+    }
+  }
+  return errorFromResponse(response.status, parsed);
 }
 
 function errorFromResponse(status: number, parsed: unknown): ApiError {
@@ -161,6 +175,7 @@ export async function apiFetch<T>(path: string, init: ApiFetchInit = {}): Promis
     method,
     headers,
     ...(hasBody ? { body: JSON.stringify(init.body) } : {}),
+    ...(init.signal ? { signal: init.signal } : {}),
   };
 
   const response = await fetch(url, requestInit);

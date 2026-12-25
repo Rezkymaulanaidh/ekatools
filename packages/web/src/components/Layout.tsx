@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
+import { ChatWidget } from "./chat/ChatWidget";
 
 export interface LayoutProps {
   children: ReactNode;
+  projectId?: string | null;
   onHome?: () => void;
   onSettings?: () => void;
 }
 
-export function Layout({ children, onHome, onSettings }: LayoutProps) {
+export function Layout({ children, projectId = null, onHome, onSettings }: LayoutProps) {
   const brand = (
     <>
       <span
@@ -70,6 +72,7 @@ export function Layout({ children, onHome, onSettings }: LayoutProps) {
         <span>ekatools / local studio</span>
         <span>Artifacts live under .ekatools/ · No telemetry</span>
       </footer>
+      <ChatWidget projectId={projectId ?? null} onOpenSettings={onSettings} />
     </div>
   );
 }
