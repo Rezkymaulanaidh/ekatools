@@ -1,3 +1,4 @@
+export * from "./chat";
 export * from "./constants";
 export * from "./errors";
 export * from "./events";
@@ -5,6 +6,7 @@ export * from "./i18n";
 export * from "./ids";
 export * from "./schemas/api";
 export * from "./schemas/artifacts";
+export * from "./schemas/chat";
 export * from "./schemas/common";
 export * from "./schemas/export";
 export * from "./schemas/project";

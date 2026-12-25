@@ -244,11 +244,57 @@ ALTER TABLE runs ADD COLUMN summary TEXT;
 ALTER TABLE runs ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
 `;
 
+
+const chatSql = `
+CREATE TABLE chat_sessions (
+  id         TEXT PRIMARY KEY,
+  project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
+  title      TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX idx_chat_sessions_project ON chat_sessions(project_id, updated_at DESC);
+CREATE INDEX idx_chat_sessions_updated ON chat_sessions(updated_at DESC);
+
+CREATE TABLE chat_messages (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+  role       TEXT NOT NULL CHECK (role IN ('user','assistant')),
+  content    TEXT NOT NULL,
+  thinking   TEXT,
+  status     TEXT NOT NULL CHECK (status IN ('streaming','complete','error','cancelled')),
+  usage_json TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX idx_chat_messages_session ON chat_messages(session_id, created_at);
+
+CREATE TABLE chat_tool_calls (
+  id           TEXT PRIMARY KEY,
+  session_id   TEXT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+  message_id   TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+  tool_name    TEXT NOT NULL CHECK (tool_name IN ('read_file','list_dir','search_files','write_file','edit_file','run_command')),
+  input_json   TEXT NOT NULL,
+  scope        TEXT NOT NULL CHECK (scope IN ('inside_project','outside_project')),
+  risk_warning TEXT,
+  decision     TEXT NOT NULL CHECK (decision IN ('pending','approved','denied')),
+  status       TEXT NOT NULL CHECK (status IN ('pending','approved','running','succeeded','failed','denied','cancelled')),
+  result_text  TEXT,
+  error_text   TEXT,
+  created_at   TEXT NOT NULL,
+  decided_at   TEXT,
+  finished_at  TEXT
+);
+CREATE INDEX idx_chat_tool_calls_session ON chat_tool_calls(session_id, created_at);
+CREATE INDEX idx_chat_tool_calls_message ON chat_tool_calls(message_id, created_at);
+`;
+
 export const migrations: Migration[] = [
   { version: 1, name: "init", sql: initSql },
   { version: 2, name: "workspace_audit", sql: workspaceAuditSql },
   { version: 3, name: "deployments_rollback_of", sql: deploymentsRollbackOfSql },
   { version: 4, name: "runs_retention", sql: runsRetentionSql },
+  { version: 5, name: "chat", sql: chatSql },
 ];
 
 function readSchemaVersion(raw: SqliteDatabase): number {

@@ -14,6 +14,7 @@ export * from "./db/migrations";
 export * from "./db/repositories/approvals";
 export * from "./db/repositories/artifacts";
 export * from "./db/repositories/audit";
+export * from "./db/repositories/chat";
 export * from "./db/repositories/projects";
 export * from "./db/repositories/runs";
 export * from "./db/repositories/settings";

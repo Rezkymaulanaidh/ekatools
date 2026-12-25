@@ -46,6 +46,9 @@ const TABLE_NAMES = [
   "agent_profiles",
   "settings",
   "usage_daily",
+  "chat_sessions",
+  "chat_messages",
+  "chat_tool_calls",
 ];
 
 describe("runMigrations", () => {
@@ -53,13 +56,13 @@ describe("runMigrations", () => {
     const handle = open(freshDbPath());
 
     const first = runMigrations(handle.raw);
-    expect(first.applied).toEqual([1, 2, 3, 4]);
-    expect(first.currentVersion).toBe(4);
+    expect(first.applied).toEqual([1, 2, 3, 4, 5]);
+    expect(first.currentVersion).toBe(5);
 
     const versionRow = handle.raw
       .query("SELECT value FROM settings WHERE key = 'schema_version'")
       .get() as { value: string } | null;
-    expect(versionRow?.value).toBe("4");
+    expect(versionRow?.value).toBe("5");
 
     const rows = handle.raw
       .query("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -71,7 +74,7 @@ describe("runMigrations", () => {
 
     const second = runMigrations(handle.raw);
     expect(second.applied).toEqual([]);
-    expect(second.currentVersion).toBe(4);
+    expect(second.currentVersion).toBe(5);
   });
 
   it("enables WAL journaling and foreign keys on the connection", () => {
@@ -97,7 +100,7 @@ describe("runMigrations", () => {
     const versionRow = handle.raw
       .query("SELECT value FROM settings WHERE key = 'schema_version'")
       .get() as { value: string } | null;
-    expect(versionRow?.value).toBe("4");
+    expect(versionRow?.value).toBe("5");
     const okTable = handle.raw
       .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ok'")
       .get();

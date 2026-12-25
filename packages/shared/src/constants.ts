@@ -11,3 +11,6 @@ export const MANAGED_GITIGNORE_BLOCK = `${GITIGNORE_START}\n.ekatools/\n${GITIGN
 export const SESSION_TOKEN_ENV = "EKA_SESSION_TOKEN";
 export const CSRF_COOKIE = "eka_csrf";
 export const CSRF_HEADER = "X-EKA-CSRF";
+
+export const CHAT_MESSAGE_MAX_LENGTH = 20_000;
+export const CHAT_TITLE_MAX_LENGTH = 80;

@@ -201,6 +201,44 @@ export interface UsageDailyTable {
   runs: Generated<number>;
 }
 
+
+export interface ChatSessionsTable {
+  id: string;
+  projectId: string | null;
+  title: string;
+  createdAt: Generated<string>;
+  updatedAt: Generated<string>;
+}
+
+export interface ChatMessagesTable {
+  id: string;
+  sessionId: string;
+  role: "user" | "assistant";
+  content: string;
+  thinking: string | null;
+  status: "streaming" | "complete" | "error" | "cancelled";
+  usageJson: string | null;
+  createdAt: Generated<string>;
+  updatedAt: Generated<string>;
+}
+
+export interface ChatToolCallsTable {
+  id: string;
+  sessionId: string;
+  messageId: string;
+  toolName: "read_file" | "list_dir" | "search_files" | "write_file" | "edit_file" | "run_command";
+  inputJson: string;
+  scope: "inside_project" | "outside_project";
+  riskWarning: string | null;
+  decision: "pending" | "approved" | "denied";
+  status: "pending" | "approved" | "running" | "succeeded" | "failed" | "denied" | "cancelled";
+  resultText: string | null;
+  errorText: string | null;
+  createdAt: Generated<string>;
+  decidedAt: string | null;
+  finishedAt: string | null;
+}
+
 export interface Database {
   projects: ProjectsTable;
   artifacts: ArtifactsTable;
@@ -219,4 +257,7 @@ export interface Database {
   agentProfiles: AgentProfilesTable;
   settings: SettingsTable;
   usageDaily: UsageDailyTable;
+  chatSessions: ChatSessionsTable;
+  chatMessages: ChatMessagesTable;
+  chatToolCalls: ChatToolCallsTable;
 }
