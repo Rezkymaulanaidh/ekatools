@@ -44,7 +44,7 @@ export interface InitProjectResult {
   template: ProjectTemplateSummary | null;
 }
 
-function ensureGitignoreBlock(rootPath: string): boolean {
+export function ensureGitignoreBlock(rootPath: string): boolean {
   const gitignorePath = join(rootPath, ".gitignore");
   const existing = existsSync(gitignorePath) ? readFileSync(gitignorePath, "utf8") : "";
   if (existing.includes(MANAGED_GITIGNORE_BLOCK)) return false;

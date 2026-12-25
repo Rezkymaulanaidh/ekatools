@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useProjects } from "../lib/queries";
 import { ChatWidget } from "./chat/ChatWidget";
 
 export interface LayoutProps {
@@ -6,9 +7,18 @@ export interface LayoutProps {
   projectId?: string | null;
   onHome?: () => void;
   onSettings?: () => void;
+  onProjectSelect?: (projectId: string) => void;
 }
 
-export function Layout({ children, projectId = null, onHome, onSettings }: LayoutProps) {
+export function Layout({
+  children,
+  projectId = null,
+  onHome,
+  onSettings,
+  onProjectSelect,
+}: LayoutProps) {
+  const projects = useProjects();
+  const projectList = projects.data?.projects ?? [];
   const brand = (
     <>
       <span
@@ -45,6 +55,26 @@ export function Layout({ children, projectId = null, onHome, onSettings }: Layou
             <div className="flex items-center gap-3">{brand}</div>
           )}
           <div className="flex items-center gap-2">
+            {onProjectSelect && projectList.length > 0 ? (
+              <label className="flex items-center gap-2">
+                <span className="sr-only">Switch project</span>
+                <select
+                  aria-label="Switch project"
+                  value={projectId ?? ""}
+                  onChange={(event) => {
+                    if (event.target.value) onProjectSelect(event.target.value);
+                  }}
+                  className="max-w-[14rem] rounded-sm border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+                >
+                  <option value="">Projects overview</option>
+                  {projectList.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             {onSettings ? (
               <button
                 type="button"

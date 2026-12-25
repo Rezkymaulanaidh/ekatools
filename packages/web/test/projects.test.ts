@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createProjectPayload } from "../src/lib/queries";
+import { createProjectPayload, projectRemovalConfirmationMessage } from "../src/lib/queries";
 
 describe("createProjectPayload", () => {
   it("includes the selected template and trims text fields", () => {
@@ -17,5 +17,12 @@ describe("createProjectPayload", () => {
       name: "Demo",
     });
     expect(createProjectPayload({ name: "Demo", template: null })).toEqual({ name: "Demo" });
+  });
+
+  it("explains that workspace removal keeps project files and local state", () => {
+    const message = projectRemovalConfirmationMessage("Demo", "/tmp/demo");
+    expect(message).toContain("Demo");
+    expect(message).toContain("/tmp/demo");
+    expect(message).toContain("kept");
   });
 });

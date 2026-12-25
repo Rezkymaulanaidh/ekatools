@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import {
   type ArtifactDto,
   EkaError,
@@ -11,14 +12,18 @@ import {
   type TasksArtifact,
   validateArtifactContent,
 } from "@ekatools/shared";
+import type { Kysely } from "kysely";
+import type { DbHandle } from "../db/client";
 import { getArtifactByKind, saveArtifactVersion } from "../db/repositories/artifacts";
+import { getProjectByRootPath, type ProjectRow } from "../db/repositories/projects";
 import { getSetting } from "../db/repositories/settings";
 import { listTasks, markTasksStale, replaceTasksForProject } from "../db/repositories/tasks";
+import type { Database } from "../db/schema";
 import { createLlmClient } from "../llm/providers";
 import { resolveModelName } from "../llm/router";
 import type { LlmClient, LlmClientFactory } from "../llm/types";
 import { createUsageAccumulator } from "../llm/usage";
-import { openProject } from "../projects/config";
+import { openProject, readProjectConfig } from "../projects/config";
 import { detectProject } from "../projects/detect";
 import { topologicalOrder, validateTaskGraph } from "./graph";
 import { generatePrd, type PlanDeps, type PromptRunSummary } from "./prd";
@@ -28,6 +33,7 @@ import { generateTasks } from "./tasks";
 
 export interface PlanProjectOptions {
   projectRoot: string;
+  db?: Kysely<Database>;
   model?: string;
   regenerate?: boolean;
   idea?: string;
@@ -46,11 +52,67 @@ export interface UpdateArtifactResult {
 }
 
 export interface RegenerateArtifactOptions {
+  db?: Kysely<Database>;
   model?: string;
   env?: Record<string, string | undefined>;
   homeDir?: string;
   llmFactory?: LlmClientFactory;
   signal?: AbortSignal;
+}
+
+interface PlanningProject {
+  db: Kysely<Database>;
+  dbHandle: DbHandle | null;
+  project: ProjectRow;
+  config: ReturnType<typeof readProjectConfig>;
+  rootPath: string;
+}
+
+async function openPlanningProject(
+  projectRoot: string,
+  opts: {
+    db?: Kysely<Database>;
+    env?: Record<string, string | undefined>;
+    homeDir?: string;
+  },
+): Promise<PlanningProject> {
+  const rootPath = resolve(projectRoot);
+  if (opts.db !== undefined) {
+    const project = await getProjectByRootPath(opts.db, rootPath);
+    if (!project) {
+      throw new EkaError("NOT_FOUND", `Project not initialized at ${rootPath}`, {
+        remediation: "Run `eka init` first.",
+      });
+    }
+    return {
+      db: opts.db,
+      dbHandle: null,
+      project,
+      config: readProjectConfig(rootPath),
+      rootPath,
+    };
+  }
+  const opened = openProject(rootPath, {
+    ...(opts.env !== undefined ? { env: opts.env } : {}),
+    ...(opts.homeDir !== undefined ? { homeDir: opts.homeDir } : {}),
+  });
+  return {
+    db: opened.dbHandle.db,
+    dbHandle: opened.dbHandle,
+    project: opened.project,
+    config: opened.config,
+    rootPath: opened.rootPath,
+  };
+}
+
+async function readProjectIdea(
+  db: Kysely<Database>,
+  projectId: string,
+  raw: string | undefined,
+): Promise<string> {
+  const scoped = await getSetting(db, `project:${projectId}:idea`);
+  const fallback = scoped ?? (await getSetting(db, "idea"));
+  return resolveIdea(raw, fallback);
 }
 
 function missingArtifactError(kind: "prd" | "stack" | "tasks"): EkaError {
@@ -144,13 +206,12 @@ function createLlm(
 }
 
 export async function planProject(opts: PlanProjectOptions): Promise<PlanResult> {
-  const opened = openProject(opts.projectRoot, { env: opts.env, homeDir: opts.homeDir });
+  const opened = await openPlanningProject(opts.projectRoot, opts);
   try {
-    const { dbHandle, project, config, rootPath } = opened;
-    const db = dbHandle.db;
+    const { db, project, config, rootPath } = opened;
     const outputLanguage = project.outputLanguage;
 
-    const idea = resolveIdea(opts.idea, await getSetting(db, "idea"));
+    const idea = await readProjectIdea(db, project.id, opts.idea);
     const model = resolveModelName({
       config,
       role: "planner",
@@ -284,7 +345,7 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
       generated,
     };
   } finally {
-    opened.dbHandle.close();
+    opened.dbHandle?.close();
   }
 }
 
@@ -292,7 +353,11 @@ export async function updateArtifactContent(
   projectRoot: string,
   kind: "prd" | "stack" | "tasks",
   content: unknown,
-  opts: { env?: Record<string, string | undefined>; homeDir?: string } = {},
+  opts: {
+    db?: Kysely<Database>;
+    env?: Record<string, string | undefined>;
+    homeDir?: string;
+  } = {},
 ): Promise<UpdateArtifactResult> {
   const validation = validateArtifactContent(kind, content);
   if (!validation.success) {
@@ -302,10 +367,9 @@ export async function updateArtifactContent(
     });
   }
 
-  const opened = openProject(projectRoot, { env: opts.env, homeDir: opts.homeDir });
+  const opened = await openPlanningProject(projectRoot, opts);
   try {
-    const { dbHandle, project } = opened;
-    const db = dbHandle.db;
+    const { db, project } = opened;
     const projectId = project.id;
 
     if (kind === "prd") {
@@ -367,7 +431,7 @@ export async function updateArtifactContent(
     const tasks = await replaceTasksForProject(db, projectId, newTasks.tasks);
     return { artifact, tasks, staleTaskIds: [] };
   } finally {
-    opened.dbHandle.close();
+    opened.dbHandle?.close();
   }
 }
 
@@ -376,10 +440,9 @@ export async function regenerateArtifact(
   kind: "prd" | "stack" | "tasks",
   opts: RegenerateArtifactOptions = {},
 ): Promise<UpdateArtifactResult> {
-  const opened = openProject(projectRoot, { env: opts.env, homeDir: opts.homeDir });
+  const opened = await openPlanningProject(projectRoot, opts);
   try {
-    const { dbHandle, project, config, rootPath } = opened;
-    const db = dbHandle.db;
+    const { db, project, config, rootPath } = opened;
     const projectId = project.id;
     const outputLanguage = project.outputLanguage;
     const model = resolveModelName({
@@ -406,7 +469,7 @@ export async function regenerateArtifact(
     };
 
     if (kind === "prd") {
-      const idea = resolveIdea(undefined, await getSetting(db, "idea"));
+      const idea = await readProjectIdea(db, projectId, undefined);
       const previousArtifact = await getArtifactByKind(db, projectId, "prd");
       const previousPrd = parsePrdOrNull(previousArtifact);
       const tasksBefore = await listTasks(db, projectId);
@@ -451,6 +514,6 @@ export async function regenerateArtifact(
     });
     return { artifact: tasksRun.artifact, tasks: tasksRun.tasks, staleTaskIds: [] };
   } finally {
-    opened.dbHandle.close();
+    opened.dbHandle?.close();
   }
 }

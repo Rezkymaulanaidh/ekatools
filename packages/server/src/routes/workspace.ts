@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import {
   approveTaskChanges,
   buildTaskBoard,
@@ -8,6 +7,7 @@ import {
   getTaskById,
   listAuditEvents,
   prepareWorkspace,
+  readProjectConfig,
   rejectTaskChanges,
   requestTaskChanges,
   startTaskWorktree,
@@ -23,14 +23,15 @@ import {
 } from "@ekatools/shared";
 import type { Hono } from "hono";
 import type { RouteContext } from "./context";
-import { parseJsonBody, requireProject } from "./helpers";
+import { parseJsonBody, requireProject, requireProjectById } from "./helpers";
 
-/** Look up a task, verifying it belongs to the project at `ctx.projectRoot` (same pattern as tasks PATCH). */
+/** Look up a task belonging to a registered workspace project. */
 async function requireTaskInContext(ctx: RouteContext, taskId: string) {
   const task = await getTaskById(ctx.db, taskId);
   if (!task) return undefined;
   const project = await getProjectById(ctx.db, task.projectId);
-  if (!project || resolve(project.rootPath) !== ctx.projectRoot) return undefined;
+  if (!project) return undefined;
+  readProjectConfig(project.rootPath);
   return task;
 }
 
@@ -47,12 +48,7 @@ export function registerWorkspaceRoutes(app: Hono, ctx: RouteContext): void {
   });
 
   app.get("/api/projects/:id/board", async (c) => {
-    const project = await getProjectById(ctx.db, c.req.param("id"));
-    if (!project || resolve(project.rootPath) !== ctx.projectRoot) {
-      throw new EkaError("NOT_FOUND", `Project ${c.req.param("id")} not found`, {
-        remediation: "List projects with GET /api/projects.",
-      });
-    }
+    const project = await requireProjectById(ctx, c.req.param("id"));
     const board = await buildTaskBoard(ctx.db, project.id);
     return c.json(board);
   });

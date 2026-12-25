@@ -25,6 +25,8 @@ export interface PreviewManagerLike {
   start(input: {
     taskId: string;
     worktree: string;
+    projectRoot?: string;
+    projectId?: string;
     command?: string[];
     installFirst?: boolean;
     envOptIn?: boolean;
@@ -39,6 +41,7 @@ export type DeployEnvironment = "production" | "preview" | "development";
 
 export interface DeployPreflightInput {
   projectId: string;
+  projectRoot?: string;
   provider: DeployProvider;
   environment?: DeployEnvironment;
   branch?: string;

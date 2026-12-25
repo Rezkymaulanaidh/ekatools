@@ -47,8 +47,10 @@ export function registerArtifactRoutes(app: Hono, ctx: RouteContext): void {
   app.put("/api/artifacts/:id", async (c) => {
     const artifact = await requireArtifact(ctx, c.req.param("id"));
     const kind = requireEditableKind(artifact);
+    const project = await requireProjectById(ctx, artifact.projectId);
     const body = await parseJsonBody(c, updateArtifactRequestSchema);
-    const result = await updateArtifactContent(ctx.projectRoot, kind, body.content, {
+    const result = await updateArtifactContent(project.rootPath, kind, body.content, {
+      db: ctx.db,
       env: ctx.env,
       homeDir: ctx.homeDir,
     });
@@ -58,8 +60,10 @@ export function registerArtifactRoutes(app: Hono, ctx: RouteContext): void {
   app.post("/api/artifacts/:id/regenerate", async (c) => {
     const artifact = await requireArtifact(ctx, c.req.param("id"));
     const kind = requireEditableKind(artifact);
+    const project = await requireProjectById(ctx, artifact.projectId);
     const body = await parseJsonBody(c, regenerateArtifactRequestSchema, { allowEmpty: true });
-    const result = await regenerateArtifact(ctx.projectRoot, kind, {
+    const result = await regenerateArtifact(project.rootPath, kind, {
+      db: ctx.db,
       ...(body.model !== undefined ? { model: body.model } : {}),
       env: ctx.env,
       homeDir: ctx.homeDir,

@@ -28,18 +28,22 @@ export interface ProjectRunStarterOptions {
   fetchImpl?: typeof fetch;
 }
 
-function makeExecutorLlm(opts: ProjectRunStarterOptions, modelName: string): LlmClient {
+function makeExecutorLlm(
+  opts: ProjectRunStarterOptions,
+  modelName: string,
+  projectRoot: string,
+): LlmClient {
   if (opts.llmFactory) {
     return opts.llmFactory({
       model: modelName,
-      projectRoot: opts.projectRoot,
+      projectRoot,
       env: opts.env,
       homeDir: opts.homeDir,
     });
   }
   return createLlmClient({
     model: modelName,
-    projectRoot: opts.projectRoot,
+    projectRoot,
     env: opts.env,
     homeDir: opts.homeDir,
     ...(opts.fetchImpl !== undefined ? { fetch: opts.fetchImpl } : {}),
@@ -65,7 +69,7 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
     if (!project) {
       throw new EkaError("NOT_FOUND", `Project ${task.projectId} not found`);
     }
-    const config = readProjectConfig(opts.projectRoot);
+    const config = readProjectConfig(project.rootPath);
     const started = await startTaskWorktree({ db: opts.db, project, task });
     const worktree = started.worktree.worktreePath;
     await updateTask(opts.db, task.id, { status: "running" });
@@ -78,11 +82,11 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
           config,
           role: "executor",
           ...(input.model !== undefined ? { override: input.model } : {}),
-          projectRoot: opts.projectRoot,
+          projectRoot: project.rootPath,
           env: opts.env,
           homeDir: opts.homeDir,
         });
-        const llm = makeExecutorLlm(opts, modelName);
+        const llm = makeExecutorLlm(opts, modelName, project.rootPath);
         const policy = createPolicy({
           policy: {
             allow: config.policy.allow,

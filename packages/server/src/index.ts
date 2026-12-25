@@ -7,6 +7,7 @@ import {
   DeployEngine,
   deleteEnvVar as deleteEnvVarRecord,
   type EnvVarRecord,
+  getProjectById,
   type LlmClientFactory,
   listEnvVars as listEnvVarsRecords,
   PreviewManager,
@@ -136,7 +137,15 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     previewManager: {
       start: async (input) => {
-        const session = await previewManager.startPreview(input);
+        const session = await previewManager.startPreview({
+          taskId: input.taskId,
+          worktree: input.worktree,
+          ...(input.projectRoot !== undefined ? { projectRoot: input.projectRoot } : {}),
+          ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+          ...(input.command !== undefined ? { command: input.command } : {}),
+          ...(input.installFirst !== undefined ? { installFirst: input.installFirst } : {}),
+          ...(input.envOptIn !== undefined ? { envOptIn: input.envOptIn } : {}),
+        });
         return {
           id: session.id,
           taskId: session.taskId,
@@ -183,6 +192,7 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
       preflight: async (input) => {
         const result = await deployEngine.preflight({
           projectId: input.projectId,
+          ...(input.projectRoot !== undefined ? { projectRoot: input.projectRoot } : {}),
           provider: input.provider,
           environment: input.environment ?? "production",
           ...(input.branch !== undefined ? { branch: input.branch } : {}),
@@ -205,6 +215,7 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
       deploy: (input, emit) => {
         const deploymentPromise = deployEngine.deploy({
           projectId: input.projectId,
+          ...(input.projectRoot !== undefined ? { projectRoot: input.projectRoot } : {}),
           provider: input.provider,
           environment: input.environment ?? "production",
           confirm: true,
@@ -249,8 +260,10 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
       rollbackDeployment: async (id) => {
         const existing = await deployEngine.getDeployment(id);
         if (existing === null) throw new Error(`Deployment ${id} not found`);
+        const owner = await getProjectById(previewDb.db, existing.projectId);
         const record = await deployEngine.rollbackDeployment(id, {
           projectId: existing.projectId,
+          ...(owner !== undefined ? { projectRoot: owner.rootPath } : {}),
           confirm: true,
         });
         if (record === null) throw new Error(`Rollback of ${id} failed`);

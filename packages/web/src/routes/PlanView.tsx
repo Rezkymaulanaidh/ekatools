@@ -277,7 +277,7 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
     setNotice(null);
     setExported([]);
     try {
-      const result = await exportPlan.mutateAsync({ format });
+      const result = await exportPlan.mutateAsync({ format, projectId });
       setExported(result.files.map((file) => `${file.path} (${file.bytes} bytes)`));
     } catch {
       // Rendered through ErrorBanner.

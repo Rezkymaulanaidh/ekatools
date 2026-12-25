@@ -1,9 +1,9 @@
-import { resolve } from "node:path";
 import {
   getArtifactById,
   getProjectById,
   getProjectByRootPath,
   type ProjectRow,
+  readProjectConfig,
 } from "@ekatools/core";
 import { type ArtifactDto, EkaError } from "@ekatools/shared";
 import type { Context } from "hono";
@@ -68,23 +68,19 @@ export async function requireProject(ctx: RouteContext): Promise<ProjectRow> {
 
 export async function requireProjectById(ctx: RouteContext, id: string): Promise<ProjectRow> {
   const project = await getProjectById(ctx.db, id);
-  if (!project || resolve(project.rootPath) !== ctx.projectRoot) {
+  if (!project) {
     throw new EkaError("NOT_FOUND", `Project ${id} not found`, {
       remediation: "List projects with GET /api/projects.",
     });
   }
+  // Verify the project still has its standalone project.json (workspace or local).
+  readProjectConfig(project.rootPath);
   return project;
 }
 
 export async function requireArtifact(ctx: RouteContext, id: string): Promise<ArtifactDto> {
   const artifact = await getArtifactById(ctx.db, id);
   if (!artifact) {
-    throw new EkaError("NOT_FOUND", `Artifact ${id} not found`, {
-      remediation: "List artifacts with GET /api/projects/:id/artifacts.",
-    });
-  }
-  const project = await getProjectById(ctx.db, artifact.projectId);
-  if (!project || resolve(project.rootPath) !== ctx.projectRoot) {
     throw new EkaError("NOT_FOUND", `Artifact ${id} not found`, {
       remediation: "List artifacts with GET /api/projects/:id/artifacts.",
     });

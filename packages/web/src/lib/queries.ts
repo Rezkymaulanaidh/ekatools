@@ -134,6 +134,11 @@ export interface ExportVariables {
   format: "markdown" | "json";
   outDir?: string;
   dryRun?: boolean;
+  projectId?: string;
+}
+
+export function projectRemovalConfirmationMessage(name: string, rootPath: string): string {
+  return `Remove "${name}" from the workspace? Files in ${rootPath} and its local state are kept.`;
 }
 
 export function useHealth() {
@@ -431,6 +436,20 @@ export function useCreateProjectMutation() {
     mutationFn: (input: CreateProjectRequest) =>
       apiFetch<CreateProjectResponse>("/projects", { method: "POST", body: input }),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+}
+
+export function useRemoveProjectMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (projectId: string) =>
+      apiFetch<void>(`/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" }),
+    onSuccess: async (_result, projectId) => {
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey.some((part) => part === projectId),
+      });
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
     },
   });

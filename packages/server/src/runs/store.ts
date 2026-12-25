@@ -1,5 +1,6 @@
 import {
   appendRunEvent,
+  getProjectById,
   getRunById,
   getTaskById,
   listRunEvents,
@@ -188,7 +189,10 @@ export class RunRegistry {
   ): Promise<void> {
     let config: ReturnType<typeof readProjectConfig>;
     try {
-      config = readProjectConfig(this.ctx.projectRoot);
+      const task = await getTaskById(this.ctx.db, taskId);
+      const project = task ? await getProjectById(this.ctx.db, task.projectId) : undefined;
+      if (!project) return;
+      config = readProjectConfig(project.rootPath);
     } catch {
       return;
     }

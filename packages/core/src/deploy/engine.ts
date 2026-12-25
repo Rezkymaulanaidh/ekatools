@@ -35,6 +35,7 @@ export interface DeployRecord {
 }
 export interface PreflightInput {
   projectId: string;
+  projectRoot?: string;
   provider: DeployProviderId;
   environment: string;
   branch?: string;
@@ -56,6 +57,7 @@ export interface PreflightResult {
 }
 export interface DeployInput {
   projectId: string;
+  projectRoot?: string;
   provider: DeployProviderId;
   environment: string;
   confirm: true;
@@ -161,25 +163,26 @@ export class DeployEngine {
     this.pathEnv = options.pathEnv ?? process.env.PATH ?? "";
   }
   async preflight(input: PreflightInput): Promise<PreflightResult> {
+    const projectRoot = input.projectRoot ?? this.projectRoot;
     const spec = DEPLOY_PROVIDER_SPECS[input.provider];
     const warnings: string[] = [];
     const env: Record<string, string | undefined> = { ...process.env };
-    const projectEnv = readEnvFile(join(this.projectRoot, ".ekatools", ".env.local"));
+    const projectEnv = readEnvFile(join(projectRoot, ".ekatools", ".env.local"));
     for (const [key, value] of Object.entries(projectEnv)) env[key] = value;
     const token = resolveToken(input.provider, {
       env,
-      projectRoot: this.projectRoot,
+      projectRoot,
       homeDir: this.homeDir,
     });
     const cli = await detectProviderCli(input.provider, {
       pathEnv: this.pathEnv,
       spawnImpl: this.spawnImpl,
     });
-    const gitStatus = getGitStatus(this.projectRoot);
+    const gitStatus = getGitStatus(projectRoot);
     const branch = input.branch ?? gitStatus.branch ?? "main";
     let commitSha = input.commitSha ?? gitStatus.headSha ?? "";
     if (commitSha.length === 0) {
-      const head = runGit(["rev-parse", "HEAD"], { cwd: this.projectRoot, allowFailure: true });
+      const head = runGit(["rev-parse", "HEAD"], { cwd: projectRoot, allowFailure: true });
       commitSha = head.stdout.trim();
     }
     if (gitStatus.dirty) {
@@ -203,7 +206,7 @@ export class DeployEngine {
     if (unapprovedTaskBranches.length > 0) {
       warnings.push(`Unapproved task branches exist: ${unapprovedTaskBranches.join(", ")}.`);
     }
-    const buildCommand = spec.buildArgs(this.projectRoot);
+    const buildCommand = spec.buildArgs(projectRoot);
     const outputDir = spec.defaultOutputDir;
     return {
       provider: input.provider,
@@ -228,6 +231,7 @@ export class DeployEngine {
         { details: { provider: input.provider } },
       );
     }
+    const projectRoot = input.projectRoot ?? this.projectRoot;
     const spec = DEPLOY_PROVIDER_SPECS[input.provider];
     const lockKey = `${input.projectId}:${input.provider}:${input.environment}`;
     if (this.locks.has(lockKey)) {
@@ -241,13 +245,13 @@ export class DeployEngine {
       PATH: this.pathEnv,
       HOME: process.env.HOME ?? "/tmp",
     };
-    const projectEnv = readEnvFile(join(this.projectRoot, ".ekatools", ".env.local"));
+    const projectEnv = readEnvFile(join(projectRoot, ".ekatools", ".env.local"));
     for (const [key, value] of Object.entries(projectEnv)) env[key] = value;
     // §21.7: tokens are injected into the deploy child env only. They are
     // never passed to agent child processes, never logged, never persisted.
     const token = resolveToken(input.provider, {
       env,
-      projectRoot: this.projectRoot,
+      projectRoot,
       homeDir: this.homeDir,
     });
     if (token === null) {
@@ -294,10 +298,10 @@ export class DeployEngine {
     const id = newId("dpl");
     this.locks.set(lockKey, id);
     const createdAt = new Date(this.clock()).toISOString();
-    const gitStatus = getGitStatus(this.projectRoot);
+    const gitStatus = getGitStatus(projectRoot);
     const branch = input.branch ?? gitStatus.branch ?? "main";
     const commitSha = input.commitSha ?? gitStatus.headSha ?? "unknown";
-    const logDir = join(this.projectRoot, ".ekatools", "deployments");
+    const logDir = join(projectRoot, ".ekatools", "deployments");
     mkdirSync(logDir, { recursive: true });
     const logPath = join(logDir, `${id}.log`);
     await this.db.db
@@ -329,10 +333,11 @@ export class DeployEngine {
       appendFileSync(logPath, redacted);
       emit({ stream, text: redacted });
     };
-    const buildCommand = input.buildCommand ?? spec.buildArgs(this.projectRoot);
+    const buildCommand = input.buildCommand ?? spec.buildArgs(projectRoot);
     const outputDir = input.outputDir ?? spec.defaultOutputDir;
     const buildExit = await this.runPhase({
       id,
+      projectRoot,
       command: buildCommand,
       env,
       append,
@@ -357,6 +362,7 @@ export class DeployEngine {
     ];
     const uploadExit = await this.runPhase({
       id,
+      projectRoot,
       command: uploadCommand,
       env,
       append,
@@ -411,11 +417,12 @@ export class DeployEngine {
   }
   async rollbackDeployment(
     deploymentId: string,
-    input: { projectId: string; confirm: true },
+    input: { projectId: string; projectRoot?: string; confirm: true },
   ): Promise<DeployRecord | null> {
     if (input.confirm !== true) {
       throw new EkaError("CONFIRMATION_REQUIRED", "Rollback requires explicit confirmation");
     }
+    const projectRoot = input.projectRoot ?? this.projectRoot;
     const previous = await this.getDeployment(deploymentId);
     if (previous === null || previous.projectId !== input.projectId) {
       throw new EkaError("NOT_FOUND", `Deployment ${deploymentId} not found`);
@@ -451,7 +458,7 @@ export class DeployEngine {
     }
     this.locks.set(lockKey, "");
     try {
-      const projectEnv = readEnvFile(join(this.projectRoot, ".ekatools", ".env.local"));
+      const projectEnv = readEnvFile(join(projectRoot, ".ekatools", ".env.local"));
       const storedEnv = await getEnvValues(
         this.db.db,
         {
@@ -468,7 +475,7 @@ export class DeployEngine {
       };
       const token = resolveToken(previous.provider, {
         env,
-        projectRoot: this.projectRoot,
+        projectRoot,
         homeDir: this.homeDir,
       });
       if (token === null) {
@@ -571,7 +578,7 @@ export class DeployEngine {
       }
       const id = newId("dpl");
       const createdAt = new Date(this.clock()).toISOString();
-      const logDir = join(this.projectRoot, ".ekatools", "deployments");
+      const logDir = join(projectRoot, ".ekatools", "deployments");
       mkdirSync(logDir, { recursive: true });
       const logPath = join(logDir, `${id}.log`);
       appendFileSync(logPath, `[deploy] rollback of ${deploymentId} requested at ${createdAt}\n`);
@@ -651,6 +658,7 @@ export class DeployEngine {
    */
   private async runPhase(input: {
     id: string;
+    projectRoot: string;
     command: string[];
     env: Record<string, string | undefined>;
     append: (stream: "stdout" | "stderr", text: string) => void;
@@ -671,6 +679,7 @@ export class DeployEngine {
   }
   private async runProcess(input: {
     id: string;
+    projectRoot: string;
     command: string[];
     env: Record<string, string | undefined>;
     append: (stream: "stdout" | "stderr", text: string) => void;
@@ -678,7 +687,7 @@ export class DeployEngine {
     signal?: AbortSignal;
   }): Promise<number> {
     const proc = this.spawnImpl(input.command, {
-      cwd: this.projectRoot,
+      cwd: input.projectRoot,
       env: input.env as Record<string, string>,
       stdin: "ignore",
       stdout: "pipe",

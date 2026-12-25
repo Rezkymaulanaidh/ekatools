@@ -1,9 +1,8 @@
-import { resolve } from "node:path";
 import {
-  deleteProject,
-  initProject,
   listProjects,
   readProjectConfig,
+  registerWorkspaceProject,
+  removeProjectFromWorkspace,
   updateProject,
   writeProjectJsonAtomic,
 } from "@ekatools/core";
@@ -26,9 +25,9 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
 
   app.post("/api/projects", async (c) => {
     const body = await parseJsonBody(c, createProjectRequestSchema);
-    const rootPath = body.path ? resolve(ctx.projectRoot, body.path) : ctx.projectRoot;
-    const result = await initProject({
-      rootPath,
+    const result = await registerWorkspaceProject(ctx.db, {
+      workspaceRoot: ctx.projectRoot,
+      rootPath: body.path ?? ctx.projectRoot,
       name: body.name,
       ...(body.idea !== undefined ? { idea: body.idea } : {}),
       ...(body.outputLanguage !== undefined ? { outputLanguage: body.outputLanguage } : {}),
@@ -53,7 +52,7 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
 
   app.delete("/api/projects/:id", async (c) => {
     const project = await requireProjectById(ctx, c.req.param("id"));
-    await deleteProject(ctx.db, project.id);
+    await removeProjectFromWorkspace(ctx.db, project.id);
     return c.body(null, 204);
   });
 

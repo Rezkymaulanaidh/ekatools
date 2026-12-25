@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import {
   createRun,
   getProjectById,
@@ -7,13 +6,14 @@ import {
   listRunEvents,
   listRuns,
   listTasks,
+  readProjectConfig,
   updateRunStatus,
 } from "@ekatools/core";
 import { EkaError, type RunEvent, startRunRequestSchema } from "@ekatools/shared";
 import type { Hono } from "hono";
 import type { RunRegistry } from "../runs/store";
 import type { RouteContext } from "./context";
-import { parseJsonBody, requireProject } from "./helpers";
+import { parseJsonBody, requireProject, requireProjectById } from "./helpers";
 
 const HEARTBEAT_MS = 15_000;
 
@@ -29,9 +29,10 @@ function requireTaskInContext(ctx: RouteContext, taskId: string) {
       throw new EkaError("NOT_FOUND", `Task ${taskId} not found`);
     }
     const project = await getProjectById(ctx.db, task.projectId);
-    if (!project || resolve(project.rootPath) !== ctx.projectRoot) {
+    if (!project) {
       throw new EkaError("NOT_FOUND", `Task ${task.id} not found`);
     }
+    readProjectConfig(project.rootPath);
     return { task, project };
   });
 }
@@ -91,12 +92,12 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
   });
 
   app.get("/api/runs", async (c) => {
-    const project = await requireProject(ctx);
-    const taskId = c.req.query("taskId");
     const projectId = c.req.query("projectId");
-    if (projectId !== undefined && projectId !== project.id) {
-      return c.json({ runs: [] });
-    }
+    const project =
+      projectId !== undefined
+        ? await requireProjectById(ctx, projectId)
+        : await requireProject(ctx);
+    const taskId = c.req.query("taskId");
     const projectTasks = await listTasks(ctx.db, project.id);
     const allowedTaskIds = new Set(projectTasks.map((task) => task.id));
     const runs = await listRuns(ctx.db, { ...(taskId ? { taskId } : {}) });
@@ -207,7 +208,7 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
 
   app.get("/api/runs/:id/log", async (c) => {
     const runId = c.req.param("id");
-    const { run } = await requireRunInContext(ctx, runId);
+    await requireRunInContext(ctx, runId);
     const events = await listRunEvents(ctx.db, runId);
     const lines: string[] = [];
     for (const record of events) {

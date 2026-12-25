@@ -49,6 +49,7 @@ export interface PreviewManagerOptions {
 
 interface InternalSession {
   session: PreviewSession;
+  projectId: string;
   proc: Bun.Subprocess<"ignore", "pipe", "pipe"> | null;
   stopping: boolean;
   lastActivity: number;
@@ -174,6 +175,8 @@ export class PreviewManager {
   async startPreview(input: {
     taskId: string;
     worktree: string;
+    projectRoot?: string;
+    projectId?: string;
     command?: string[];
     installFirst?: boolean;
     envOptIn?: boolean;
@@ -203,7 +206,8 @@ export class PreviewManager {
         : resolvePreviewCommand(input.worktree, stored);
     const command = resolved.command;
     const id = previewId(input.taskId, this.clock);
-    const logDir = join(this.projectRoot, ".ekatools", "previews", input.taskId);
+    const logRoot = input.projectRoot ?? this.projectRoot;
+    const logDir = join(logRoot, ".ekatools", "previews", input.taskId);
     mkdirSync(logDir, { recursive: true });
     const logPath = join(logDir, "dev.log");
     if (existsSync(logPath)) truncateSync(logPath);
@@ -233,6 +237,7 @@ export class PreviewManager {
     };
     const internal: InternalSession = {
       session,
+      projectId: input.projectId ?? this.projectId,
       proc: null,
       stopping: false,
       lastActivity: this.clock(),
@@ -651,7 +656,7 @@ export class PreviewManager {
       .insertInto("previews")
       .values({
         id: s.id,
-        projectId: this.projectId,
+        projectId: internal.projectId,
         taskId: s.taskId,
         rootPath: s.worktree,
         command: JSON.stringify(s.command),

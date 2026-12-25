@@ -60,6 +60,7 @@ export const exportRequestSchema = z.strictObject({
   format: z.enum(["markdown", "json"]),
   outDir: z.string().optional(),
   dryRun: z.boolean().optional(),
+  projectId: z.string().min(1).optional(),
 });
 
 export const updateConfigRequestSchema = z.strictObject({

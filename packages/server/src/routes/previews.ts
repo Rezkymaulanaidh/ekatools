@@ -1,11 +1,17 @@
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { createPolicy, evaluateToolCall, getProjectById, getTaskById } from "@ekatools/core";
+import { join } from "node:path";
+import {
+  createPolicy,
+  evaluateToolCall,
+  getProjectById,
+  getTaskById,
+  readProjectConfig,
+} from "@ekatools/core";
 import type { PreviewDto } from "@ekatools/shared";
 import { EkaError, listPreviewsQuerySchema, startPreviewRequestSchema } from "@ekatools/shared";
 import type { Hono } from "hono";
 import type { RouteContext } from "./context";
-import { parseJsonBody, requireProject, requireProjectById } from "./helpers";
+import { parseJsonBody, requireProjectById } from "./helpers";
 
 const HEARTBEAT_MS = 15_000;
 
@@ -71,9 +77,10 @@ async function requireTaskInContext(ctx: RouteContext, taskId: string) {
     throw new EkaError("NOT_FOUND", `Task ${taskId} not found`);
   }
   const project = await getProjectById(ctx.db, task.projectId);
-  if (!project || resolve(project.rootPath) !== ctx.projectRoot) {
+  if (!project) {
     throw new EkaError("NOT_FOUND", `Task ${task.id} not found`);
   }
+  readProjectConfig(project.rootPath);
   return { task, project };
 }
 
@@ -88,7 +95,7 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
   }
 
   app.post("/api/tasks/:id/preview/start", async (c) => {
-    const { task } = await requireTaskInContext(ctx, c.req.param("id"));
+    const { task, project } = await requireTaskInContext(ctx, c.req.param("id"));
     const body = await parseJsonBody(c, startPreviewRequestSchema, { allowEmpty: true });
     if (task.worktreePath === null) {
       throw previewError(
@@ -114,6 +121,8 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
       const preview = await manager.start({
         taskId: task.id,
         worktree: task.worktreePath,
+        projectRoot: project.rootPath,
+        projectId: project.id,
         ...(body.command !== undefined ? { command: body.command } : {}),
         ...(body.installFirst !== undefined ? { installFirst: body.installFirst } : {}),
         ...(body.envOptIn !== undefined ? { envOptIn: body.envOptIn } : {}),
@@ -147,6 +156,8 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
       const preview = await manager.start({
         taskId: "base",
         worktree: project.rootPath,
+        projectRoot: project.rootPath,
+        projectId: project.id,
         ...(body.command !== undefined ? { command: body.command } : {}),
         ...(body.installFirst !== undefined ? { installFirst: body.installFirst } : {}),
         ...(body.envOptIn !== undefined ? { envOptIn: body.envOptIn } : {}),
@@ -161,7 +172,6 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
   });
 
   app.get("/api/previews", async (c) => {
-    await requireProject(ctx);
     const query = listPreviewsQuerySchema.safeParse({
       ...(c.req.query("taskId") !== undefined ? { taskId: c.req.query("taskId") } : {}),
     });
@@ -175,7 +185,6 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
   });
 
   app.get("/api/previews/:id", async (c) => {
-    await requireProject(ctx);
     const preview = manager.get(c.req.param("id"));
     if (preview === undefined) {
       throw new EkaError("NOT_FOUND", `Preview ${c.req.param("id")} not found`);
@@ -184,7 +193,6 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
   });
 
   app.post("/api/previews/:id/stop", async (c) => {
-    await requireProject(ctx);
     const previewId = c.req.param("id");
     const existing = manager.get(previewId);
     if (existing === undefined) {
@@ -196,7 +204,6 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
   });
 
   app.get("/api/previews/:id/log", async (c) => {
-    await requireProject(ctx);
     const previewId = c.req.param("id");
     if (manager.get(previewId) === undefined) {
       throw new EkaError("NOT_FOUND", `Preview ${previewId} not found`);
@@ -212,7 +219,6 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
   });
 
   app.get("/api/previews/:id/events", async (c) => {
-    await requireProject(ctx);
     const previewId = c.req.param("id");
     const preview = manager.get(previewId);
     if (preview === undefined) {

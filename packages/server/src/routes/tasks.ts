@@ -1,10 +1,10 @@
-import { resolve } from "node:path";
 import {
   createTask,
   getArtifactByKind,
   getProjectById,
   getTaskById,
   listTasks,
+  readProjectConfig,
   updateTask,
   validateTaskGraph,
 } from "@ekatools/core";
@@ -109,9 +109,10 @@ export function registerTaskRoutes(app: Hono, ctx: RouteContext): void {
       throw new EkaError("NOT_FOUND", `Task ${c.req.param("id")} not found`);
     }
     const project = await getProjectById(ctx.db, existing.projectId);
-    if (!project || resolve(project.rootPath) !== ctx.projectRoot) {
+    if (!project) {
       throw new EkaError("NOT_FOUND", `Task ${existing.id} not found`);
     }
+    readProjectConfig(project.rootPath);
     const body = await parseJsonBody(c, updateTaskRequestSchema);
 
     if (body.dependsOn !== undefined || body.requirementIds !== undefined) {

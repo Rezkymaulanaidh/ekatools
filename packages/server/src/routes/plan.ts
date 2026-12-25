@@ -10,6 +10,7 @@ export function registerPlanRoutes(app: Hono, ctx: RouteContext): void {
     const body = await parseJsonBody(c, planRequestSchema);
     const result = await planProject({
       projectRoot: project.rootPath,
+      db: ctx.db,
       ...(body.model !== undefined ? { model: body.model } : {}),
       ...(body.regenerate !== undefined ? { regenerate: body.regenerate } : {}),
       ...(body.idea !== undefined ? { idea: body.idea } : {}),

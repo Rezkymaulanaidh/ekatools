@@ -94,10 +94,10 @@ function toProviderInfo(
   };
 }
 
-function listProviders(ctx: RouteContext): ProviderInfo[] {
+function listProviders(ctx: RouteContext, projectRoot: string = ctx.projectRoot): ProviderInfo[] {
   const specs = getProviderSpecs(ctx.homeDir);
   const statuses = listProviderKeyStatus({
-    projectRoot: ctx.projectRoot,
+    projectRoot,
     env: ctx.env,
     homeDir: ctx.homeDir,
   });
@@ -115,12 +115,15 @@ async function resolveProjectRoot(c: Context, ctx: RouteContext): Promise<string
 }
 
 export function registerProviderRoutes(app: Hono, ctx: RouteContext): void {
-  app.get("/api/providers", (c) => c.json({ providers: listProviders(ctx) }));
+  app.get("/api/providers", async (c) => {
+    const projectRoot = await resolveProjectRoot(c, ctx);
+    return c.json({ providers: listProviders(ctx, projectRoot) });
+  });
 
   app.post("/api/providers/custom", async (c) => {
     const body = await parseJsonBody(c, customProviderInputSchema);
     addCustomProvider(ctx.homeDir, body);
-    const providers = listProviders(ctx);
+    const providers = listProviders(ctx, await resolveProjectRoot(c, ctx));
     const provider = providers.find((item) => item.id === body.id);
     if (!provider) {
       throw new EkaError("VALIDATION_ERROR", `Could not create provider ${body.id}`);
@@ -132,7 +135,7 @@ export function registerProviderRoutes(app: Hono, ctx: RouteContext): void {
     const id = c.req.param("id");
     const body = await parseJsonBody(c, customProviderInputSchema);
     updateCustomProvider(ctx.homeDir, id, body);
-    const providers = listProviders(ctx);
+    const providers = listProviders(ctx, await resolveProjectRoot(c, ctx));
     const provider = providers.find((item) => item.id === id);
     if (!provider) {
       throw new EkaError("NOT_FOUND", `Unknown provider "${id}"`);
@@ -140,7 +143,7 @@ export function registerProviderRoutes(app: Hono, ctx: RouteContext): void {
     return c.json({ provider, providers });
   });
 
-  app.delete("/api/providers/custom/:id", (c) => {
+  app.delete("/api/providers/custom/:id", async (c) => {
     const id = c.req.param("id");
     const removed = removeCustomProvider(ctx.homeDir, id);
     if (!removed) {
@@ -148,7 +151,10 @@ export function registerProviderRoutes(app: Hono, ctx: RouteContext): void {
         remediation: "List providers with GET /api/providers.",
       });
     }
-    return c.json({ removed: true, providers: listProviders(ctx) });
+    return c.json({
+      removed: true,
+      providers: listProviders(ctx, await resolveProjectRoot(c, ctx)),
+    });
   });
 
   app.put("/api/providers/:id/key", async (c) => {
@@ -156,7 +162,7 @@ export function registerProviderRoutes(app: Hono, ctx: RouteContext): void {
     const body = await parseJsonBody(c, setProviderKeyRequestSchema);
     const projectRoot = await resolveProjectRoot(c, ctx);
     setProviderKey(id, body.key, { projectRoot, homeDir: ctx.homeDir });
-    const providers = listProviders(ctx);
+    const providers = listProviders(ctx, projectRoot);
     const provider = providers.find((item) => item.id === id);
     if (!provider) {
       throw new EkaError("NOT_FOUND", `Unknown provider "${id}"`);
@@ -168,7 +174,7 @@ export function registerProviderRoutes(app: Hono, ctx: RouteContext): void {
     const id = c.req.param("id");
     const projectRoot = await resolveProjectRoot(c, ctx);
     const removed = removeProviderKey(id, { projectRoot, homeDir: ctx.homeDir });
-    return c.json({ removed, providers: listProviders(ctx) });
+    return c.json({ removed, providers: listProviders(ctx, projectRoot) });
   });
 
   app.post("/api/providers/:id/test", async (c) => {

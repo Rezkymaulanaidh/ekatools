@@ -126,6 +126,7 @@ export function App() {
       projectId={projectId ?? null}
       onHome={() => navigate("/")}
       onSettings={() => navigate(settingsPath)}
+      onProjectSelect={(nextProjectId) => navigate(`/p/${encodeURIComponent(nextProjectId)}`)}
     >
       {view}
     </Layout>

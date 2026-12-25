@@ -13,9 +13,12 @@ import {
   type TasksArtifact,
   tasksArtifactSchema,
 } from "@ekatools/shared";
+import type { Kysely } from "kysely";
 import { getProviderSpecs, resolveApiKey } from "../config/secrets";
 import { getArtifactByKind } from "../db/repositories/artifacts";
+import { getProjectByRootPath } from "../db/repositories/projects";
 import { listTasks } from "../db/repositories/tasks";
+import type { Database } from "../db/schema";
 import { openProject } from "../projects/config";
 import { buildPlanExportBundle } from "./json";
 import {
@@ -28,6 +31,7 @@ import { scanForSecrets } from "./secret-scan";
 
 export interface ExportPlanOptions {
   projectRoot: string;
+  db?: Kysely<Database>;
   format: "markdown" | "json";
   outDir?: string;
   dryRun?: boolean;
@@ -120,10 +124,18 @@ function requireArtifact(
 }
 
 export async function exportPlan(opts: ExportPlanOptions): Promise<ExportResult> {
-  const opened = openProject(opts.projectRoot, { env: opts.env, homeDir: opts.homeDir });
+  const rootPath = resolve(opts.projectRoot);
+  const local =
+    opts.db === undefined ? openProject(rootPath, { env: opts.env, homeDir: opts.homeDir }) : null;
   try {
-    const { dbHandle, project, rootPath } = opened;
-    const db = dbHandle.db;
+    const db = opts.db ?? local?.dbHandle.db;
+    const project =
+      opts.db !== undefined ? await getProjectByRootPath(opts.db, rootPath) : local?.project;
+    if (db === undefined || project === undefined) {
+      throw new EkaError("NOT_FOUND", `Project not initialized at ${rootPath}`, {
+        remediation: "Run `eka init` first.",
+      });
+    }
 
     const prdArtifact = requireArtifact(await getArtifactByKind(db, project.id, "prd"), "prd");
     const stackArtifact = requireArtifact(
@@ -230,6 +242,6 @@ export async function exportPlan(opts: ExportPlanOptions): Promise<ExportResult>
 
     return { format: opts.format, files, dryRun };
   } finally {
-    opened.dbHandle.close();
+    local?.dbHandle.close();
   }
 }

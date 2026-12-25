@@ -8,12 +8,14 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { getSessionToken } from "../lib/api";
 import {
   createProjectPayload,
+  projectRemovalConfirmationMessage,
   useArtifacts,
   useCreateProjectMutation,
   useExportMutation,
   useHealth,
   usePlanMutation,
   useProjects,
+  useRemoveProjectMutation,
 } from "../lib/queries";
 
 export interface ProjectOverviewProps {
@@ -38,6 +40,7 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
   const artifacts = useArtifacts(selected?.id);
   const plan = usePlanMutation(selected?.id ?? "");
   const createProject = useCreateProjectMutation();
+  const removeProject = useRemoveProjectMutation();
   const exportPlan = useExportMutation();
 
   const initialize = async () => {
@@ -68,11 +71,26 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
   };
 
   const runExport = async (format: "markdown" | "json") => {
+    if (!selected) return;
     setNotice(null);
     setExported([]);
     try {
-      const result = await exportPlan.mutateAsync({ format });
+      const result = await exportPlan.mutateAsync({ format, projectId: selected.id });
       setExported(result.files.map((file) => `${file.path} (${file.bytes} bytes)`));
+    } catch {
+      // The mutation error is rendered through ErrorBanner.
+    }
+  };
+
+  const removeSelected = async () => {
+    if (!selected) return;
+    if (!window.confirm(projectRemovalConfirmationMessage(selected.name, selected.rootPath))) {
+      return;
+    }
+    setNotice(null);
+    try {
+      await removeProject.mutateAsync(selected.id);
+      onNavigate("/");
     } catch {
       // The mutation error is rendered through ErrorBanner.
     }
@@ -127,6 +145,9 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
       ) : null}
       {plan.error ? <ErrorBanner error={plan.error} title="Plan generation failed" /> : null}
       {exportPlan.error ? <ErrorBanner error={exportPlan.error} title="Export failed" /> : null}
+      {removeProject.error ? (
+        <ErrorBanner error={removeProject.error} title="Could not remove project" />
+      ) : null}
 
       {notice ? (
         <p
@@ -201,6 +222,14 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                     className="eka-button eka-button-secondary"
                   >
                     {plan.isPending ? "Planning…" : "Generate plan"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void removeSelected()}
+                    disabled={removeProject.isPending}
+                    className="eka-button eka-button-secondary"
+                  >
+                    {removeProject.isPending ? "Removing…" : "Remove from workspace"}
                   </button>
                 </div>
               </div>

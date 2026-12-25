@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { getProjectById } from "@ekatools/core";
+import { getProjectById, listProjects, readProjectConfig } from "@ekatools/core";
 import type { DeploymentDto, DeploymentStatus } from "@ekatools/shared";
 import {
   deployProviderSchema,
@@ -129,9 +128,10 @@ async function requireDeployment(
     throw new EkaError("NOT_FOUND", `Deployment ${id} not found`);
   }
   const project = await getProjectById(ctx.db, deployment.projectId);
-  if (!project || resolve(project.rootPath) !== ctx.projectRoot) {
+  if (!project) {
     throw new EkaError("NOT_FOUND", `Deployment ${id} not found`);
   }
+  readProjectConfig(project.rootPath);
   return deployment;
 }
 
@@ -179,7 +179,11 @@ export function registerDeploymentRoutes(app: Hono, ctx: RouteContext): void {
       ]);
     }
     const preflight = await runDeployOperation(() =>
-      engine.preflight({ projectId: project.id, provider: provider.data }),
+      engine.preflight({
+        projectId: project.id,
+        projectRoot: project.rootPath,
+        provider: provider.data,
+      }),
     );
     return c.json(preflight);
   });
@@ -195,7 +199,7 @@ export function registerDeploymentRoutes(app: Hono, ctx: RouteContext): void {
       });
     }
     const deployment = await runDeployOperation(() =>
-      engine.deploy({ projectId: project.id, ...body }, emit),
+      engine.deploy({ projectId: project.id, projectRoot: project.rootPath, ...body }, emit),
     );
     return c.json({ deployment }, 201);
   });
@@ -336,10 +340,21 @@ export function registerDeploymentRoutes(app: Hono, ctx: RouteContext): void {
   });
 
   app.delete("/api/env-vars/:id", async (c) => {
-    const project = await requireProject(ctx);
     const envVarId = c.req.param("id");
-    const envVars = await runDeployOperation(() => engine.listEnvVars(project.id));
-    if (!envVars.some((envVar) => envVar.id === envVarId)) {
+    const projectIdQuery = c.req.query("projectId");
+    const projects =
+      projectIdQuery !== undefined
+        ? [await requireProjectById(ctx, projectIdQuery)]
+        : await listProjects(ctx.db);
+    let found = false;
+    for (const project of projects) {
+      const envVars = await runDeployOperation(() => engine.listEnvVars(project.id));
+      if (envVars.some((envVar) => envVar.id === envVarId)) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
       throw new EkaError("NOT_FOUND", `Env var ${envVarId} not found`);
     }
     const deleted = await runDeployOperation(() => engine.deleteEnvVar(envVarId));

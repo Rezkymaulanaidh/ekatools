@@ -52,7 +52,7 @@ export async function resolveChatRuntime(
   let config: ProjectConfig;
   if (session.projectId !== null) {
     const project = await getProjectById(ctx.db, session.projectId);
-    if (!project || resolve(project.rootPath) !== ctx.projectRoot) {
+    if (!project) {
       throw new EkaError("NOT_FOUND", `Session ${session.id} not found`);
     }
     rootPath = resolve(project.rootPath);
