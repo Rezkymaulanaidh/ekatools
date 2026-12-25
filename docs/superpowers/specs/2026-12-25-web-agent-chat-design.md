@@ -1,6 +1,6 @@
-# Web AI agent chat design (0.4.0)
+# Web AI agent chat and 0.3.1 roadmap design (0.3.1)
 
-Status: proposed; awaiting approval before implementation.
+Status: approved; implementation in progress.
 
 ## Intent
 
@@ -322,16 +322,35 @@ from `App.tsx` (null on overview/settings-without-project routes).
 - **Regression/gates:** existing full typecheck, lint, Vitest coverage, e2e,
   docs verification, build, and binary smoke gates remain green.
 
+## Roadmap 0.3.1 extras (F-30 and F-32)
+
+In addition to web agent chat, version 0.3.1 ships the remaining 0.3.x roadmap
+items:
+
+- **F-30 Project templates and presets:** four versioned built-in templates
+  (`next-saas`, `hono-api`, `vite-spa`, `astro-site`) provide scaffold files,
+  a seed stack artifact, and schema-valid preset tasks. Templates work locally
+  with no paid service and are available through `eka init --template <id>`,
+  `POST /api/projects`, and the web create form.
+- **F-32 Multi-project workspace:** a workspace registry tracks multiple
+  project roots with isolated project state and a web project switcher plus
+  `eka projects list`. Removing a project from the workspace removes registry
+  state only and requires confirmation; project folders are never deleted
+  without explicit confirmation. Project-scoped server routes resolve project
+  roots from the owning project and never leak state across projects.
+
 ## Docs, version, and release
 
-- Add chat documentation covering the floating panel, full-machine permission
-  model, per-action approvals, provider/model requirements, and limitations;
-  update `README.md`, `docs/api.md`, `docs/concepts.md`,
-  `docs/troubleshooting.md`, `docs/release-checklist.md`, and `CHANGELOG.md`.
-- Planned release version: `0.4.0`; bump manifests/constants only when
-  releasing. No CLI command changes are expected.
-- Docs verify script must pass; no stale claim that notifications or other
-  0.3.0 features are unimplemented.
+- Add documentation for chat, templates/presets, and multi-project workspace
+  covering the floating panel, full-machine permission model, per-action
+  approvals, provider/model requirements, template usage, project switching,
+  safe removal, and limitations; update `README.md`, `ROADMAP.md`,
+  `docs/api.md`, `docs/concepts.md`, `docs/cli.md`, `docs/troubleshooting.md`,
+  `docs/release-checklist.md`, and `CHANGELOG.md`.
+- Planned release version: `0.3.1`; bump manifests/constants only when
+  releasing. CLI additions are `eka init --template` and `eka projects list`.
+- Docs verify script must pass; no stale claim that notifications, templates,
+  multi-project support, or other shipped features are unimplemented.
 
 ## Implementation surface
 

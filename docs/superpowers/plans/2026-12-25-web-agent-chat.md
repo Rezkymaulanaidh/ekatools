@@ -211,11 +211,11 @@
 
 ---
 
-### Task 7: Documentation, 0.4.0 unreleased version bump, and full automated verification
+### Task 7: Documentation, 0.3.1 unreleased version bump, and full automated verification
 
 **Files:**
 - Create: `docs/chat.md`
-- Modify: `docs/api.md`, `docs/concepts.md`, `docs/troubleshooting.md`, `docs/release-checklist.md`, `README.md`, `CHANGELOG.md`
+- Modify: `docs/api.md`, `docs/concepts.md`, `docs/cli.md`, `docs/troubleshooting.md`, `docs/release-checklist.md`, `README.md`, `ROADMAP.md`, `CHANGELOG.md`
 - Modify: `package.json`, `packages/{cli,core,server,shared,web}/package.json`, `packages/shared/src/constants.ts`
 
 **Steps:**
@@ -223,20 +223,72 @@
 - [ ] Update `docs/api.md`: add `CONFLICT_CHAT_TURN_ACTIVE` and `CONFLICT_CHAT_TOOL_CALL` to the 409 error row; document `/api/chat/sessions` list/create/get, `/messages`, `/tool-calls/:toolCallId/decision`, `/cancel`, and `/events` with methods, payloads, status codes, project/workspace scoping (empty/absent `projectId` = workspace), config errors, and the SSE snapshot + event list + authenticated fetch/CSRF behavior.
 - [ ] Update `docs/concepts.md`: document chat sessions (project vs workspace), the new tables including `usage_json` and `risk_warning`, the tool broker approval flow, sequential tool calls, policy floor, cancellation, recovery, and no-sandbox full-machine behavior; refresh the `state.db` table list.
 - [ ] Update `docs/troubleshooting.md`: add chat guidance for `AUTH_NO_MODEL_CONFIGURED`, `AUTH_MISSING_KEY`, `CONFLICT_CHAT_TURN_ACTIVE`, `CONFLICT_CHAT_TOOL_CALL` (already decided/stale after restart), interrupted streaming messages after restart, denied/hard-deny tools, command timeouts, secret redaction, and SSE/auth reconnect issues.
-- [ ] Update `README.md`: mention the web AI agent chat and link `docs/chat.md`; refresh current version references to `0.4.0` without erasing historical 0.3.0 release notes, and confirm there is no stale claim that 0.3.0 features (including notifications) are unimplemented.
-- [ ] Update `CHANGELOG.md`: add `## 0.4.0 — unreleased` above 0.3.0 with Added/Changed entries for the web chat panel, streaming LLM/tool loop, persistence/recovery, approval UI/API/SSE, policy/security controls, and documentation. Do not claim a published release or tag.
-- [ ] Bump root `package.json`, `packages/{cli,core,server,shared,web}/package.json`, and `APP_VERSION` in `packages/shared/src/constants.ts` to `0.4.0`; do not create a git tag or run any release workflow.
+- [ ] Update `README.md`: mention the web AI agent chat, project templates, and multi-project workspace; link `docs/chat.md`; refresh current version references to `0.3.1` without erasing historical 0.3.0 release notes, and confirm there is no stale claim that 0.3.0 features (including notifications) are unimplemented.
+- [ ] Update `docs/cli.md`: document `eka init --template <id>` with the four template IDs and `eka projects list` (plus any safe workspace removal command); verify every documented command exists in the CLI registry.
+- [ ] Update `ROADMAP.md`: move 0.3.x focus to web AI agent chat, project templates, and multi-project workspace as shipped in 0.3.1 (unreleased), keeping 0.4/0.5/1.0 intentions and the "not commitments" note.
+- [ ] Update `CHANGELOG.md`: add `## 0.3.1 — unreleased` above 0.3.0 with Added/Changed entries for the web chat panel, streaming LLM/tool loop, persistence/recovery, approval UI/API/SSE, policy/security controls, versioned project templates/presets, multi-project workspace/switcher, and documentation. Do not claim a published release or tag.
+- [ ] Bump root `package.json`, `packages/{cli,core,server,shared,web}/package.json`, and `APP_VERSION` in `packages/shared/src/constants.ts` to `0.3.1`; do not create a git tag or run any release workflow.
 - [ ] Run all automated gates and record the actual results: `bun run typecheck`, `bun run lint`, `bun --bun vitest run --coverage`, `bun run test:e2e`, `bun scripts/verify-docs.ts`, `bash -n install.sh scripts/smoke-binary.sh`, `bun run build`, `bash scripts/smoke-binary.sh ./dist/eka`.
-- [ ] Update `docs/release-checklist.md`: set heading to 0.4.0 while preserving dated 0.3.0 historical evidence; add web chat automated gate rows with actual results/counts; mark 0.4.0 release binaries, install, live provider, and manual real-machine approval checks `PENDING` (not run, no release published). Re-run `bun scripts/verify-docs.ts` after checklist edits.
+- [ ] Update `docs/release-checklist.md`: set heading to 0.3.1 while preserving dated 0.3.0 historical evidence; add web chat automated gate rows with actual results/counts; mark 0.3.1 release binaries, install, live provider, and manual real-machine approval checks `PENDING` (not run, no release published). Re-run `bun scripts/verify-docs.ts` after checklist edits.
 - [ ] Remove temporary working notes before the final response, confirm the unrelated untracked handoff file is untouched, and review `git status --short`/`git diff --stat`. Ensure no temporary-note paths are committed or cited in deliverables.
-- [ ] Commit only the documentation, manifest, and version files: `git add docs/chat.md docs/api.md docs/concepts.md docs/troubleshooting.md docs/release-checklist.md README.md CHANGELOG.md package.json packages/cli/package.json packages/core/package.json packages/server/package.json packages/shared/package.json packages/web/package.json packages/shared/src/constants.ts && git commit -m "docs: document web AI agent chat and bump 0.4.0"`.
-- [ ] Deliver the final report in Indonesian with the four required blocks: `Assumptions`, `Verification`, `Limitations`, `Next check`. Include exact gate results, commit hashes, and note that 0.4.0 is unreleased and manual/live-provider checks remain pending.
+- [ ] Commit only the documentation, manifest, and version files: `git add docs/chat.md docs/cli.md docs/api.md docs/concepts.md docs/troubleshooting.md docs/release-checklist.md README.md ROADMAP.md CHANGELOG.md package.json packages/cli/package.json packages/core/package.json packages/server/package.json packages/shared/package.json packages/web/package.json packages/shared/src/constants.ts && git commit -m "docs: document 0.3.1 chat, templates, and multi-project support"`.
+- [ ] Deliver the final report in Indonesian with the four required blocks: `Assumptions`, `Verification`, `Limitations`, `Next check`. Include exact gate results, commit hashes, and note that 0.3.1 is unreleased and manual/live-provider checks remain pending.
+
+---
+
+---
+
+### Task 8: Versioned project templates and presets (F-30)
+
+**Files:**
+- Create: `packages/shared/src/templates.ts`, `packages/core/src/projects/templates.ts`, `packages/shared/test/templates.test.ts`, `packages/core/test/projects/templates.test.ts`
+- Modify: `packages/shared/src/schemas/api.ts`, `packages/shared/src/index.ts`, `packages/core/src/projects/init.ts`, `packages/core/src/index.ts`
+- Modify: `packages/cli/src/commands/init.ts`, `packages/cli/test/init.test.ts`
+- Modify: `packages/server/src/routes/projects.ts`, `packages/server/test/projects.test.ts` (or nearest existing project route tests)
+- Modify: `packages/web/src/routes/ProjectOverview.tsx`, `packages/web/src/lib/queries.ts`
+
+**Interfaces:**
+- Shared: `PROJECT_TEMPLATE_IDS = ["next-saas","hono-api","vite-spa","astro-site"] as const`; `ProjectTemplateSummary {id,name,description,version,framework,idea}`; `projectTemplateSummaries` metadata list; `isProjectTemplateId(value)`.
+- Core: `getProjectTemplate(id): ProjectTemplateDefinition` (`{summary, scaffoldFiles: {path, content}[], stack: StackArtifact, tasks: TasksArtifact}`); `listProjectTemplates(): ProjectTemplateSummary[]`; `scaffoldProjectTemplate(rootPath, template)`; `seedProjectTemplate(db, projectId, template)`; `InitProjectInput` adds `template?: string`; `InitProjectResult` adds `template: ProjectTemplateSummary | null`.
+- API/CLI/web pass optional `template` through `createProjectRequestSchema`, `POST /api/projects`, `eka init --template <id>`, and the create-project form.
+
+**Steps:**
+- [ ] Write schema/metadata tests: all four template IDs exist, versions are positive integers, every scaffold path is relative/safe, stack parses with `stackSchema`, tasks parse with `tasksArtifactSchema`, no paid-service requirement is referenced, and summaries are stable.
+- [ ] Write core/API/CLI tests: `initProject({template:"vite-spa",...})` scaffolds expected files before detection, creates config/DB, saves a stack artifact version, creates schema-valid preset tasks/task rows, and returns template metadata; unknown template fails with `VALIDATION_ERROR` before creating the target directory; a colliding pre-existing scaffold file fails without overwriting; API create and CLI `--template` forward the id; web form sends selected template.
+- [ ] Implement shared metadata + core template catalog. Each template ships a minimal local scaffold, stack artifact (`runtime`, `framework`, `ui`, `db`, `deploy`, rationale, alternatives, risks, install), and 3–5 preset tasks with dependencies, acceptance criteria, filesHint, priority, estimateRuns. Template validation happens before filesystem writes; scaffold refuses to overwrite existing files.
+- [ ] Extend `initProject`: validate template first, default `idea` from template when absent, scaffold before `detectProject`, seed stack artifact and tasks after project row insert via repository helpers; return template summary. Keep non-template init unchanged.
+- [ ] Wire `createProjectRequestSchema.template`, server POST, CLI `init --template <id>`, and web create form template selector (default None/custom). Run targeted tests, typecheck, lint, and web build; expect PASS.
+- [ ] Commit: `feat(projects): add versioned project templates and presets`.
+
+---
+
+### Task 9: Multi-project workspace registry, isolation, switcher, and safe deletion (F-32)
+
+**Files:**
+- Create: `packages/core/src/projects/workspace.ts`, `packages/core/test/projects/workspace.test.ts`, `packages/cli/src/commands/projects.ts`, `packages/cli/test/projects.test.ts`
+- Modify: `packages/shared/src/schemas/api.ts`, `packages/core/src/index.ts`, `packages/server/src/routes/{projects,helpers,config,artifacts,tasks,board,runs,previews,deployments,chat,workspace}.ts` as needed for project-scoped root resolution, `packages/server/test/projects.test.ts`
+- Modify: `packages/web/src/components/Layout.tsx`, `packages/web/src/app.tsx`, `packages/web/src/routes/ProjectOverview.tsx`, `packages/web/src/lib/queries.ts`
+
+**Interfaces:**
+- Core: `registerWorkspaceProject(db, input: {workspaceRoot, rootPath, name, idea?, outputLanguage?, template?}): Promise<InitProjectResult>` registers a project row in the workspace DB with its own `.ekatools/project.json` and template seed/state rows scoped to its new project id; `removeProjectFromWorkspace(db, projectId): Promise<boolean>` removes only registry/state rows and never deletes files; `listProjectRoots(db)`.
+- Server: `/api/projects` lists all registered projects in the workspace DB; `requireProjectById` accepts any registered project (no root-equality rejection) and project-scoped routes resolve config/worktree/preview/deploy paths from that project's `rootPath` instead of hard-coded `ctx.projectRoot`; `DELETE /api/projects/:id` removes only from the workspace (folder preserved) and UI requires explicit confirmation.
+- CLI: `eka projects list` (plus optional `add`/`remove` using workspace DB/daemon) and JSON/human output.
+
+**Steps:**
+- [ ] Write core tests: register two projects plus root in one workspace DB; each has isolated artifacts/tasks/chats/config; deleting/removing one leaves the other project's state and the removed project's folder/files intact; duplicate root path conflicts cleanly; template registration seeds only the new project's artifacts/tasks.
+- [ ] Write server tests: list includes multiple roots; project detail/artifacts/tasks/chats for project A never include project B data; create project with relative path under workspace and template works; DELETE removes registry entry, leaves folder/files on disk, returns confirmation semantics and 404 after removal; CLI `projects list --json` matches registry.
+- [ ] Implement workspace project registration/removal and adapt server project resolution so every project-scoped route reads config and operates against the owning project's root; keep standalone single-project server behavior unchanged and ensure workspace sessions/audit remain scoped.
+- [ ] Add global project switcher in `Layout.tsx` (select/navigation using `useProjects`, current `projectId`, `onNavigate` from `app.tsx`), template picker integration, and confirmed "Remove from workspace" action in `ProjectOverview.tsx`; ensure switching clears project-scoped state and never mixes data.
+- [ ] Run targeted core/server/CLI/web tests, full typecheck/lint, and web build; expect PASS.
+- [ ] Commit: `feat(workspace): add multi-project registry, switcher, and safe removal`.
 
 ---
 
 ## Final Verification Expectations
 
 - Shared/core/server/web tests cover every Review Focus item, including duplicate decisions, restart recovery, compound-command hard deny, outside-project badge input, cancellation killing a running command, and cross-scope isolation.
-- All automated gates above pass without live network/provider calls; the built binary reports `0.4.0` and embeds the updated web UI.
+- F-30 templates are versioned, scaffold runnable local files, seed schema-valid stack/tasks presets, and are exposed via CLI/API/web; F-32 multi-project registry isolates state per project, provides CLI/web switching, and removes projects from the workspace without deleting files.
+- Docs cover chat, templates, multi-project workspace, updated CLI commands, API, troubleshooting, and the 0.3.1 roadmap status; `bun scripts/verify-docs.ts` passes.
+- All automated gates above pass without live network/provider calls; the built binary reports `0.3.1` and embeds the updated web UI.
 - Only requested changes are committed; unrelated untracked files stay uncommitted, temporary notes are gone, and the final report follows the four-block contract in Indonesian.
 - No subagents, no local `eka` install, and no `./install.sh` execution.
