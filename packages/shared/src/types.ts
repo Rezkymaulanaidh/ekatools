@@ -75,6 +75,24 @@ export interface RunDto {
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
+  queueSource: "manual" | "continuous";
+  cancelReason: "user" | "continuous_stop" | null;
+}
+
+export interface ContinuousStatusDto {
+  projectId: string;
+  state: "stopped" | "running" | "paused";
+  enabled: boolean;
+  paused: boolean;
+  autoApprove: boolean;
+  maxConcurrentRuns: number;
+  activeRunIds: string[];
+  queuedRunIds: string[];
+  readyTaskIds: string[];
+}
+
+export interface ContinuousActionResponse {
+  status: ContinuousStatusDto;
 }
 
 export interface TaskDto {

@@ -48,6 +48,8 @@ function toRunDto(row: Selectable<RunsTable>): RunDto {
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     createdAt: row.createdAt,
+    queueSource: "manual",
+    cancelReason: null,
   };
 }
 

@@ -21,6 +21,8 @@ export type ErrorCode =
   | "BUDGET_EXCEEDED"
   | "RATE_LIMITED"
   | "AGENT_FAILED"
+  | "SANDBOX_UNAVAILABLE"
+  | "SANDBOX_FAILED"
   | "INTERNAL_ERROR";
 
 export interface EkaErrorOptions {
@@ -61,6 +63,7 @@ const UNPROCESSABLE_CODES: ReadonlySet<string> = new Set([
   "AGENT_FAILED",
   "LLM_REQUEST_FAILED",
   "PLAN_PROMPT_INVALID",
+  "SANDBOX_UNAVAILABLE",
 ]);
 
 const RATE_LIMIT_CODES: ReadonlySet<string> = new Set(["BUDGET_EXCEEDED", "RATE_LIMITED"]);
@@ -70,6 +73,7 @@ export function errorHttpStatus(code: ErrorCode | (string & {})): number {
   if (UNAUTHORIZED_CODES.has(code)) return 401;
   if (FORBIDDEN_CODES.has(code)) return 403;
   if (code === "NOT_FOUND") return 404;
+  if (code === "SANDBOX_FAILED") return 502;
   if (CONFLICT_CODES.has(code)) return 409;
   if (UNPROCESSABLE_CODES.has(code)) return 422;
   if (RATE_LIMIT_CODES.has(code)) return 429;

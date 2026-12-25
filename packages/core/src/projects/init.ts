@@ -91,6 +91,13 @@ export async function initProject(input: InitProjectInput): Promise<InitProjectR
   const baseBranch = input.baseBranch ?? detection.git.branch ?? "main";
   const id = newId("prj");
 
+  const config = defaultProjectConfig({
+    id,
+    name: input.name,
+    baseBranch,
+    outputLanguage,
+  });
+
   const handle = createDb(dbPath);
   let project: ProjectRow;
   try {
@@ -103,7 +110,7 @@ export async function initProject(input: InitProjectInput): Promise<InitProjectR
       agentDefault: "builtin",
       modelDefault: null,
       budgetTokens: DEFAULT_BUDGET_TOKENS,
-      autoApprove: false,
+      autoApprove: config.continuous.autoApprove,
     });
     if (idea !== undefined) {
       await setSetting(handle.db, "idea", idea);
@@ -115,12 +122,6 @@ export async function initProject(input: InitProjectInput): Promise<InitProjectR
     handle.close();
   }
 
-  const config = defaultProjectConfig({
-    id,
-    name: input.name,
-    baseBranch,
-    outputLanguage,
-  });
   writeProjectJsonAtomic(rootPath, config);
 
   const gitignoreUpdated = detection.git.isRepo ? ensureGitignoreBlock(rootPath) : false;

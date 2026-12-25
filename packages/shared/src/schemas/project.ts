@@ -3,6 +3,48 @@ import { DEFAULT_BUDGET_TOKENS } from "../constants";
 
 const nonEmptyString = z.string().trim().min(1);
 
+const envAllowlistNameSchema = z
+  .string()
+  .regex(/^[A-Z][A-Z0-9_]*$/, "Environment names must use uppercase A-Z, 0-9, and _")
+  .refine((name) => !name.startsWith("EKA_"), "EKA_* variables cannot be forwarded");
+
+export const sandboxEnvAllowlistSchema = z
+  .array(envAllowlistNameSchema)
+  .max(32)
+  .refine((names) => new Set(names).size === names.length, "Environment names must be unique");
+
+export const continuousConfigSchema = z.strictObject({
+  enabled: z.boolean().default(false),
+  autoApprove: z.boolean().default(false),
+});
+
+const sandboxFields = {
+  mode: z.enum(["none", "docker"]).default("none"),
+  image: z.string().trim().max(200).default(""),
+  network: z.enum(["none", "bridge"]).default("none"),
+  envAllowlist: sandboxEnvAllowlistSchema.default([]),
+};
+
+export const sandboxConfigSchema = z.strictObject(sandboxFields).superRefine((value, ctx) => {
+  if (value.mode === "docker" && value.image.length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["image"],
+      message: "Docker sandbox mode requires an image",
+    });
+  }
+});
+
+export const sandboxConfigPatchSchema = z.strictObject({
+  mode: z.enum(["none", "docker"]).optional(),
+  image: z.string().trim().max(200).optional(),
+  network: z.enum(["none", "bridge"]).optional(),
+  envAllowlist: sandboxEnvAllowlistSchema.optional(),
+});
+
+export type ContinuousConfig = z.infer<typeof continuousConfigSchema>;
+export type SandboxConfig = z.infer<typeof sandboxConfigSchema>;
+
 export const projectConfigSchema = z.strictObject({
   schemaVersion: z.literal(1),
   id: z.string().min(1),
@@ -43,6 +85,13 @@ export const projectConfigSchema = z.strictObject({
       desktop: z.boolean(),
     })
     .optional(),
+  continuous: continuousConfigSchema.default({ enabled: false, autoApprove: false }),
+  sandbox: sandboxConfigSchema.default({
+    mode: "none",
+    image: "",
+    network: "none",
+    envAllowlist: [],
+  }),
   adapterIsolationAck: z.boolean().optional(),
 });
 
@@ -72,5 +121,12 @@ export function defaultProjectConfig(
     deploy: overrides.deploy ?? { provider: "vercel", buildCommand: null, outputDir: null },
     contextPolicy: overrides.contextPolicy ?? "standard",
     notifications: overrides.notifications ?? { desktop: false },
+    continuous: overrides.continuous ?? { enabled: false, autoApprove: false },
+    sandbox: overrides.sandbox ?? {
+      mode: "none",
+      image: "",
+      network: "none",
+      envAllowlist: [],
+    },
   });
 }

@@ -7,6 +7,7 @@ import {
   taskIdSchema,
   taskStatusSchema,
 } from "./common";
+import { sandboxConfigPatchSchema } from "./project";
 import { taskDtoSchema } from "./workspace";
 
 const nonEmptyString = z.string().trim().min(1);
@@ -113,6 +114,13 @@ export const updateConfigRequestSchema = z.strictObject({
       desktop: z.boolean().optional(),
     })
     .optional(),
+  continuous: z
+    .strictObject({
+      enabled: z.boolean().optional(),
+      autoApprove: z.boolean().optional(),
+    })
+    .optional(),
+  sandbox: sandboxConfigPatchSchema.optional(),
 });
 
 export const patchProjectRequestSchema = z.strictObject({
