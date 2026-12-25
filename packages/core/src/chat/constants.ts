@@ -1,0 +1,16 @@
+export {
+  CHAT_MESSAGE_MAX_LENGTH,
+  CHAT_TITLE_MAX_LENGTH,
+} from "@ekatools/shared";
+
+export const CHAT_MAX_MODEL_STEPS = 8;
+export const CHAT_CONTEXT_MAX_MESSAGES = 40;
+export const CHAT_COMMAND_TIMEOUT_DEFAULT_SECONDS = 60;
+export const CHAT_COMMAND_TIMEOUT_MAX_SECONDS = 300;
+export const CHAT_OUTPUT_MAX_BYTES = 32_000;
+export const CHAT_READ_MAX_BYTES = 200_000;
+export const CHAT_WRITE_MAX_BYTES = 200_000;
+export const CHAT_SEARCH_MAX_MATCHES = 100;
+export const CHAT_SEARCH_MAX_FILES = 20_000;
+export const CHAT_LIST_MAX_ENTRIES = 200;
+export const CHAT_LIST_DEPTH = 2;

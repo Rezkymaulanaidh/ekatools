@@ -125,7 +125,7 @@ function isTextBuffer(buffer: Buffer): boolean {
   return !sample.includes(0);
 }
 
-function walkFiles(
+export function walkFiles(
   root: string,
   dir: string,
   depth: number,
@@ -161,7 +161,7 @@ function walkFiles(
   }
 }
 
-function matchesGlob(path: string, glob: string | undefined): boolean {
+export function matchesGlob(path: string, glob: string | undefined): boolean {
   if (!glob) return true;
   const NUL = "\u0000";
   const escaped = glob
@@ -174,7 +174,7 @@ function matchesGlob(path: string, glob: string | undefined): boolean {
   return new RegExp(`(^|/)${escaped}$`).test(path);
 }
 
-function spawnCommand(opts: {
+export function spawnCommand(opts: {
   command: string;
   cwd: string;
   timeoutSeconds: number;

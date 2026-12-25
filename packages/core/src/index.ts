@@ -7,6 +7,8 @@ export * from "./agent/loop";
 export * from "./agent/policy";
 export * from "./agent/runner";
 export * from "./agent/tools";
+export * from "./chat/constants";
+export * from "./chat/tool-broker";
 export * from "./config/env-file";
 export * from "./config/secrets";
 export * from "./db/client";
