@@ -7,8 +7,10 @@ the repo root before tagging any release.
 
 **Status (2026-12-25):** `0.3.1` is unreleased. No tag or release workflow has
 been created or run; release binaries, live `install.sh`, live-provider, and
-manual real-machine approval checks remain **PENDING**. Rows explicitly marked
-`0.3.0` below preserve dated historical evidence from that release.
+manual real-machine approval checks remain **PENDING**. Per project decision,
+manual/live-provider evidence is skipped for `0.3.1` and deferred until `v1.0`.
+Rows explicitly marked `0.3.0` below preserve dated historical evidence from
+that release.
 
 ## Automated gates
 
