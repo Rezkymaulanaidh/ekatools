@@ -51,7 +51,7 @@ Every error is a single JSON shape:
 | 401 | `AUTH_MISSING_TOKEN`, `AUTH_INVALID_TOKEN`, `AUTH_MISSING_KEY`, `AUTH_NO_MODEL_CONFIGURED` | Missing or bad session token; missing provider key |
 | 403 | `AUTH_CSRF_INVALID`, `EXTERNAL_ORIGIN`, `POLICY_DENIED` | Bad CSRF token; non-loopback origin; policy denial |
 | 404 | `NOT_FOUND` | Unknown resource |
-| 409 | `CONFLICT_ALREADY_EXISTS`, `CONFLICT_TASK_RUNNING`, `CONFLICT_APPROVAL_CONFLICT`, `CONFLICT_WORKTREE_DIRTY`, `CONFLICT_TASK_NOT_REVIEWABLE`, `CONFIRMATION_REQUIRED` | State conflict |
+| 409 | `CONFLICT_ALREADY_EXISTS`, `CONFLICT_TASK_RUNNING`, `CONFLICT_APPROVAL_CONFLICT`, `CONFLICT_WORKTREE_DIRTY`, `CONFLICT_TASK_NOT_REVIEWABLE`, `CONFLICT_CHAT_TURN_ACTIVE`, `CONFLICT_CHAT_TOOL_CALL`, `CONFIRMATION_REQUIRED` | State conflict |
 | 422 | `POLICY_SECRET_DETECTED`, `AGENT_FAILED`, `LLM_REQUEST_FAILED`, `PLAN_PROMPT_INVALID` | Semantically valid but not executable |
 | 429 | `BUDGET_EXCEEDED`, `RATE_LIMITED` | Limit hit |
 | 500 | `INTERNAL_ERROR` | Bug; includes `requestId` |
@@ -77,12 +77,12 @@ Response: `{status, name, version, schemaVersion}`.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/projects` | List projects |
-| POST | `/api/projects` | Create a project (`{name, path?, idea?, outputLanguage?}`) |
+| POST | `/api/projects` | Create/register a project (`{name, path?, idea?, outputLanguage?, template?}`) |
 | GET | `/api/projects/:id` | Project detail with config |
 | PATCH | `/api/projects/:id` | Update name, base branch, output language, model |
 | DELETE | `/api/projects/:id` | Remove the project from the registry (`204`); files on disk are kept |
 
-`POST /api/projects` returns `201` with `{project, detection, config}`.
+`POST /api/projects` returns `201` with `{project, detection, config}` (and `template` metadata when a template id is supplied). `path` is resolved relative to the workspace root. Optional `template` is one of `next-saas`, `hono-api`, `vite-spa`, or `astro-site`; validation happens before any filesystem writes. `DELETE /api/projects/:id` removes the project from the workspace registry only; project files and local state remain on disk.
 
 ### Planning
 
@@ -165,11 +165,42 @@ providers accept an OpenAI-compatible base URL; connection tests request
 
 The project config includes `notifications: {desktop: boolean}` (default `false`). `PUT /api/config` and `PUT /api/projects/:id/config` accept `notifications: {desktop?: boolean}` and merge it with the current value. When enabled, supported desktop environments (Linux `notify-send`, macOS `osascript`) receive best-effort notifications when a run finishes and awaits review, fails, or is cancelled; unsupported or missing notification binaries are skipped silently.
 
+### Chat
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/chat/sessions?projectId=` | List sessions; absent or empty `projectId` lists workspace sessions (projectId `null`), a project id lists only that project's sessions |
+| POST | `/api/chat/sessions` | Create a session (`{projectId?, title?}`; empty body allowed); returns `201 {session}` |
+| GET | `/api/chat/sessions/:id` | Snapshot `{session, messages, toolCalls, activeTurn}` |
+| POST | `/api/chat/sessions/:id/messages` | Send a user message (`{content}`); returns `202 {userMessage, assistantMessage, activeTurn}` |
+| POST | `/api/chat/sessions/:id/tool-calls/:toolCallId/decision` | Approve or deny a pending tool call (`{decision: "approve"|"deny"}`); returns `{toolCallId, decision}` |
+| POST | `/api/chat/sessions/:id/cancel` | Cancel the active turn and running command; returns `{cancelled}` |
+| GET | `/api/chat/sessions/:id/events` | SSE stream: first a `snapshot` frame, then live chat events (heartbeat comments every 15 s) |
+
+Chat sessions are project-scoped or workspace-scoped. A project id must refer
+to an initialized project; unknown or invalid ids return `404 NOT_FOUND`.
+A session whose project was removed is also `404 NOT_FOUND`. Sending a message
+requires a configured executor model and provider key; otherwise the request
+fails before creating messages with `401 AUTH_NO_MODEL_CONFIGURED` or
+`401 AUTH_MISSING_KEY`. Sending while a turn is already active returns
+`409 CONFLICT_CHAT_TURN_ACTIVE`; deciding an already-resolved tool call returns
+`409 CONFLICT_CHAT_TOOL_CALL`.
+
+All chat routes require the normal bearer token; mutating routes (`POST`) also
+require the CSRF header and cookie. The SSE endpoint uses authenticated `fetch`
+with `Authorization: Bearer <token>` (EventSource cannot set headers), parses
+frames manually, and clients should reconnect if the stream ends while the
+panel is open. Chat event frames have `event: <type>` and JSON `data` with
+`sessionId`, `at`, and the event payload. Event types: `snapshot`, `turn.started`,
+`thinking.delta`, `text.delta`, `tool.call`, `tool.started`, `tool.result`,
+`tool.denied`, `message.completed`, `turn.completed`, `turn.failed`,
+`turn.cancelled`. Events for a different session are ignored by the client.
+
 ### Export
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/export` | Export the plan (`{format, outDir?, dryRun?}`) |
+| POST | `/api/export` | Export the plan (`{format, outDir?, dryRun?, projectId?}`) |
 
 ### Graphs
 
@@ -213,7 +244,7 @@ Deploy paths exist when the server was started with a deploy engine (the default
 
 ## SSE event streams
 
-`GET /api/runs/:id/events`, `/api/previews/:id/events`, and `/api/deployments/:id/events` stream `text/event-stream`. Every run event frame looks like:
+`GET /api/runs/:id/events`, `/api/previews/:id/events`, `/api/deployments/:id/events`, and `/api/chat/sessions/:id/events` stream `text/event-stream`. Every run event frame looks like:
 
 ```text
 event: tool.call

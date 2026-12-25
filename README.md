@@ -19,7 +19,9 @@ idea → plan → build → review → preview → deploy → repeat
 The full loop is implemented in the `0.3.0` beta: built-in agent and external
 adapters, per-hunk approval, optional GitHub pull requests, loopback-only studio
 UI, previews, opt-in desktop notifications, and deploys to Vercel, Netlify, and
-Cloudflare Pages with provider API rollback.
+Cloudflare Pages with provider API rollback. The unreleased `0.3.1` adds a
+floating web AI agent chat, versioned project templates, and a multi-project
+workspace with project switching and safe workspace removal.
 
 ## Why ekatools
 
@@ -47,6 +49,12 @@ Run `eka open` and open the studio, then choose **Settings** (or open
 - Choose planner/executor models, default and fallback agents, and context policy.
 - Edit project name, base branch, output language, budget limits, safety policy
   lists, preview command/port, deploy target, and opt-in desktop notifications.
+- Chat with an AI agent in the floating panel (streaming text/activity, explicit
+  per-tool-call approval, project or workspace history, cancellation and restart
+  recovery) — see [docs/chat.md](docs/chat.md).
+- Switch between registered projects from the header, create projects from
+  versioned templates or presets (`next-saas`, `hono-api`, `vite-spa`,
+  `astro-site`), and remove a project from the workspace without deleting files.
 
 Every change is written to disk immediately (text fields debounce for half a
 second): project settings go to `.ekatools/project.json`, provider keys go to
@@ -127,7 +135,8 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 
 In an interactive terminal it asks which channel to use:
 
-1. **Pre-release** (default) — newest beta, currently `v0.3.0`.
+1. **Pre-release** (default) — newest published beta, currently `v0.3.0` (the
+   unreleased `0.3.1` adds web chat, templates, and multi-project support).
 2. **Release** — newest stable release; gives a clear error until one exists.
 
 For scripts, pick a channel explicitly. The same script handles install,
@@ -219,6 +228,8 @@ See [docs/quickstart.md](docs/quickstart.md) for a step-by-step walkthrough.
 | Preview | Per-task dev servers on a free port, proxied through the studio with HTTP and WebSocket support. |
 | Deploy | Vercel, Netlify, and Cloudflare Pages with preflight checks, encrypted env vars, streamed logs, history, and provider API rollback. |
 | Notifications | Opt-in, best-effort desktop notifications when a run finishes awaiting review, fails, or is cancelled. |
+| Chat | Floating web AI agent chat with project/workspace history, streaming text and honest thinking/activity, six tools with explicit per-call approval, policy hard-deny floor, cancellation, recovery, and secret redaction; not a sandbox. |
+| Templates and workspace | Four versioned project templates seeded with stack/tasks presets; multi-project workspace registry, header switcher, CLI `eka projects`, and safe removal that keeps files. |
 | Studio | Local web UI on `127.0.0.1` with a Bearer-token + CSRF protected API and SSE event streams. |
 | Maintenance | Event retention and log pruning, SQLite vacuum/export, and doctor checks with remediation hints. |
 
@@ -255,9 +266,9 @@ Releases are tag-driven and automatic:
 
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
-# 2. Commit, then tag and push:
-git tag v0.3.0
-git push origin v0.3.0
+# 2. Commit, then tag and push (example: next version v0.3.1)
+git tag v0.3.1
+git push origin v0.3.1
 ```
 
 The tag must equal `v` plus the root `package.json` version. The release
@@ -294,6 +305,9 @@ policy allowing the `pull_request_target` event.
   unsupported platforms are skipped silently.
 - macOS binaries are cross-compiled on Linux and not smoke-tested on macOS
   runners; release CI smoke-tests the embedded web UI on Linux x64 only.
+- Web AI agent chat is web-only (no CLI chat command), requires explicit
+  per-call approval, and is not a sandbox: approved tools and commands run as the
+  server user. See [docs/chat.md](docs/chat.md).
 
 ## Project structure
 
@@ -326,7 +340,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for what comes after `0.3.0`. The product plan lives
+[ROADMAP.md](ROADMAP.md) for what comes after `0.3.1`. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation
@@ -339,6 +353,7 @@ in [plan.md](plan.md).
 | [CLI reference](docs/cli.md) | Every `eka` command and flag |
 | [API reference](docs/api.md) | HTTP API, auth, error codes, SSE events |
 | [Agents](docs/agents.md) | Built-in loop and external adapters |
+| [Web AI agent chat](docs/chat.md) | Floating chat panel, tools, approval, limits, and security |
 | [Deploy](docs/deploy.md) | Providers, env vars, rollback |
 | [Troubleshooting](docs/troubleshooting.md) | Symptoms, causes, fixes |
 | [Security](docs/security.md) | Threat model and reporting |

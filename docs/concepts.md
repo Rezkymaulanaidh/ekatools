@@ -19,7 +19,33 @@ A project is a directory with a `.ekatools/` state folder. `eka init` creates:
 └── runs/<runId>/    # run logs
 ```
 
+The SQLite database contains `projects`, `artifacts`, `artifact_versions`, `tasks`,
+`task_dependencies`, `runs`, `run_events`, `tool_calls`, `file_changes`,
+`approvals`, `previews`, `deployments`, `env_vars`, `agent_profiles`,
+`audit_events`, `settings`, `chat_sessions`, `chat_messages` (with `usage_json`),
+and `chat_tool_calls` (with `risk_warning`).
+
 All state is local. Nothing is sent anywhere except the model requests you configure (BYOK).
+
+
+## Workspace, multiple projects, and templates
+
+The directory where the studio server starts is the workspace root. Its
+`.ekatools/state.db` is the workspace registry plus the root project's state.
+`POST /api/projects` with a relative `path` registers a nested project in the
+same workspace database, while the nested project also gets its own
+`.ekatools/project.json` and local `.ekatools/state.db` so standalone CLI
+commands work from that folder. The web header project switcher moves between
+registered projects, and **Remove from workspace** in the project overview
+removes only the registry/state rows after confirmation; project files and local
+state are left intact. `eka projects add` / `remove --yes` provide the same
+registry operations from the CLI.
+
+Project templates are versioned presets with four ids: `next-saas`,
+`hono-api`, `vite-spa`, and `astro-site`. Selecting one during `eka init` or
+project creation validates the id before writing files, scaffolds minimal local
+files, and seeds schema-valid stack and task preset artifacts/tasks for the new
+project only. Scaffolding never overwrites existing files.
 
 ## Artifacts and versions
 
@@ -66,7 +92,30 @@ The policy layer decides which tools and shell commands an agent may run. It is 
 - `allow`: commands that may run without confirmation
 - `requireConfirmation`: commands that pause for you
 
-Denials are visible in the event stream (`tool.denied`) and in `eka logs`. Path traversal outside the worktree is denied for file tools. Secret values are redacted from outputs before storage. See [docs/security.md](security.md) for the threat model and the limits of adapter isolation.
+Denials are visible in the event stream (`tool.denied`) and in `eka logs`. Path traversal outside the worktree is denied for file tools. Secret values are redacted from outputs before storage. The built-in deny floor (such as `sudo`, destructive `rm -rf`, force push, and `curl | sh`) cannot be overridden by project policy. See [docs/security.md](security.md) for the threat model and the limits of adapter isolation.
+
+## Web AI agent chat
+
+The floating web chat panel keeps project-scoped or workspace-scoped sessions
+in the same database. A project session has `project_id` set; workspace sessions
+use `NULL`. Each user message starts an assistant turn that streams thinking
+and text deltas, then executes sequential tool calls through a broker. The six
+tools are `read_file`, `list_dir`, `search_files`, `write_file`, `edit_file`,
+and `run_command`. Every tool call is recorded in `chat_tool_calls` with its
+validated, immutable input, scope (`inside_project` or `outside_project`), risk
+warning, decision, and status, and waits for an explicit per-call approval.
+There is no approve-all or remembered approval. `run_command` goes through the
+project policy, including the non-overridable built-in deny floor. Tool output
+and command output are secret-redacted, capped, and command execution is
+cancellable. On restart, interrupted streaming messages and turns are recovered
+so stale or already-decided tool-call decisions return
+`CONFLICT_CHAT_TOOL_CALL`. Project-scoped tool activity also writes project
+audit events; workspace sessions keep their tool-call rows without a project
+audit target.
+
+Chat is **not a sandbox**: approved tools and commands run on the server
+machine with the server user's permissions. See [docs/chat.md](chat.md) for the
+full chat guide and limitations.
 
 ## Diff review and approval
 

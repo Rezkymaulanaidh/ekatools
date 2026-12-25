@@ -3,6 +3,48 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.3.1 — unreleased
+
+### Added
+
+- Floating web AI agent chat panel with draggable/minimizable/resettable
+  position, project and workspace session history, streaming text and honest
+  thinking/activity display, reconnect snapshots, explicit per-call tool
+  approval, and cancellation.
+- Streaming LLM/tool loop with sequential tool calls (`read_file`, `list_dir`,
+  `search_files`, `write_file`, `edit_file`, `run_command`), immutable validated
+  arguments, bounded context/output, secret redaction, and restart recovery.
+- Chat persistence (`chat_sessions`, `chat_messages`, `chat_tool_calls`) and
+  approval API/SSE routes: sessions list/create/get, messages, per-call
+  decision, cancel, and events, with `CONFLICT_CHAT_TURN_ACTIVE` and
+  `CONFLICT_CHAT_TOOL_CALL` errors.
+- Chat security controls: project policy evaluation for commands, a
+  non-overridable built-in deny floor for dangerous commands and secret
+  printing, outside-project badges/risk warnings, and project audit events or
+  workspace tool-call rows.
+- Versioned project templates and presets (`next-saas`, `hono-api`, `vite-spa`,
+  `astro-site`) exposed via `eka init --template`, `POST /api/projects`, and the
+  web create-project form; validation happens before filesystem writes,
+  scaffolding never overwrites existing files, and presets seed stack/tasks
+  artifacts and task rows for the new project only.
+- Multi-project workspace registry backed by the workspace state DB, with each
+  project keeping its own `.ekatools/project.json` and local state DB for
+  standalone CLI use; global header project switcher, `eka projects list/add`
+  and confirmed `remove`, and **Remove from workspace** after confirmation
+  without deleting project files.
+- Documentation for chat, templates, multi-project workspace, API/troubleshooting
+  updates, and refreshed CLI/roadmap/release-checklist coverage.
+
+### Changed
+
+- Project-scoped server routes, runs, previews, deployments, providers, exports,
+  planning/artifact updates, and chat sessions resolve the owning project's root
+  path/config in multi-project workspaces while preserving standalone
+  single-project behavior.
+- `DELETE /api/projects/:id` removes the project from the workspace registry
+  only; files and local state stay on disk.
+- Version bumped to `0.3.1` (unreleased; no tag or release workflow run).
+
 ## 0.3.0 — 2026-12-25
 
 ### Added

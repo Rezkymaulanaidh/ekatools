@@ -1,6 +1,6 @@
 {
   "name": "ekatools",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Local-first, BYOK AI build studio and CLI: plan, build in isolated git worktrees, review, preview, and deploy.",
   "license": "MIT",

@@ -27,7 +27,7 @@ Errors print `error: <message>` plus a `remediation:` line when available. With 
 Initialize an ekatools project in the current directory.
 
 ```text
-eka init [path] [--name <name>] [--idea <text>] [--output-language <lang>]
+eka init [path] [--name <name>] [--idea <text>] [--output-language <lang>] [--template <id>]
 ```
 
 | Flag | Meaning |
@@ -36,8 +36,27 @@ eka init [path] [--name <name>] [--idea <text>] [--output-language <lang>]
 | `--name <name>` | Project name (default: directory name) |
 | `--idea <text>` | Product idea to plan |
 | `--output-language <lang>` | `en`, `id`, or `auto` |
+| `--template <id>` | Optional versioned preset: `next-saas`, `hono-api`, `vite-spa`, or `astro-site` |
 
-Human output: project name, project ID, output language, detected framework, package manager, test runner, git state, gitignore update. JSON: `{project, config, detection, gitignoreUpdated}`. Fails with `CONFLICT_ALREADY_EXISTS` when the directory is already initialized.
+Human output: project name, project ID, output language, detected framework, package manager, test runner, git state, gitignore update. JSON: `{project, config, detection, gitignoreUpdated, template}`. Templates are validated before writing; scaffold files never overwrite existing files, and seeded stack/tasks artifacts and task rows belong only to the new project. Fails with `CONFLICT_ALREADY_EXISTS` when the directory is already initialized, and `VALIDATION_ERROR` for an unknown template.
+
+## eka projects
+
+Manage projects registered in the current workspace's `.ekatools/state.db`.
+
+```text
+eka projects list
+eka projects add <path> [--name <name>] [--idea <text>] [--output-language <lang>] [--template <id>]
+eka projects remove <id> --yes
+```
+
+| Command | Meaning |
+|---|---|
+| `list` | List workspace projects (human table or JSON `{projects}`) |
+| `add <path>` | Register a project folder relative to the workspace root, scaffold/init its local state, optionally from a template |
+| `remove <id> --yes` | Remove a project from the workspace registry; confirmation is required, and project files plus local state are never deleted |
+
+`add` JSON returns the init result (`{project, config, detection, gitignoreUpdated, template}`). `remove` JSON returns `{removed: true, projectId, rootPath}`. Without `--yes`, `remove` exits `1` with `CONFIRMATION_REQUIRED`. Duplicate paths fail with `CONFLICT_ALREADY_EXISTS`.
 
 ## eka doctor
 

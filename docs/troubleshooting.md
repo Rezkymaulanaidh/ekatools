@@ -148,6 +148,54 @@ Check that `gh` is authenticated (`gh auth status`), git can push to the reposit
 
 Git 2.30+ is required (worktrees with detached heads are used heavily). Upgrade git and re-run `eka doctor`.
 
+## Chat: `AUTH_NO_MODEL_CONFIGURED` / `AUTH_MISSING_KEY`
+
+The web chat panel uses the project's executor model. Open **Settings** from the
+chat error banner, add a provider key, and choose an executor model. Workspace
+chat uses the workspace project's configuration. No chat message is created
+when this check fails.
+
+## Chat: `CONFLICT_CHAT_TURN_ACTIVE` (409)
+
+A turn is already running in that session. Wait for it to finish or press
+**Stop** (`POST /api/chat/sessions/:id/cancel`), then send again. The panel
+shows active-turn state and disables Send while streaming.
+
+## Chat: `CONFLICT_CHAT_TOOL_CALL` (409)
+
+The tool call was already approved/denied, cancelled, or is stale after a
+server restart. Refresh the session snapshot; a resolved call cannot be decided
+twice and its original immutable arguments cannot be changed. Start a new turn
+if the model needs a fresh call.
+
+## Chat: interrupted streaming messages after restart
+
+After the server restarts, any unfinished streaming turn or message is
+recovered deterministically and no longer reported as active. Reload the chat
+panel (or open the session again) to see the recovered snapshot and start a new
+message. If a stream disconnects while the panel is open, the client reconnects
+with authenticated `fetch`; the server sends a fresh snapshot before new events.
+
+## Chat: denied tools, hard-deny floor, and approval
+
+Every tool call needs an explicit per-call Approve/Deny decision; there is no
+approve-all. Denied calls show the policy reason. The built-in deny floor
+(`sudo`, destructive `rm -rf`, force push, `curl | sh`, secret printing, and
+similar) cannot be overridden by project policy. **Outside project** means the
+target path or workspace chat falls outside the project root. Approved tools
+run with the server user's full permissions: chat is not a sandbox.
+
+## Chat: command timeouts, secret redaction, and reconnect issues
+
+`run_command` defaults to 60 seconds and is capped at 300 seconds; use an
+explicit `timeout` up to the cap for longer commands. Output is truncated at
+32,000 bytes and known secret values are redacted before storage. If the SSE
+panel does not reconnect, confirm the session token is current (re-run
+`eka open`) and that the request carries `Authorization: Bearer`; the UI
+handles CSRF for normal API calls automatically. SSE uses authenticated fetch,
+not bare `EventSource`, because browsers cannot attach the bearer header to
+`EventSource`.
+
 ## JSON output for automation
 
 Every command accepts `--json`. Errors arrive as one JSON object on stderr with the same `code` / `message` / `remediation` shape as the API, so scripts can branch on `code`.
