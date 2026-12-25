@@ -201,7 +201,6 @@ export interface UsageDailyTable {
   runs: Generated<number>;
 }
 
-
 export interface ChatSessionsTable {
   id: string;
   projectId: string | null;

@@ -244,7 +244,6 @@ ALTER TABLE runs ADD COLUMN summary TEXT;
 ALTER TABLE runs ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
 `;
 
-
 const chatSql = `
 CREATE TABLE chat_sessions (
   id         TEXT PRIMARY KEY,

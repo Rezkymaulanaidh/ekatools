@@ -18,7 +18,8 @@ function parseUsage(raw: string | null): ChatUsage | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<ChatUsage>;
-    if (typeof parsed.inputTokens !== "number" || typeof parsed.outputTokens !== "number") return null;
+    if (typeof parsed.inputTokens !== "number" || typeof parsed.outputTokens !== "number")
+      return null;
     return { inputTokens: parsed.inputTokens, outputTokens: parsed.outputTokens };
   } catch {
     return null;
@@ -32,7 +33,9 @@ function serializeUsage(usage: ChatUsage | null): string | null {
 function parseInput(raw: string): Record<string, unknown> {
   try {
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }
@@ -136,7 +139,10 @@ export async function listChatSessions(
   projectId: string | null,
 ): Promise<ChatSessionDto[]> {
   let query = db.selectFrom("chatSessions").selectAll();
-  query = projectId === null ? query.where("projectId", "is", null) : query.where("projectId", "=", projectId);
+  query =
+    projectId === null
+      ? query.where("projectId", "is", null)
+      : query.where("projectId", "=", projectId);
   const rows = await query.orderBy("updatedAt", "desc").orderBy("createdAt", "desc").execute();
   return rows.map(toSession);
 }
@@ -145,7 +151,11 @@ export async function getChatSession(
   db: Kysely<Database>,
   id: string,
 ): Promise<ChatSessionDto | undefined> {
-  const row = await db.selectFrom("chatSessions").selectAll().where("id", "=", id).executeTakeFirst();
+  const row = await db
+    .selectFrom("chatSessions")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirst();
   return row ? toSession(row) : undefined;
 }
 
@@ -309,7 +319,11 @@ export async function getChatToolCall(
   db: Kysely<Database>,
   id: string,
 ): Promise<ChatToolCallDto | undefined> {
-  const row = await db.selectFrom("chatToolCalls").selectAll().where("id", "=", id).executeTakeFirst();
+  const row = await db
+    .selectFrom("chatToolCalls")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirst();
   return row ? toToolCall(row) : undefined;
 }
 

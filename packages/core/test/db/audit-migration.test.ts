@@ -42,8 +42,8 @@ describe("migration 2 workspace_audit", () => {
     expect(first.currentVersion).toBe(1);
 
     const second = runMigrations(handle.raw);
-    expect(second.applied).toEqual([2, 3, 4]);
-    expect(second.currentVersion).toBe(4);
+    expect(second.applied).toEqual([2, 3, 4, 5]);
+    expect(second.currentVersion).toBe(5);
     expect(migrations[1]).toMatchObject({ version: 2, name: "workspace_audit" });
 
     const columns = handle.raw.query("PRAGMA table_info(audit_events)").all() as Array<{

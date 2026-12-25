@@ -120,7 +120,9 @@ describe("chat repository", () => {
       thinking: "thinking...",
       now: "2026-01-01T00:00:02.000Z",
     });
-    expect((await getChatSession(handle.db, session.id))?.updatedAt).toBe("2026-01-01T00:00:02.000Z");
+    expect((await getChatSession(handle.db, session.id))?.updatedAt).toBe(
+      "2026-01-01T00:00:02.000Z",
+    );
 
     const updated = await updateChatMessage(
       handle.db,
@@ -142,7 +144,9 @@ describe("chat repository", () => {
     const messages = await listChatMessages(handle.db, session.id);
     expect(messages.map((m) => m.id)).toEqual([user.id, assistant.id]);
     expect(messages[1]?.usage).toEqual({ inputTokens: 12, outputTokens: 34 });
-    expect((await getChatSession(handle.db, session.id))?.updatedAt).toBe("2026-01-01T00:00:03.000Z");
+    expect((await getChatSession(handle.db, session.id))?.updatedAt).toBe(
+      "2026-01-01T00:00:03.000Z",
+    );
   });
 
   it("persists tool call lifecycle without mutating immutable input", async () => {
@@ -227,7 +231,10 @@ describe("chat repository", () => {
       input: { path: "." },
       scope: "inside_project",
     });
-    await updateChatToolCall(handle.db, succeeded.id, { decision: "approved", status: "succeeded" });
+    await updateChatToolCall(handle.db, succeeded.id, {
+      decision: "approved",
+      status: "succeeded",
+    });
 
     const counts = await recoverInterruptedChatState(handle.db, "2026-02-02T00:00:00.000Z");
     expect(counts).toEqual({ messages: 1, toolCalls: 2 });
