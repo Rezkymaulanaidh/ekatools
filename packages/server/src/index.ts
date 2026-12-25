@@ -16,7 +16,7 @@ import {
   writeEnvVars,
 } from "@ekatools/core";
 import { DEFAULT_PORT, EKATOOLS_DIR, EkaError, SESSION_TOKEN_ENV } from "@ekatools/shared";
-import { createApp } from "./app";
+import { type AppOptions, createApp } from "./app";
 import { previewWebSocketHandlers } from "./preview/proxy";
 import { createProjectRunStarter } from "./runs/starter";
 
@@ -35,6 +35,7 @@ export interface StartServerOptions {
   token?: string;
   csrfToken?: string;
   projectId?: string;
+  chatRunner?: AppOptions["chatRunner"];
 }
 
 export interface ServerHandle {
@@ -129,6 +130,7 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     homeDir,
     db: previewDb.db,
     runStarter,
+    ...(opts.chatRunner ? { chatRunner: opts.chatRunner } : {}),
     ...(opts.webDistPath ? { webDistPath: opts.webDistPath } : {}),
     ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),

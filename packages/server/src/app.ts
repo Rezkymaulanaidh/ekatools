@@ -4,12 +4,14 @@ import { join, resolve } from "node:path";
 import { createDb, detectAllAdapters, type LlmClientFactory, runMigrations } from "@ekatools/core";
 import { APP_VERSION, EKATOOLS_DIR } from "@ekatools/shared";
 import { Hono } from "hono";
+import { ChatRegistry } from "./chat/registry";
 import { authMiddleware, csrfCookieMiddleware, csrfMiddleware, isApiPath } from "./middleware/auth";
 import { originMiddleware } from "./middleware/cors";
 import { handleError, handleNotFound, requestIdMiddleware } from "./middleware/errors";
 import { createProxyHandler, type PreviewLookup } from "./preview/proxy";
 import { registerAdapterRoutes } from "./routes/adapters";
 import { registerArtifactRoutes } from "./routes/artifacts";
+import { registerChatRoutes } from "./routes/chat";
 import { registerConfigRoutes } from "./routes/config";
 import type { DeployEngineLike, PreviewManagerLike, RouteContext } from "./routes/context";
 import { registerDeploymentRoutes } from "./routes/deployments";
@@ -43,6 +45,7 @@ export interface AppOptions {
   previewLookup?: PreviewLookup;
   deployEngine?: DeployEngineLike;
   notifyDesktop?: RouteContext["notifyDesktop"];
+  chatRunner?: RouteContext["chatRunner"];
   /** Reuse an existing connection instead of opening and owning one. */
   db?: RouteContext["db"];
 }
@@ -93,6 +96,7 @@ export function createApp(opts: AppOptions): AppHandle {
     ...(opts.previewLookup ? { previewLookup: opts.previewLookup } : {}),
     ...(opts.deployEngine ? { deployEngine: opts.deployEngine } : {}),
     ...(opts.notifyDesktop ? { notifyDesktop: opts.notifyDesktop } : {}),
+    ...(opts.chatRunner ? { chatRunner: opts.chatRunner } : {}),
   };
 
   const app = new Hono();
@@ -116,6 +120,8 @@ export function createApp(opts: AppOptions): AppHandle {
   registerWorkspaceRoutes(app, ctx);
   const registry = new RunRegistry(ctx);
   registerRunRoutes(app, ctx, registry);
+  const chatRegistry = new ChatRegistry(ctx);
+  registerChatRoutes(app, ctx, chatRegistry);
   registerConfigRoutes(app, ctx);
   registerProviderRoutes(app, ctx);
   registerExportRoutes(app, ctx);
@@ -150,6 +156,7 @@ export function createApp(opts: AppOptions): AppHandle {
     close(): void {
       if (closed) return;
       closed = true;
+      chatRegistry.close();
       ownedDb?.close();
     },
   };

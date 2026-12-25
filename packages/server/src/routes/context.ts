@@ -3,6 +3,8 @@ import type {
   DbHandle,
   DesktopNotificationInput,
   LlmClientFactory,
+  RunChatTurnInput,
+  RunChatTurnResult,
 } from "@ekatools/core";
 import type {
   DeploymentDto,
@@ -96,6 +98,8 @@ export interface CreateRunRecordInput {
   budgetTokens?: number;
 }
 
+export type ChatRunner = (input: RunChatTurnInput) => Promise<RunChatTurnResult>;
+
 export interface RouteContext {
   db: AppDatabase;
   projectRoot: string;
@@ -114,4 +118,5 @@ export interface RouteContext {
   previewLookup?: PreviewLookup;
   deployEngine?: DeployEngineLike;
   notifyDesktop?: (input: DesktopNotificationInput) => Promise<unknown>;
+  chatRunner?: ChatRunner;
 }

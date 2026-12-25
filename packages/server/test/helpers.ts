@@ -52,6 +52,7 @@ export interface TestAppOptions {
   previewManager?: AppOptions["previewManager"];
   deployEngine?: AppOptions["deployEngine"];
   notifyDesktop?: AppOptions["notifyDesktop"];
+  chatRunner?: AppOptions["chatRunner"];
 }
 
 export interface TestApp {
@@ -90,6 +91,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.previewManager ? { previewManager: opts.previewManager } : {}),
     ...(opts.deployEngine ? { deployEngine: opts.deployEngine } : {}),
     ...(opts.notifyDesktop ? { notifyDesktop: opts.notifyDesktop } : {}),
+    ...(opts.chatRunner ? { chatRunner: opts.chatRunner } : {}),
   });
 
   return {
