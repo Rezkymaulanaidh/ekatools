@@ -1,6 +1,6 @@
 # Roadmap
 
-This mirrors Section 25 of `plan.md`. Version `0.3.1` (unreleased) adds the web AI agent chat, versioned project templates/presets, and multi-project workspace. Version `0.3.0` added GitHub pull request creation from task approval, opt-in desktop notifications, and real-provider rollback/deploy hardening. Version `0.2.x` added the web control panel (provider keys, custom providers, models, budget, safety policy, preview, deploy, live file persistence), installer/update script, embedded web UI in release binaries, and base-branch preview. The `0.1.x` line delivered the MVP loop: planning, built-in and external agents, review, preview, deploy, and hardening.
+This mirrors Section 25 of `plan.md`. Version `0.3.1` (released as prerelease) adds the web AI agent chat, versioned project templates/presets, and multi-project workspace. Version `0.3.0` added GitHub pull request creation from task approval, opt-in desktop notifications, and real-provider rollback/deploy hardening. Version `0.2.x` added the web control panel (provider keys, custom providers, models, budget, safety policy, preview, deploy, live file persistence), installer/update script, embedded web UI in release binaries, and base-branch preview. The `0.1.x` line delivered the MVP loop: planning, built-in and external agents, review, preview, deploy, and hardening.
 
 ## After MVP
 
@@ -8,7 +8,7 @@ This mirrors Section 25 of `plan.md`. Version `0.3.1` (unreleased) adds the web 
 |---|---|
 | 0.2 | Web control panel, installer/update script, embedded web UI in release binaries, base-branch preview (shipped) |
 | 0.3 | PR creation, desktop notifications, real-provider rollback and deploy hardening (shipped) |
-| 0.3.1 | Web AI agent chat, project templates/presets, multi-project workspace/switcher (unreleased) |
+| 0.3.1 | Web AI agent chat, project templates/presets, multi-project workspace/switcher (shipped) |
 | 0.4 | Continuous mode (build the queue), Docker sandbox option |
 | 0.5 | Module-map visualization, monorepo multi-app preview, plugin API for adapters and deploy providers |
 | 1.0 | Stable API, migration guarantees, localization (`ekatools-id`) |

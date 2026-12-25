@@ -16,12 +16,12 @@ calls are the model and deploy providers you configure with your own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.3.0` beta: built-in agent and external
-adapters, per-hunk approval, optional GitHub pull requests, loopback-only studio
-UI, previews, opt-in desktop notifications, and deploys to Vercel, Netlify, and
-Cloudflare Pages with provider API rollback. The unreleased `0.3.1` adds a
-floating web AI agent chat, versioned project templates, and a multi-project
-workspace with project switching and safe workspace removal.
+The full loop is implemented in the `0.3.1` beta (prerelease): built-in agent
+and external adapters, per-hunk approval, optional GitHub pull requests,
+loopback-only studio UI, previews, opt-in desktop notifications, deploys to
+Vercel, Netlify, and Cloudflare Pages with provider API rollback, a floating web
+AI agent chat, versioned project templates, and a multi-project workspace with
+project switching and safe workspace removal.
 
 ## Why ekatools
 
@@ -135,8 +135,7 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 
 In an interactive terminal it asks which channel to use:
 
-1. **Pre-release** (default) — newest published beta, currently `v0.3.0` (the
-   unreleased `0.3.1` adds web chat, templates, and multi-project support).
+1. **Pre-release** (default) — newest published beta, currently `v0.3.1`.
 2. **Release** — newest stable release; gives a clear error until one exists.
 
 For scripts, pick a channel explicitly. The same script handles install,
@@ -146,7 +145,7 @@ update/upgrade, and downgrade:
 # Install (defaults to pre-release when stdin is not interactive)
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel pre-release
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel release
-curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.3.0
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.3.1
 
 # Update or upgrade (alias) to the latest build on a channel
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
@@ -174,13 +173,13 @@ bash install.sh update --channel pre-release
 ### Download a prebuilt release binary manually
 
 No Bun install is needed for the standalone binary either. Grab the build for
-your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.3.0)
-(0.3.0 is a prerelease, so `/releases/latest` will 404), verify it against
+your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.3.1)
+(0.3.1 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.3.0/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.3.0/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.3.1/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.3.1/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -266,13 +265,13 @@ Releases are tag-driven and automatic:
 
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
-# 2. Commit, then tag and push (example: next version v0.3.1)
-git tag v0.3.1
-git push origin v0.3.1
+# 2. Commit, then tag and push (example: next version v0.3.2)
+git tag v0.3.2
+git push origin v0.3.2
 ```
 
-The tag must equal `v` plus the root `package.json` version. The release
-workflow uploads `eka-linux-x64`, `eka-linux-arm64`, `eka-darwin-arm64`,
+The tag must equal `v` plus the root `package.json` version. `0.x` tags are
+published as prereleases automatically. The release workflow uploads `eka-linux-x64`, `eka-linux-arm64`, `eka-darwin-arm64`,
 `eka-darwin-x64`, per-file `.sha256` files, and `SHA256SUMS` to the GitHub
 Release for that tag. Re-running the workflow for an existing tag uploads the
 fresh assets with `--clobber`. After downloading a binary, mark it executable

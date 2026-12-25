@@ -115,6 +115,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          PRERELEASE_ARGS=()
+          if [[ "$GITHUB_REF_NAME" == v0.* ]]; then
+            PRERELEASE_ARGS=(--prerelease)
+          fi
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" \
               dist/eka-linux-x64 dist/eka-linux-x64.sha256 \
@@ -123,6 +127,9 @@ jobs:
               dist/eka-darwin-x64 dist/eka-darwin-x64.sha256 \
               dist/SHA256SUMS \
               --clobber
+            if (( ${#PRERELEASE_ARGS[@]} )); then
+              gh release edit "$GITHUB_REF_NAME" "${PRERELEASE_ARGS[@]}"
+            fi
           else
             gh release create "$GITHUB_REF_NAME" \
               dist/eka-linux-x64 dist/eka-linux-x64.sha256 \
@@ -132,5 +139,6 @@ jobs:
               dist/SHA256SUMS \
               --title "ekatools ${GITHUB_REF_NAME}" \
               --generate-notes \
+              "${PRERELEASE_ARGS[@]}" \
               --verify-tag
           fi

@@ -1,19 +1,21 @@
-# Release checklist (0.3.1 — unreleased)
+# Release checklist (0.3.1 — released as prerelease)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
 
-**Status (2026-12-25):** `0.3.1` is unreleased. No tag or release workflow has
-been created or run; release binaries, live `install.sh`, live-provider, and
-manual real-machine approval checks remain **PENDING**. Per project decision,
-manual/live-provider evidence is skipped for `0.3.1` and deferred to a later
-milestone; the roadmap proceeds through `0.4` (continuous mode, Docker sandbox
-option), `0.5` (module-map visualization, monorepo multi-app preview, plugin
-API), and then `1.0` (stable API, migration guarantees, localization). Rows
-explicitly marked `0.3.0` below preserve dated historical evidence from that
-release.
+**Status (2026-12-25):** `0.3.1` was published as a **prerelease** on
+2026-12-25 at https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.3.1
+by release workflow run `51774058656` (9 assets; tag `v0.3.1` points to
+`d6660d7`, a docs-only delta from the run head `acbec60`). Live `install.sh`,
+live-provider, and manual real-machine approval checks remain **PENDING**; per
+project decision, manual/live-provider evidence is skipped for `0.3.1` and
+deferred to a later milestone. The roadmap proceeds through `0.4` (continuous
+mode, Docker sandbox option), `0.5` (module-map visualization, monorepo
+multi-app preview, plugin API), and then `1.0` (stable API, migration
+guarantees, localization). Rows explicitly marked `0.3.0` below preserve dated
+historical evidence from that release.
 
 ## Automated gates
 
@@ -22,13 +24,13 @@ release.
 | Lint (Biome) | `bun run lint` | PASS (2026-12-25, 0.3.1; 0 errors, 9 pre-existing warnings) |
 | Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-25, 0.3.1) |
 | Test suite | `bun run test`; `bun run test:e2e` | PASS (2026-12-25, 0.3.1): 120 files / 1111 tests including the CLI E2E file; `test:e2e` 1 file / 1 test. Coverage: lines 90.28%, statements 87.95%, functions 89.07%, branches 73.10% |
-| Build (web + binary) | `bun run build`; `.github/workflows/release.yml` | PASS (2026-12-25, 0.3.1): local `dist/eka` 160.28 MB with embedded web UI (`Binary version: 0.3.1`). 0.3.1 release workflow: **PENDING** (unreleased). Historical 0.3.0: `dist/eka` 159.88 MB, workflow run `51687631411` succeeded for all four platform builds |
+| Build (web + binary) | `bun run build`; `.github/workflows/release.yml` | PASS (2026-12-25, 0.3.1): local `dist/eka` 160.28 MB with embedded web UI (`Binary version: 0.3.1`). 0.3.1 release workflow PASS: run `51774058656` succeeded for all four platform builds and published the release. Historical 0.3.0: `dist/eka` 159.88 MB, workflow run `51687631411` succeeded for all four platform builds |
 | Performance budgets | `bun run bench` | PASS (2026-12-25, 0.3.1): CLI cold start 126.0 ms <= 150 ms, server healthy 186.0 ms <= 800 ms, event throughput 1247 events/s >= 500, idle RSS 72 MB <= 120 MB (advisory). Historical 0.3.0: CLI 124.7 ms, server 71.5 ms, 1258 events/s, idle RSS 73 MB |
-| Installer script | `bash -n install.sh scripts/smoke-binary.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-25, 0.3.1): shell syntax OK and 6 offline installer tests pass in the full suite; live pre-release install for 0.3.1 via `install.sh`: **PENDING** (not run; no release published). Historical 0.3.0: live install also **PENDING** (release asset verified directly) |
+| Installer script | `bash -n install.sh scripts/smoke-binary.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-25, 0.3.1): shell syntax OK and 6 offline installer tests pass in the full suite; live pre-release install for 0.3.1 via `install.sh`: **PENDING** (not run; release is published and automated installer tests pass). Historical 0.3.0: live install also **PENDING** (release asset verified directly) |
 | Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-25, 0.3.1): local standalone binary reports `0.3.1` and serves `/` plus `/assets/index-Dg-kg8eH.js` from embedded `packages/web/dist`. Historical 0.3.0: downloaded `v0.3.0` `eka-linux-x64` release asset (checksum matched `SHA256SUMS`) reported `0.3.0` and served `/assets/index-B1k6tqUi.js` |
-| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | **PENDING** for 0.3.1 (unreleased; no tag or workflow run). Historical 0.3.0 (2026-12-25): `v0.3.0` prerelease published by run `51687631411` with 9 assets (tag `2b12e02`); https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.3.0 |
+| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-25, 0.3.1): `v0.3.1` prerelease published by run `51774058656` with 9 assets; tag `v0.3.1` at `d6660d7`; https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.3.1. Historical 0.3.0 (2026-12-25): `v0.3.0` prerelease published by run `51687631411` with 9 assets (tag `2b12e02`); https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.3.0 |
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-25, 0.3.1): 35 commands in 13 files |
-| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2026-12-25): all `0.3.1` (unreleased) |
+| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2026-12-25): all `0.3.1` |
 | Chat schemas and panel reducer | `bun --bun vitest run packages/shared/test/chat.test.ts packages/web/test/chat.test.ts` | PASS (2026-12-25, 0.3.1; included in the 120-file / 1111-test full run): schema limits/strictness, panel position/viewport clamping, scope separation, tool target formatting, and SSE event reducer/snapshot handling |
 | Chat persistence and recovery | `bun --bun vitest run packages/core/test/chat/repository.test.ts` | PASS (2026-12-25, 0.3.1; full run): sessions/messages/tool calls including `usage_json` and `risk_warning`, interrupted-turn recovery, and migration 5 |
 | Chat streaming loop, broker, and policy | `bun --bun vitest run packages/core/test/chat/runner.test.ts packages/core/test/chat/tool-broker.test.ts packages/core/test/llm/chat-stream.test.ts` | PASS (2026-12-25, 0.3.1; full run): streaming steps, sequential tools, immutable arguments, approval/denial, hard-deny floor, bounded context/output, redaction, and cancellation |
@@ -40,7 +42,7 @@ release.
 
 | # | Step | Evidence | Status |
 |---|---|---|---|
-| 1 | Fresh install on macOS and Linux from the built binary | `release.yml` artifacts; `install.sh`; `scripts/install.test.ts`; `scripts/smoke-binary.sh` | **PENDING** for 0.3.1 (unreleased; no built release assets or live `install.sh`/macOS install run). Historical 0.3.0 (2026-12-25): downloaded Linux x64 release asset matched `SHA256SUMS`, reported `0.3.0`, and served the embedded UI via `smoke-binary.sh`; live `install.sh` and macOS install not run. Earlier Linux x64 `install.sh` evidence exists for v0.2.0 (2026-12-24). |
+| 1 | Fresh install on macOS and Linux from the built binary | `release.yml` artifacts; `install.sh`; `scripts/install.test.ts`; `scripts/smoke-binary.sh` | **PENDING** for 0.3.1 (release assets published; live `install.sh`/macOS install not run). Historical 0.3.0 (2026-12-25): downloaded Linux x64 release asset matched `SHA256SUMS`, reported `0.3.0`, and served the embedded UI via `smoke-binary.sh`; live `install.sh` and macOS install not run. Earlier Linux x64 `install.sh` evidence exists for v0.2.0 (2026-12-24). |
 | 2 | `eka init` → `eka plan` with two providers | `packages/core/test/planning/service.test.ts` (fake LLM, schema-valid artifacts); real-provider run | **PENDING** (needs real provider keys) |
 | 3 | Build a task with the built-in loop; approve partially | `bun --bun vitest run packages/core/test/agent packages/core/test/workspace/approval.test.ts` (partial hunk approval: "applies only selected hunks with adjusted line numbers") | PASS (test-level) |
 | 4 | Build a task with at least one external adapter | `bun --bun vitest run packages/core/test/adapters` (stub binaries, normalized events, cancel within 2s); real `opencode`/`claude` run | **PENDING** (stub binaries only) |
@@ -137,8 +139,8 @@ workspace, installer/update scripts, pull requests, notifications, rollback,
 and the Vite 6.4.6 preview fixture. Separate `bun run test:e2e` (1/1), docs
 verification (35 commands in 13 files), lint (0 errors, 9 pre-existing
 warnings), typecheck, local build (`dist/eka` 160.28 MB, version `0.3.1`), and
-embedded-web smoke test also pass. `0.3.1` has no tag or published release yet;
-the environment has no stable release channel, so `install.sh` defaults to
-pre-release and the `release` channel reports that clearly. Re-run the automated
-gates and complete the pending manual/live-provider checks before tagging any
-release.
+embedded-web smoke test also pass. `0.3.1` is published as a prerelease, so
+`install.sh` pre-release resolves to `v0.3.1`; the environment has no stable
+release channel, so the `release` channel reports that clearly. Re-run the
+automated gates and complete the pending manual/live-provider checks before
+promoting a stable release.

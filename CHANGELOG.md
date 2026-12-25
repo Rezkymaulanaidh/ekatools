@@ -3,7 +3,7 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
-## 0.3.1 — unreleased
+## 0.3.1 — 2026-12-25
 
 ### Added
 
@@ -43,7 +43,7 @@ All notable changes to ekatools are documented here. Versions follow semver;
   single-project behavior.
 - `DELETE /api/projects/:id` removes the project from the workspace registry
   only; files and local state stay on disk.
-- Version bumped to `0.3.1` (unreleased; no tag or release workflow run).
+- Version bumped to `0.3.1` and published as a prerelease.
 
 ## 0.3.0 — 2026-12-25
 
