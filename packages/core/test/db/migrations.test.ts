@@ -49,6 +49,7 @@ const TABLE_NAMES = [
   "chat_sessions",
   "chat_messages",
   "chat_tool_calls",
+  "continuous_state",
 ];
 
 describe("runMigrations", () => {
@@ -56,13 +57,13 @@ describe("runMigrations", () => {
     const handle = open(freshDbPath());
 
     const first = runMigrations(handle.raw);
-    expect(first.applied).toEqual([1, 2, 3, 4, 5]);
-    expect(first.currentVersion).toBe(5);
+    expect(first.applied).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(first.currentVersion).toBe(6);
 
     const versionRow = handle.raw
       .query("SELECT value FROM settings WHERE key = 'schema_version'")
       .get() as { value: string } | null;
-    expect(versionRow?.value).toBe("5");
+    expect(versionRow?.value).toBe("6");
 
     const rows = handle.raw
       .query("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -74,7 +75,49 @@ describe("runMigrations", () => {
 
     const second = runMigrations(handle.raw);
     expect(second.applied).toEqual([]);
-    expect(second.currentVersion).toBe(5);
+    expect(second.currentVersion).toBe(6);
+  });
+
+  it("migrates schema 5 runs to schema 6 queue metadata and continuous state", () => {
+    const handle = open(freshDbPath());
+    const first = runMigrations(
+      handle.raw,
+      migrations.filter((migration) => migration.version <= 5),
+    );
+    expect(first.currentVersion).toBe(5);
+    handle.raw.exec(`
+      INSERT INTO projects (id, name, root_path, base_branch, output_language, agent_default, created_at, updated_at)
+      VALUES ('prj_1', 'Demo', '/tmp/demo', 'main', 'en', 'builtin', '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z');
+      INSERT INTO tasks (id, project_id, title, description, acceptance, created_at, updated_at)
+      VALUES ('T-01', 'prj_1', 'Task one', 'Do it', '["works"]', '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z');
+      INSERT INTO runs (id, task_id, agent, status, created_at)
+      VALUES ('run_old', 'T-01', 'builtin', 'queued', '2026-12-20T00:00:00.000Z');
+    `);
+
+    const second = runMigrations(handle.raw);
+    expect(second.applied).toEqual([6]);
+    expect(second.currentVersion).toBe(6);
+    expect(migrations.find((migration) => migration.version === 6)?.name).toBe(
+      "runs_queue_and_continuous_state",
+    );
+
+    const row = handle.raw
+      .query("SELECT queue_source, cancel_reason, budget_tokens FROM runs WHERE id = 'run_old'")
+      .get() as {
+      queue_source: string;
+      cancel_reason: string | null;
+      budget_tokens: number | null;
+    };
+    expect(row).toEqual({ queue_source: "manual", cancel_reason: null, budget_tokens: null });
+    const stateColumns = handle.raw.query("PRAGMA table_info(continuous_state)").all() as Array<{
+      name: string;
+      notnull: number;
+    }>;
+    expect(stateColumns.map((column) => column.name)).toEqual([
+      "project_id",
+      "paused",
+      "updated_at",
+    ]);
   });
 
   it("enables WAL journaling and foreign keys on the connection", () => {
@@ -100,7 +143,7 @@ describe("runMigrations", () => {
     const versionRow = handle.raw
       .query("SELECT value FROM settings WHERE key = 'schema_version'")
       .get() as { value: string } | null;
-    expect(versionRow?.value).toBe("5");
+    expect(versionRow?.value).toBe("6");
     const okTable = handle.raw
       .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ok'")
       .get();

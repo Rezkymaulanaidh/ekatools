@@ -77,7 +77,16 @@ export interface RunsTable {
   finishedAt: string | null;
   summary: string | null;
   pinned: Generated<number>;
+  queueSource: Generated<"manual" | "continuous">;
+  cancelReason: "user" | "continuous_stop" | null;
+  budgetTokens: number | null;
   createdAt: Generated<string>;
+}
+
+export interface ContinuousStateTable {
+  projectId: string;
+  paused: Generated<number>;
+  updatedAt: string;
 }
 
 export interface RunEventsTable {
@@ -245,6 +254,7 @@ export interface Database {
   tasks: TasksTable;
   taskDependencies: TaskDependenciesTable;
   runs: RunsTable;
+  continuousState: ContinuousStateTable;
   runEvents: RunEventsTable;
   toolCalls: ToolCallsTable;
   fileChanges: FileChangesTable;

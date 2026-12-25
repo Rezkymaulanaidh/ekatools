@@ -288,12 +288,27 @@ CREATE INDEX idx_chat_tool_calls_session ON chat_tool_calls(session_id, created_
 CREATE INDEX idx_chat_tool_calls_message ON chat_tool_calls(message_id, created_at);
 `;
 
+const runsQueueAndContinuousStateSql = `
+ALTER TABLE runs ADD COLUMN queue_source TEXT NOT NULL DEFAULT 'manual'
+  CHECK (queue_source IN ('manual','continuous'));
+ALTER TABLE runs ADD COLUMN cancel_reason TEXT
+  CHECK (cancel_reason IN ('user','continuous_stop'));
+ALTER TABLE runs ADD COLUMN budget_tokens INTEGER;
+
+CREATE TABLE continuous_state (
+  project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  paused     INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+`;
+
 export const migrations: Migration[] = [
   { version: 1, name: "init", sql: initSql },
   { version: 2, name: "workspace_audit", sql: workspaceAuditSql },
   { version: 3, name: "deployments_rollback_of", sql: deploymentsRollbackOfSql },
   { version: 4, name: "runs_retention", sql: runsRetentionSql },
   { version: 5, name: "chat", sql: chatSql },
+  { version: 6, name: "runs_queue_and_continuous_state", sql: runsQueueAndContinuousStateSql },
 ];
 
 function readSchemaVersion(raw: SqliteDatabase): number {

@@ -7,8 +7,13 @@ import {
   appendRunEvent,
   createRun,
   getRunById,
+  getRunExecution,
+  hasQueuedRunForTask,
+  listQueuedRuns,
   listRunEvents,
   listRuns,
+  listRunsByTask,
+  reconcileInterruptedRuns,
   updateRunStatus,
 } from "../../src/db/repositories/runs";
 import { makeTempDir, removeDir } from "../helpers";
@@ -161,6 +166,107 @@ describe("run repository", () => {
         )
         .map((run) => run.id);
       expect(all.map((run) => run.id)).toEqual(expected);
+    } finally {
+      handle.close();
+    }
+  });
+
+  it("persists queue metadata and filters runs by status and source", async () => {
+    const handle = freshHandle();
+    seedTask(handle, "T-01");
+    seedTask(handle, "T-02");
+    const db = handle.db;
+    try {
+      const manual = await createRun(db, {
+        taskId: "T-01",
+        agent: "builtin",
+        budgetTokens: 1234,
+        now: "2026-12-22T10:00:00.000Z",
+      });
+      const continuous = await createRun(db, {
+        taskId: "T-02",
+        agent: "opencode",
+        model: "openai/gpt-4.1",
+        budgetTokens: 4321,
+        queueSource: "continuous",
+        now: "2026-12-22T10:01:00.000Z",
+      });
+      expect(manual).toMatchObject({
+        queueSource: "manual",
+        cancelReason: null,
+        status: "queued",
+      });
+      expect(continuous).toMatchObject({
+        queueSource: "continuous",
+        cancelReason: null,
+      });
+      expect(await listRuns(db, { queueSource: "continuous" })).toEqual([continuous]);
+      expect(await listRuns(db, { status: "queued", queueSource: "manual" })).toEqual([manual]);
+      expect(await listRunsByTask(db, "T-02")).toEqual([continuous]);
+      expect(await hasQueuedRunForTask(db, "T-01")).toBe(true);
+
+      const execution = await getRunExecution(db, continuous.id);
+      expect(execution).toEqual({
+        runId: continuous.id,
+        taskId: "T-02",
+        agent: "opencode",
+        model: "openai/gpt-4.1",
+        budgetTokens: 4321,
+        queueSource: "continuous",
+        status: "queued",
+        createdAt: "2026-12-22T10:01:00.000Z",
+      });
+      expect((await listQueuedRuns(db)).map((run) => run.runId)).toEqual([
+        manual.id,
+        continuous.id,
+      ]);
+
+      const cancelled = await updateRunStatus(db, manual.id, {
+        status: "cancelled",
+        cancelReason: "continuous_stop",
+      });
+      expect(cancelled?.cancelReason).toBe("continuous_stop");
+      expect(await hasQueuedRunForTask(db, "T-01")).toBe(false);
+      expect(await listQueuedRuns(db)).toEqual([expect.objectContaining({ runId: continuous.id })]);
+    } finally {
+      handle.close();
+    }
+  });
+
+  it("reconciles only running runs and their running tasks on boot", async () => {
+    const handle = freshHandle();
+    seedTask(handle, "T-01");
+    seedTask(handle, "T-02");
+    const db = handle.db;
+    try {
+      const running = await createRun(db, { taskId: "T-01", agent: "builtin" });
+      const queued = await createRun(db, { taskId: "T-02", agent: "builtin" });
+      await updateRunStatus(db, running.id, { status: "running" });
+      await updateRunStatus(db, queued.id, { status: "queued" });
+      handle.raw.exec("UPDATE tasks SET status = 'running' WHERE id = 'T-01'");
+      handle.raw.exec("UPDATE tasks SET status = 'review' WHERE id = 'T-02'");
+
+      const result = await reconcileInterruptedRuns(db, "2026-12-22T11:00:00.000Z");
+      expect(result).toEqual({ runIds: [running.id], taskIds: ["T-01"] });
+      const interrupted = await getRunById(db, running.id);
+      expect(interrupted).toMatchObject({
+        status: "interrupted",
+        finishedAt: "2026-12-22T11:00:00.000Z",
+        error: "Server restarted while run was active",
+      });
+      expect((await getRunById(db, queued.id))?.status).toBe("queued");
+      const tasks = handle.raw.query("SELECT id, status FROM tasks ORDER BY id").all() as Array<{
+        id: string;
+        status: string;
+      }>;
+      expect(tasks).toEqual([
+        { id: "T-01", status: "failed" },
+        { id: "T-02", status: "review" },
+      ]);
+      expect(await reconcileInterruptedRuns(db, "2026-12-22T11:01:00.000Z")).toEqual({
+        runIds: [],
+        taskIds: [],
+      });
     } finally {
       handle.close();
     }

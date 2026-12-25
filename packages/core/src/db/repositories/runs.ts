@@ -5,11 +5,15 @@ import type { Database, RunEventsTable, RunsTable } from "../schema";
 
 export type { RunDto, RunEvent, RunStatus };
 
+export type RunQueueSource = "manual" | "continuous";
+export type RunCancelReason = "user" | "continuous_stop";
+
 export interface CreateRunInput {
   taskId: string;
   agent: string;
   model?: string;
   budgetTokens?: number;
+  queueSource?: RunQueueSource;
   parentRunId?: string;
   now?: string;
 }
@@ -24,10 +28,24 @@ export interface UpdateRunPatch {
   error?: string | null;
   startedAt?: string | null;
   finishedAt?: string | null;
+  cancelReason?: RunCancelReason | null;
 }
 
 export interface RunsFilter {
   taskId?: string;
+  status?: RunStatus;
+  queueSource?: RunQueueSource;
+}
+
+export interface RunExecution {
+  runId: string;
+  taskId: string;
+  agent: string;
+  model: string | null;
+  budgetTokens: number | null;
+  queueSource: RunQueueSource;
+  status: RunStatus;
+  createdAt: string;
 }
 
 function toRunDto(row: Selectable<RunsTable>): RunDto {
@@ -48,8 +66,21 @@ function toRunDto(row: Selectable<RunsTable>): RunDto {
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     createdAt: row.createdAt,
-    queueSource: "manual",
-    cancelReason: null,
+    queueSource: row.queueSource,
+    cancelReason: row.cancelReason,
+  };
+}
+
+function toRunExecution(row: Selectable<RunsTable>): RunExecution {
+  return {
+    runId: row.id,
+    taskId: row.taskId,
+    agent: row.agent,
+    model: row.model,
+    budgetTokens: row.budgetTokens,
+    queueSource: row.queueSource,
+    status: row.status,
+    createdAt: row.createdAt,
   };
 }
 
@@ -64,6 +95,8 @@ export async function createRun(db: Kysely<Database>, input: CreateRunInput): Pr
       agent: input.agent,
       model: input.model ?? null,
       status: "queued",
+      budgetTokens: input.budgetTokens ?? null,
+      queueSource: input.queueSource ?? "manual",
       parentRunId: input.parentRunId ?? null,
       createdAt,
     })
@@ -86,8 +119,89 @@ export async function listRuns(db: Kysely<Database>, filter?: RunsFilter): Promi
   if (filter?.taskId !== undefined) {
     query = query.where("taskId", "=", filter.taskId);
   }
+  if (filter?.status !== undefined) {
+    query = query.where("status", "=", filter.status);
+  }
+  if (filter?.queueSource !== undefined) {
+    query = query.where("queueSource", "=", filter.queueSource);
+  }
   const rows = await query.orderBy("createdAt", "asc").orderBy("id", "asc").execute();
   return rows.map(toRunDto);
+}
+
+export async function listRunsByTask(db: Kysely<Database>, taskId: string): Promise<RunDto[]> {
+  return listRuns(db, { taskId });
+}
+
+export async function getRunExecution(
+  db: Kysely<Database>,
+  runId: string,
+): Promise<RunExecution | null> {
+  const row = await db.selectFrom("runs").selectAll().where("id", "=", runId).executeTakeFirst();
+  return row ? toRunExecution(row) : null;
+}
+
+export async function listQueuedRuns(db: Kysely<Database>): Promise<RunExecution[]> {
+  const rows = await db
+    .selectFrom("runs")
+    .selectAll()
+    .where("status", "=", "queued")
+    .orderBy("createdAt", "asc")
+    .orderBy("id", "asc")
+    .execute();
+  return rows.map(toRunExecution);
+}
+
+export async function hasQueuedRunForTask(db: Kysely<Database>, taskId: string): Promise<boolean> {
+  const row = await db
+    .selectFrom("runs")
+    .select("id")
+    .where("taskId", "=", taskId)
+    .where("status", "=", "queued")
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+export async function reconcileInterruptedRuns(
+  db: Kysely<Database>,
+  now: string,
+): Promise<{ runIds: string[]; taskIds: string[] }> {
+  return db.transaction().execute(async (trx) => {
+    const running = await trx
+      .selectFrom("runs")
+      .select(["id", "taskId"])
+      .where("status", "=", "running")
+      .orderBy("id", "asc")
+      .execute();
+    if (running.length === 0) return { runIds: [], taskIds: [] };
+    const runIds = running.map((row) => row.id);
+    await trx
+      .updateTable("runs")
+      .set({
+        status: "interrupted",
+        finishedAt: now,
+        error: "Server restarted while run was active",
+      })
+      .where("id", "in", runIds)
+      .execute();
+    const candidateTaskIds = [...new Set(running.map((row) => row.taskId))].sort();
+    const runningTasks = await trx
+      .selectFrom("tasks")
+      .select("id")
+      .where("id", "in", candidateTaskIds)
+      .where("status", "=", "running")
+      .orderBy("id", "asc")
+      .execute();
+    const taskIds = runningTasks.map((row) => row.id);
+    if (taskIds.length > 0) {
+      await trx
+        .updateTable("tasks")
+        .set({ status: "failed", updatedAt: now })
+        .where("id", "in", taskIds)
+        .execute();
+    }
+    return { runIds, taskIds };
+  });
 }
 
 export async function updateRunStatus(
@@ -108,6 +222,7 @@ export async function updateRunStatus(
       ...(patch.error !== undefined ? { error: patch.error } : {}),
       ...(patch.startedAt !== undefined ? { startedAt: patch.startedAt } : {}),
       ...(patch.finishedAt !== undefined ? { finishedAt: patch.finishedAt } : {}),
+      ...(patch.cancelReason !== undefined ? { cancelReason: patch.cancelReason } : {}),
     })
     .where("id", "=", id)
     .execute();
