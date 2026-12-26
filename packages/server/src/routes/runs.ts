@@ -1,26 +1,41 @@
 import {
+  appendRunEvent,
   createRun,
   getProjectById,
   getRunById,
   getTaskById,
+  hasQueuedRunForTask,
   listRunEvents,
   listRuns,
   listTasks,
   readProjectConfig,
+  recordAuditEvent,
   updateRunStatus,
 } from "@ekatools/core";
 import { EkaError, type RunEvent, startRunRequestSchema } from "@ekatools/shared";
 import type { Hono } from "hono";
+import type { ContinuousScheduler } from "../runs/scheduler";
 import type { RunRegistry } from "../runs/store";
 import type { RouteContext } from "./context";
 import { parseJsonBody, requireProject, requireProjectById } from "./helpers";
 
 const HEARTBEAT_MS = 15_000;
+const QUEUED_POLL_MS = 250;
 
 const TERMINAL_EVENTS = new Set(["run.finished", "run.failed", "run.cancelled"]);
+const TERMINAL_RUN_STATUSES = new Set(["succeeded", "failed", "cancelled", "interrupted"]);
 
 function noopSubscribe(): () => void {
   return () => {};
+}
+
+function isTerminalRunStatus(status: string): boolean {
+  return TERMINAL_RUN_STATUSES.has(status);
+}
+
+function nextEventSeq(events: ReadonlyArray<{ seq: number }>): number {
+  const last = events[events.length - 1];
+  return (last?.seq ?? 0) + 1;
 }
 
 function requireTaskInContext(ctx: RouteContext, taskId: string) {
@@ -46,28 +61,54 @@ async function requireRunInContext(ctx: RouteContext, runId: string) {
   return { run, task };
 }
 
-export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunRegistry): void {
+export function registerRunRoutes(
+  app: Hono,
+  ctx: RouteContext,
+  registry: RunRegistry,
+  scheduler?: ContinuousScheduler,
+): void {
   app.post("/api/tasks/:id/run", async (c) => {
     const { task } = await requireTaskInContext(ctx, c.req.param("id"));
     const body = await parseJsonBody(c, startRunRequestSchema, { allowEmpty: true });
-    if (registry.isActiveTask(task.id)) {
+    if (registry.isActiveTask(task.id) || (await hasQueuedRunForTask(ctx.db, task.id))) {
       throw new EkaError("CONFLICT_TASK_RUNNING", `Task ${task.id} already has a running run`, {
         details: { taskId: task.id },
         remediation: "Cancel the active run first or wait for it to finish.",
       });
     }
+    const agent = body.agent ?? "builtin";
     const run = ctx.createRunRecord
       ? await ctx.createRunRecord({
           taskId: task.id,
-          agent: body.agent ?? "builtin",
-          model: body.model,
-          budgetTokens: body.budgetTokens,
+          agent,
+          ...(body.model !== undefined ? { model: body.model } : {}),
+          ...(body.budgetTokens !== undefined ? { budgetTokens: body.budgetTokens } : {}),
+          queueSource: "manual",
         })
       : await createRun(ctx.db, {
           taskId: task.id,
-          agent: body.agent ?? "builtin",
+          agent,
           ...(body.model !== undefined ? { model: body.model } : {}),
+          ...(body.budgetTokens !== undefined ? { budgetTokens: body.budgetTokens } : {}),
+          queueSource: "manual",
         });
+
+    if (scheduler !== undefined) {
+      await scheduler.ready;
+      await scheduler.tick();
+      const current = await getRunById(ctx.db, run.id);
+      const status = current?.status === "queued" ? "queued" : "running";
+      return c.json(
+        {
+          runId: run.id,
+          taskId: task.id,
+          status,
+          eventsUrl: `/api/runs/${run.id}/events`,
+        },
+        202,
+      );
+    }
+
     await updateRunStatus(ctx.db, run.id, {
       status: "running",
       startedAt: new Date().toISOString(),
@@ -75,9 +116,9 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
     registry.start({
       runId: run.id,
       taskId: task.id,
-      agent: body.agent,
-      model: body.model,
-      budgetTokens: body.budgetTokens,
+      agent,
+      ...(body.model !== undefined ? { model: body.model } : {}),
+      ...(body.budgetTokens !== undefined ? { budgetTokens: body.budgetTokens } : {}),
       starter: ctx.runStarter ?? (() => Promise.resolve({ status: "succeeded", exitCode: 0 })),
     });
     return c.json(
@@ -112,7 +153,48 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
 
   app.post("/api/runs/:id/cancel", async (c) => {
     const runId = c.req.param("id");
-    const { run } = await requireRunInContext(ctx, runId);
+    const { run, task } = await requireRunInContext(ctx, runId);
+    if (run.status === "queued") {
+      const now = new Date().toISOString();
+      const events = await listRunEvents(ctx.db, runId);
+      await appendRunEvent(
+        ctx.db,
+        runId,
+        {
+          type: "run.cancelled",
+          runId,
+          seq: nextEventSeq(events),
+          at: now,
+          reason: "user",
+        },
+        now,
+      );
+      await updateRunStatus(ctx.db, runId, {
+        status: "cancelled",
+        cancelReason: "user",
+        startedAt: null,
+        finishedAt: now,
+      });
+      try {
+        await recordAuditEvent(ctx.db, {
+          projectId: task.projectId,
+          taskId: run.taskId,
+          type: "continuous.queue_cancelled",
+          payload: {
+            projectId: task.projectId,
+            taskId: run.taskId,
+            runId,
+            reason: "user",
+            queueSource: run.queueSource,
+          },
+          now,
+        });
+      } catch {
+        // Auditing failures must not block cancellation.
+      }
+      scheduler?.trigger();
+      return c.json({ runId, status: "cancelled" }, 202);
+    }
     if (registry.isFinished(runId)) {
       throw new EkaError("CONFLICT_TASK_NOT_REVIEWABLE", `Run ${runId} is not running`, {
         details: { runId, status: run.status },
@@ -120,13 +202,18 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
       });
     }
     registry.cancel(runId);
-    const updated = await updateRunStatus(ctx.db, runId, { status: "cancelled" });
+    const updated = await updateRunStatus(ctx.db, runId, {
+      status: "cancelled",
+      cancelReason: "user",
+      finishedAt: new Date().toISOString(),
+    });
+    scheduler?.trigger();
     return c.json({ runId, status: updated?.status ?? "cancelled" }, 202);
   });
 
   app.get("/api/runs/:id/events", async (c) => {
     const runId = c.req.param("id");
-    await requireRunInContext(ctx, runId);
+    const { run: initialRun } = await requireRunInContext(ctx, runId);
     const lastEventIdHeader = c.req.header("Last-Event-ID");
     const lastEventId = c.req.query("lastEventId") ?? lastEventIdHeader;
     const afterSeq =
@@ -135,18 +222,21 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
         : undefined;
 
     const stream = new ReadableStream<Uint8Array>({
-      async start(controller) {
+      start(controller) {
         const encoder = new TextEncoder();
         let closed = false;
-        let lastSent = Number.isFinite(afterSeq) ? (afterSeq as number) : 0;
         let live = false;
+        let lastSent = Number.isFinite(afterSeq) ? (afterSeq as number) : 0;
         const buffered: RunEvent[] = [];
+        let unsubscribe: () => void = noopSubscribe;
+        let pollTimer: ReturnType<typeof setInterval> | undefined;
+        let syncing = false;
         let finish: () => void = () => {};
         const heartbeat: ReturnType<typeof setInterval> = setInterval(() => {
           if (closed) return;
           controller.enqueue(encoder.encode(": heartbeat\n\n"));
         }, HEARTBEAT_MS);
-        let unsubscribe: () => void = noopSubscribe;
+
         const send = (event: RunEvent): void => {
           if (closed || event.seq <= lastSent) return;
           lastSent = event.seq;
@@ -154,10 +244,19 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
           controller.enqueue(encoder.encode(frame));
           if (TERMINAL_EVENTS.has(event.type)) setTimeout(finish, 0);
         };
+
+        const stopPolling = (): void => {
+          if (pollTimer !== undefined) {
+            clearInterval(pollTimer);
+            pollTimer = undefined;
+          }
+        };
+
         finish = (): void => {
           if (closed) return;
           closed = true;
           clearInterval(heartbeat);
+          stopPolling();
           unsubscribe();
           try {
             controller.close();
@@ -166,34 +265,67 @@ export function registerRunRoutes(app: Hono, ctx: RouteContext, registry: RunReg
           }
         };
 
-        // Subscribe before reading persisted events so an event emitted
-        // between the two calls is buffered rather than lost.
-        unsubscribe =
-          registry.subscribe(runId, (event) => {
+        const replayPersisted = async (): Promise<void> => {
+          const persisted = await listRunEvents(
+            ctx.db,
+            runId,
+            lastSent > 0 ? lastSent : undefined,
+          );
+          for (const record of persisted) send(record.event);
+        };
+
+        const attachLive = async (): Promise<boolean> => {
+          if (live) return true;
+          // Subscribe before replaying persisted events so an event emitted
+          // between the two calls is buffered rather than lost.
+          const subscription = registry.subscribe(runId, (event) => {
             if (!live) {
               buffered.push(event);
               return;
             }
             send(event);
-          }) ?? noopSubscribe;
+          });
+          if (subscription === null) return false;
+          unsubscribe = subscription;
+          await replayPersisted();
+          live = true;
+          for (const event of buffered.sort((a, b) => a.seq - b.seq)) send(event);
+          buffered.length = 0;
+          stopPolling();
+          return true;
+        };
 
-        const persisted = await listRunEvents(
-          ctx.db,
-          runId,
-          Number.isFinite(afterSeq) ? afterSeq : undefined,
-        );
-        for (const record of persisted) send(record.event);
-        live = true;
-        for (const event of buffered.sort((a, b) => a.seq - b.seq)) send(event);
-        buffered.length = 0;
+        const sync = async (): Promise<void> => {
+          if (closed || syncing) return;
+          syncing = true;
+          try {
+            const attached = await attachLive();
+            if (attached) return;
+            await replayPersisted();
+            const current = await getRunById(ctx.db, runId);
+            if (!current || isTerminalRunStatus(current.status)) {
+              setTimeout(finish, 0);
+            }
+          } catch {
+            // A transient database error should not tear down a live stream;
+            // the next poll retries.
+          } finally {
+            syncing = false;
+          }
+        };
 
-        if (
-          persisted.length > 0 &&
-          TERMINAL_EVENTS.has(persisted[persisted.length - 1]?.type ?? "")
-        ) {
-          setTimeout(finish, 0);
+        if (initialRun.status === "queued") {
+          controller.enqueue(
+            encoder.encode(
+              `: snapshot ${JSON.stringify({ runId, status: "queued" })}\n\n`,
+            ),
+          );
         }
         c.req.raw.signal?.addEventListener("abort", finish);
+        pollTimer = setInterval(() => {
+          void sync();
+        }, QUEUED_POLL_MS);
+        void sync();
       },
     });
 

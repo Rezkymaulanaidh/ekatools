@@ -300,6 +300,8 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     },
   });
 
+  await appHandle.ready();
+
   const requestedPort = opts.port ?? DEFAULT_PORT;
   let server: ReturnType<typeof Bun.serve>;
   try {

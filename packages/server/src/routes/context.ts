@@ -99,6 +99,7 @@ export interface CreateRunRecordInput {
   agent: string;
   model?: string;
   budgetTokens?: number;
+  queueSource?: "manual" | "continuous";
 }
 
 export type ChatRunner = (input: RunChatTurnInput) => Promise<RunChatTurnResult>;

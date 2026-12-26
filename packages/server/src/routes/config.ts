@@ -1,4 +1,9 @@
-import { readProjectConfig, updateProject, writeProjectConfig } from "@ekatools/core";
+import {
+  getProjectByRootPath,
+  readProjectConfig,
+  updateProject,
+  writeProjectConfig,
+} from "@ekatools/core";
 import {
   type ProjectConfig,
   projectConfigSchema,
@@ -7,6 +12,7 @@ import {
 } from "@ekatools/shared";
 import type { Hono } from "hono";
 import { validationError } from "../middleware/errors";
+import type { ContinuousScheduler } from "../runs/scheduler";
 import type { RouteContext } from "./context";
 import { formatZodIssues, parseJsonBody, requireProjectById } from "./helpers";
 
@@ -33,6 +39,8 @@ function mergeConfig(current: ProjectConfig, patch: UpdateConfigRequest): unknow
     policy: mergeDefined(current.policy, patch.policy),
     preview: mergeDefined(current.preview, patch.preview),
     deploy: mergeDefined(current.deploy, patch.deploy),
+    continuous: mergeDefined(current.continuous, patch.continuous),
+    sandbox: mergeDefined(current.sandbox, patch.sandbox),
     ...(patch.notifications !== undefined
       ? {
           notifications: {
@@ -52,7 +60,15 @@ function parseMergedConfig(rootPath: string, patch: UpdateConfigRequest): Projec
   return parsed.data;
 }
 
-export function registerConfigRoutes(app: Hono, ctx: RouteContext): void {
+function triggerScheduler(scheduler: ContinuousScheduler | undefined): void {
+  scheduler?.trigger();
+}
+
+export function registerConfigRoutes(
+  app: Hono,
+  ctx: RouteContext,
+  scheduler?: ContinuousScheduler,
+): void {
   app.get("/api/config", (c) => {
     const config = readProjectConfig(ctx.projectRoot);
     return c.json({ config });
@@ -62,6 +78,13 @@ export function registerConfigRoutes(app: Hono, ctx: RouteContext): void {
     const body = await parseJsonBody(c, updateConfigRequestSchema);
     const config = parseMergedConfig(ctx.projectRoot, body);
     writeProjectConfig(ctx.projectRoot, config);
+    const project = await getProjectByRootPath(ctx.db, ctx.projectRoot);
+    if (project) {
+      await updateProject(ctx.db, project.id, {
+        autoApprove: config.continuous.autoApprove,
+      });
+    }
+    triggerScheduler(scheduler);
     return c.json({ config });
   });
 
@@ -89,10 +112,12 @@ export function registerConfigRoutes(app: Hono, ctx: RouteContext): void {
       ...(body.model !== undefined
         ? { modelDefault: config.model.planner ?? config.model.executor }
         : {}),
+      autoApprove: config.continuous.autoApprove,
     });
     if (!updated) {
       throw validationError("Project could not be updated", ["(root): project no longer exists"]);
     }
+    triggerScheduler(scheduler);
     return c.json({ config });
   });
 }

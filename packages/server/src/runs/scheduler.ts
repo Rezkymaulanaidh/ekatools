@@ -1,4 +1,5 @@
 import {
+  appendRunEvent,
   assertSandboxReady,
   cleanupManagedContainers,
   createDockerCli,
@@ -11,6 +12,7 @@ import {
   isContinuousPaused,
   listProjects,
   listQueuedRuns,
+  listRunEvents,
   listRuns,
   listRunsByTask,
   listTasks,
@@ -254,6 +256,20 @@ export class ContinuousScheduler {
     const cancelledRunIds: string[] = [];
     for (const run of queued) {
       if (run.queueSource !== "continuous" || !taskIds.has(run.taskId)) continue;
+      const priorEvents = await listRunEvents(this.ctx.db, run.runId);
+      const seq = (priorEvents[priorEvents.length - 1]?.seq ?? 0) + 1;
+      await appendRunEvent(
+        this.ctx.db,
+        run.runId,
+        {
+          type: "run.cancelled",
+          runId: run.runId,
+          seq,
+          at: now,
+          reason: "continuous_stop",
+        },
+        now,
+      );
       await updateRunStatus(this.ctx.db, run.runId, {
         status: "cancelled",
         cancelReason: "continuous_stop",

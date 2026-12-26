@@ -1,7 +1,13 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { createDb, detectAllAdapters, type LlmClientFactory, runMigrations } from "@ekatools/core";
+import {
+  createDb,
+  detectAllAdapters,
+  type DockerCli,
+  type LlmClientFactory,
+  runMigrations,
+} from "@ekatools/core";
 import { APP_VERSION, EKATOOLS_DIR } from "@ekatools/shared";
 import { Hono } from "hono";
 import { ChatRegistry } from "./chat/registry";
@@ -13,6 +19,7 @@ import { registerAdapterRoutes } from "./routes/adapters";
 import { registerArtifactRoutes } from "./routes/artifacts";
 import { registerChatRoutes } from "./routes/chat";
 import { registerConfigRoutes } from "./routes/config";
+import { registerContinuousRoutes } from "./routes/continuous";
 import type { DeployEngineLike, PreviewManagerLike, RouteContext } from "./routes/context";
 import { registerDeploymentRoutes } from "./routes/deployments";
 import { registerExportRoutes } from "./routes/export";
@@ -25,6 +32,7 @@ import { registerProviderRoutes } from "./routes/providers";
 import { registerRunRoutes } from "./routes/runs";
 import { registerTaskRoutes } from "./routes/tasks";
 import { registerWorkspaceRoutes } from "./routes/workspace";
+import { ContinuousScheduler } from "./runs/scheduler";
 import { RunRegistry } from "./runs/store";
 import { createStaticHandler } from "./static";
 
@@ -48,10 +56,15 @@ export interface AppOptions {
   chatRunner?: RouteContext["chatRunner"];
   /** Reuse an existing connection instead of opening and owning one. */
   db?: RouteContext["db"];
+  schedulerIntervalMs?: number;
+  maxConcurrentRuns?: number;
+  dockerCli?: DockerCli;
+  schedulerStarter?: RouteContext["runStarter"];
 }
 
 export interface AppHandle {
   app: Hono;
+  ready(): Promise<void>;
   close(): void;
   db: RouteContext["db"];
 }
@@ -119,10 +132,26 @@ export function createApp(opts: AppOptions): AppHandle {
   registerTaskRoutes(app, ctx);
   registerWorkspaceRoutes(app, ctx);
   const registry = new RunRegistry(ctx);
-  registerRunRoutes(app, ctx, registry);
+  const schedulerCtx: RouteContext = opts.schedulerStarter
+    ? { ...ctx, runStarter: opts.schedulerStarter }
+    : ctx;
+  const scheduler = new ContinuousScheduler({
+    ctx: schedulerCtx,
+    registry,
+    ...(opts.maxConcurrentRuns !== undefined
+      ? { maxConcurrentRuns: opts.maxConcurrentRuns }
+      : {}),
+    ...(opts.schedulerIntervalMs !== undefined
+      ? { intervalMs: opts.schedulerIntervalMs }
+      : {}),
+    ...(opts.dockerCli !== undefined ? { dockerCli: opts.dockerCli } : {}),
+  });
+  void scheduler.start();
+  registerRunRoutes(app, ctx, registry, scheduler);
+  registerContinuousRoutes(app, scheduler);
   const chatRegistry = new ChatRegistry(ctx);
   registerChatRoutes(app, ctx, chatRegistry);
-  registerConfigRoutes(app, ctx);
+  registerConfigRoutes(app, ctx, scheduler);
   registerProviderRoutes(app, ctx);
   registerExportRoutes(app, ctx);
   registerGraphRoutes(app, ctx);
@@ -153,9 +182,13 @@ export function createApp(opts: AppOptions): AppHandle {
   return {
     app,
     db,
+    ready(): Promise<void> {
+      return scheduler.ready;
+    },
     close(): void {
       if (closed) return;
       closed = true;
+      void scheduler.close().catch(() => undefined);
       chatRegistry.close();
       ownedDb?.close();
     },

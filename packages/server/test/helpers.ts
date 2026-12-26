@@ -48,6 +48,10 @@ export interface TestAppOptions {
   fetchImpl?: typeof fetch;
   webDistPath?: string;
   runStarter?: AppOptions["runStarter"];
+  schedulerStarter?: AppOptions["schedulerStarter"];
+  schedulerIntervalMs?: number;
+  maxConcurrentRuns?: number;
+  dockerCli?: AppOptions["dockerCli"];
   adapterDetector?: AppOptions["adapterDetector"];
   previewManager?: AppOptions["previewManager"];
   deployEngine?: AppOptions["deployEngine"];
@@ -87,12 +91,22 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     ...(opts.webDistPath ? { webDistPath: opts.webDistPath } : {}),
     ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
+    ...(opts.schedulerStarter ? { schedulerStarter: opts.schedulerStarter } : {}),
+    ...(opts.schedulerIntervalMs !== undefined
+      ? { schedulerIntervalMs: opts.schedulerIntervalMs }
+      : {}),
+    ...(opts.maxConcurrentRuns !== undefined
+      ? { maxConcurrentRuns: opts.maxConcurrentRuns }
+      : {}),
+    ...(opts.dockerCli ? { dockerCli: opts.dockerCli } : {}),
     ...(opts.adapterDetector ? { adapterDetector: opts.adapterDetector } : {}),
     ...(opts.previewManager ? { previewManager: opts.previewManager } : {}),
     ...(opts.deployEngine ? { deployEngine: opts.deployEngine } : {}),
     ...(opts.notifyDesktop ? { notifyDesktop: opts.notifyDesktop } : {}),
     ...(opts.chatRunner ? { chatRunner: opts.chatRunner } : {}),
   });
+
+  await handle.ready();
 
   return {
     dir,
