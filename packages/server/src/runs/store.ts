@@ -39,10 +39,27 @@ const TERMINAL_EVENTS = new Set(["run.finished", "run.failed", "run.cancelled"])
 
 export class RunRegistry {
   private readonly active = new Map<string, ActiveRun>();
+  private readonly finishListeners = new Set<(runId: string) => void>();
   private readonly ctx: RouteContext;
 
   constructor(ctx: RouteContext) {
     this.ctx = ctx;
+  }
+
+  activeCount(): number {
+    return this.active.size;
+  }
+
+  isRunning(runId: string): boolean {
+    const run = this.active.get(runId);
+    return run !== undefined && !run.finished;
+  }
+
+  onRunFinished(listener: (runId: string) => void): () => void {
+    this.finishListeners.add(listener);
+    return () => {
+      this.finishListeners.delete(listener);
+    };
   }
 
   isActiveTask(taskId: string): boolean {
@@ -161,6 +178,13 @@ export class RunRegistry {
         }
       } finally {
         this.active.delete(input.runId);
+        for (const listener of this.finishListeners) {
+          try {
+            listener(input.runId);
+          } catch {
+            // Listener failures must never break run settlement.
+          }
+        }
       }
       void this.notifyDesktop(input.taskId, finalStatus).catch(() => undefined);
     };
