@@ -51,6 +51,7 @@ export function isAutoApprovablePath(path: string): boolean {
   if (!segments) return false;
   const lower = segments.map((segment) => segment.toLowerCase());
   const basename = lower[lower.length - 1];
+  if (basename === undefined) return false;
 
   if (EXCLUDED_FILES.has(basename)) return false;
   if (basename === ".env" || basename.startsWith(".env.")) return false;

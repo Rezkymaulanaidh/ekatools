@@ -1,13 +1,17 @@
 import {
+  assertSandboxReady,
   createAgentTools,
   createClaudeCodeAdapter,
+  createCommandRunner,
   createLlmClient,
   createOpencodeAdapter,
   createPolicy,
+  createProcessExecutor,
   getProjectById,
   getTaskById,
   type LlmClient,
   type LlmClientFactory,
+  type ProcessExecutor,
   readProjectConfig,
   requireAdapter,
   resolveModelName,
@@ -70,11 +74,31 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
       throw new EkaError("NOT_FOUND", `Project ${task.projectId} not found`);
     }
     const config = readProjectConfig(project.rootPath);
+    const sandboxed = config.sandbox.mode === "docker";
+    if (sandboxed) {
+      await assertSandboxReady(config.sandbox);
+    }
     const started = await startTaskWorktree({ db: opts.db, project, task });
     const worktree = started.worktree.worktreePath;
     await updateTask(opts.db, task.id, { status: "running" });
 
+    let executor: ProcessExecutor | undefined;
     try {
+      if (sandboxed) {
+        executor = await createProcessExecutor({
+          mode: config.sandbox.mode,
+          sandbox: config.sandbox,
+          runId: input.runId,
+          taskId: task.id,
+          worktree,
+          projectRoot: project.rootPath,
+          env: opts.env,
+          homeDir: opts.homeDir,
+          uid: process.getuid?.() ?? 1000,
+          gid: process.getgid?.() ?? 1000,
+          workspaceLabel: project.rootPath,
+        });
+      }
       const agent = input.agent ?? project.agentDefault ?? "builtin";
       let result: { status: "succeeded" | "failed" | "cancelled"; exitCode: number };
       if (agent === "builtin") {
@@ -95,7 +119,13 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
           },
           mode: config.policy.mode,
         });
-        const tools = createAgentTools({ worktree, signal: input.signal });
+        const tools = createAgentTools({
+          worktree,
+          signal: input.signal,
+          ...(executor !== undefined
+            ? { commandRunner: createCommandRunner(executor) }
+            : {}),
+        });
         const loopResult = await runAgentLoop({
           db: opts.db,
           project,
@@ -119,11 +149,16 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
           exitCode: loopResult.status === "succeeded" ? 0 : 1,
         };
       } else if (agent === "opencode" || agent === "claude-code") {
-        const info = await requireAdapter(agent);
-        const adapter =
-          agent === "opencode"
-            ? createOpencodeAdapter({ binary: info.binary })
-            : createClaudeCodeAdapter({ binary: info.binary });
+        const adapter = sandboxed
+          ? agent === "opencode"
+            ? createOpencodeAdapter({ binary: "opencode", processExecutor: executor })
+            : createClaudeCodeAdapter({ binary: "claude", processExecutor: executor })
+          : await (async () => {
+              const info = await requireAdapter(agent);
+              return agent === "opencode"
+                ? createOpencodeAdapter({ binary: info.binary })
+                : createClaudeCodeAdapter({ binary: info.binary });
+            })();
         const adapterResult = await runAdapter({
           db: opts.db,
           project,
@@ -134,6 +169,7 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
           persistEvents: false,
           signal: input.signal,
           onEvent: input.emit,
+          ...(executor !== undefined ? { processExecutor: executor } : {}),
         });
         result = {
           status: adapterResult.status,
@@ -156,6 +192,8 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
         await updateTask(opts.db, task.id, { status: "failed" }).catch(() => undefined);
       }
       throw error;
+    } finally {
+      await executor?.cleanup().catch(() => undefined);
     }
   };
 }

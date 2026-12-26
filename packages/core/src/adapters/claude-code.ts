@@ -1,4 +1,5 @@
 import type { RunEvent } from "@ekatools/shared";
+import type { ProcessExecutor } from "../sandbox/executor";
 import { ADAPTER_SPECS } from "./detect";
 import { monitorProcess, spawnBinary } from "./opencode";
 import { appendAgentLog, redactAdapterSecrets } from "./spawn";
@@ -8,6 +9,7 @@ export function createClaudeCodeAdapter(opts: {
   binary?: string;
   pathEnv?: string;
   homeEnv?: string;
+  processExecutor?: ProcessExecutor;
 }): AgentAdapter {
   const binary = opts.binary ?? "claude";
   const id = "claude-code" as const;
@@ -20,7 +22,7 @@ export function createClaudeCodeAdapter(opts: {
       return {
         id,
         binary,
-        available: which !== null,
+        available: opts.processExecutor !== undefined || which !== null,
         version: null,
         flags: [],
         installHint: ADAPTER_SPECS[id].installHint,
@@ -33,6 +35,7 @@ export function createClaudeCodeAdapter(opts: {
         input,
         pathEnv,
         opts.homeEnv,
+        opts.processExecutor ?? input.processExecutor,
       );
       let isErrored = false;
       const outcome = await monitorProcess(proc, {

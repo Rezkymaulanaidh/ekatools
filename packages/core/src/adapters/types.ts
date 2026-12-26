@@ -1,4 +1,5 @@
 import type { RunEvent } from "@ekatools/shared";
+import type { ProcessExecutor } from "../sandbox/executor";
 
 export type AdapterId = "opencode" | "claude-code" | "cursor" | "aider";
 
@@ -19,6 +20,7 @@ export interface AdapterRunInput {
   signal: AbortSignal;
   onEvent: (event: RunEvent) => void;
   logDir: string;
+  processExecutor?: ProcessExecutor;
 }
 
 export interface AdapterRunResult {

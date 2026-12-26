@@ -1,4 +1,5 @@
 import type { RunEvent } from "@ekatools/shared";
+import { createHostProcessExecutor, type ProcessExecutor, type ProcessHandle } from "../sandbox/executor";
 import { ADAPTER_SPECS } from "./detect";
 import { appendAgentLog, buildAdapterEnv, readStreamLines } from "./spawn";
 import type { AdapterInfo, AdapterRunInput, AdapterRunResult, AgentAdapter } from "./types";
@@ -9,6 +10,7 @@ export function createOpencodeAdapter(opts: {
   binary?: string;
   pathEnv?: string;
   homeEnv?: string;
+  processExecutor?: ProcessExecutor;
 }): AgentAdapter {
   const binary = opts.binary ?? "opencode";
   const id = "opencode" as const;
@@ -21,7 +23,7 @@ export function createOpencodeAdapter(opts: {
       return {
         id,
         binary,
-        available: which !== null,
+        available: opts.processExecutor !== undefined || which !== null,
         version: null,
         flags: [],
         installHint: ADAPTER_SPECS[id].installHint,
@@ -34,6 +36,7 @@ export function createOpencodeAdapter(opts: {
         input,
         pathEnv,
         opts.homeEnv,
+        opts.processExecutor ?? input.processExecutor,
       );
       const outcome = await monitorProcess(proc, input);
       return { ...reportOutcome(outcome, input), durationMs: Date.now() - started };
@@ -46,21 +49,19 @@ export async function spawnBinary(
   input: AdapterRunInput,
   pathEnv: string | undefined,
   homeEnv: string | undefined,
-): Promise<{ proc: Bun.Subprocess<"ignore", "pipe", "pipe">; pid: number }> {
-  const proc = Bun.spawn(args, {
-    cwd: input.worktree,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    detached: true,
-    env: buildAdapterEnv({
-      taskId: input.taskId,
-      runId: input.runId,
-      worktree: input.worktree,
-      pathEnv,
-      homeEnv,
-    }),
+  processExecutor?: ProcessExecutor,
+): Promise<{ proc: ProcessHandle; pid: number | null }> {
+  const executor = processExecutor ?? input.processExecutor;
+  const env = buildAdapterEnv({
+    taskId: input.taskId,
+    runId: input.runId,
+    worktree: input.worktree,
+    pathEnv,
+    homeEnv,
   });
+  const proc = executor
+    ? executor.spawn({ argv: args, cwd: input.worktree, env })
+    : createHostProcessExecutor().spawn({ argv: args, cwd: input.worktree, env });
   return { proc, pid: proc.pid };
 }
 
@@ -72,28 +73,30 @@ export interface ProcessOutcome {
 }
 
 export async function monitorProcess(
-  proc: Bun.Subprocess<"ignore", "pipe", "pipe">,
+  proc: ProcessHandle,
   input: AdapterRunInput & { onLine?: (line: string) => void },
 ): Promise<ProcessOutcome> {
-  const pid = proc.pid;
-  const killGroup = (sig: NodeJS.Signals) => {
+  const signal = input.signal;
+  let cancelled = Boolean(signal?.aborted);
+  let forceKillTimer: ReturnType<typeof setTimeout> | undefined;
+  const onAbort = () => {
+    cancelled = true;
     try {
-      process.kill(-pid, sig);
+      proc.kill("SIGTERM");
     } catch {
       // already gone
     }
+    forceKillTimer = setTimeout(() => {
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // already gone
+      }
+    }, CANCEL_KILL_GRACE_MS);
+    forceKillTimer.unref?.();
   };
-  const signal = input.signal;
-  let cancelled = false;
-  signal?.addEventListener(
-    "abort",
-    () => {
-      cancelled = true;
-      killGroup("SIGTERM");
-      setTimeout(() => killGroup("SIGKILL"), CANCEL_KILL_GRACE_MS).unref();
-    },
-    { once: true },
-  );
+  signal?.addEventListener("abort", onAbort, { once: true });
+  if (signal?.aborted) onAbort();
   let stderrBuffer = "";
   const handleStdout =
     input.onLine ??
@@ -108,11 +111,17 @@ export async function monitorProcess(
         text: line,
       } satisfies RunEvent);
     });
-  await Promise.all([
-    readStreamLines(proc.stdout, handleStdout, () => {}),
-    readStreamLines(
-      proc.stderr,
-      (line) => {
+  const readOptional = (
+    stream: ReadableStream<Uint8Array> | null,
+    onLine: (line: string) => void,
+  ): Promise<string> => {
+    if (!stream) return Promise.resolve("");
+    return readStreamLines(stream, onLine, () => {});
+  };
+  try {
+    await Promise.all([
+      readOptional(proc.stdout, handleStdout),
+      readOptional(proc.stderr, (line) => {
         if (line.length === 0) return;
         stderrBuffer = `${stderrBuffer}${line}\n`;
         appendAgentLog(input.logDir, `${line}\n`);
@@ -124,11 +133,13 @@ export async function monitorProcess(
           stream: "stderr",
           chunk: line,
         } satisfies RunEvent);
-      },
-      () => {},
-    ),
-    proc.exited,
-  ]);
+      }),
+      proc.exited,
+    ]);
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+    if (forceKillTimer) clearTimeout(forceKillTimer);
+  }
   const exitCode = (await proc.exited) ?? -1;
   return {
     status: "succeeded",

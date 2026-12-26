@@ -11,6 +11,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { EkaError } from "@ekatools/shared";
 import { redactSecrets } from "../export/secret-scan";
 import { runGit } from "../workspace/git";
+import type { CommandRunner } from "../sandbox/command-runner";
 import type { AgentTool, AgentToolResult } from "./runner";
 
 export type { AgentToolResult } from "./runner";
@@ -274,10 +275,42 @@ export function createAgentTools(opts: {
   worktree: string;
   testCommand?: string;
   signal?: AbortSignal;
+  commandRunner?: CommandRunner;
 }): AgentTool[] {
   const worktree = resolve(opts.worktree);
   const state = { reads: 0 };
   const signal = opts.signal;
+  const commandRunner = opts.commandRunner;
+
+  const runShellCommand = async (
+    command: string,
+    cwd: string,
+    timeoutSeconds: number,
+  ): Promise<AgentToolResult> => {
+    if (!commandRunner) {
+      return spawnCommand({ command, cwd, timeoutSeconds, signal });
+    }
+    const result = await commandRunner({
+      command,
+      cwd,
+      timeoutSeconds,
+      ...(signal !== undefined ? { signal } : {}),
+    });
+    const effectiveTimeout = Math.min(timeoutSeconds, COMMAND_TIMEOUT_MAX_SECONDS);
+    const summary = signal?.aborted
+      ? "Command cancelled"
+      : result.timedOut
+        ? `Command timed out after ${effectiveTimeout}s`
+        : result.exitCode === null
+          ? "Command failed to start"
+          : `Command exited with code ${result.exitCode}`;
+    return {
+      ok: result.ok,
+      summary,
+      output: capOutput(redact(result.output)),
+      ...(result.exitCode !== null ? { exitCode: result.exitCode } : {}),
+    };
+  };
 
   const read_file: AgentTool = {
     name: "read_file",
@@ -482,12 +515,11 @@ export function createAgentTools(opts: {
         if (!existsSync(cwd)) return toolError(`cwd not found: ${input.cwd}`);
       }
       const requested = input.timeout ?? 120;
-      return spawnCommand({
-        command: input.command,
+      return runShellCommand(
+        input.command,
         cwd,
-        timeoutSeconds: Math.min(requested, COMMAND_TIMEOUT_MAX_SECONDS),
-        signal,
-      });
+        Math.min(requested, COMMAND_TIMEOUT_MAX_SECONDS),
+      );
     },
   };
 
@@ -503,12 +535,7 @@ export function createAgentTools(opts: {
         );
       }
       const command = input.filter ? `${detected} ${input.filter}` : detected;
-      return spawnCommand({
-        command,
-        cwd: worktree,
-        timeoutSeconds: TESTS_TIMEOUT_SECONDS,
-        signal,
-      });
+      return runShellCommand(command, worktree, TESTS_TIMEOUT_SECONDS);
     },
   };
 

@@ -4,6 +4,7 @@ import type { DiffStat, RunEvent, TaskDto } from "@ekatools/shared";
 import type { Kysely } from "kysely";
 import type { ProjectRow } from "../db/repositories/projects";
 import type { Database } from "../db/schema";
+import type { ProcessExecutor } from "../sandbox/executor";
 import { getGitStatus, runGit, runGitChecked } from "../workspace/git";
 import type { AdapterRunResult, AgentAdapter } from "./types";
 
@@ -24,6 +25,7 @@ export interface RunAdapterInput {
   signal?: AbortSignal;
   onEvent?: (event: RunEvent) => void;
   now?: () => Date;
+  processExecutor?: ProcessExecutor;
 }
 
 export interface RunAdapterResult {
@@ -229,6 +231,9 @@ export async function runAdapter(input: RunAdapterInput): Promise<RunAdapterResu
       signal,
       onEvent: emit,
       logDir,
+      ...(input.processExecutor !== undefined
+        ? { processExecutor: input.processExecutor }
+        : {}),
     });
   } catch (error) {
     return finalize(
