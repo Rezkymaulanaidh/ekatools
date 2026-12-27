@@ -1,4 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { PreviewFrame } from "../src/components/PreviewFrame";
 import {
   type ConsoleEntry,
   DEVICE_PRESETS,
@@ -72,6 +75,34 @@ describe("parseConsoleText", () => {
 
   it("returns null when no reference exists", () => {
     expect(parseConsoleText("Something went wrong")).toBeNull();
+  });
+});
+
+describe("PreviewFrame", () => {
+  it("sandboxes the preview iframe without same-origin access and strips referrers", () => {
+    const markup = renderToStaticMarkup(
+      createElement(PreviewFrame, {
+        preview: {
+          id: "pv_T-1_test",
+          taskId: "T-1",
+          port: 5173,
+          url: "http://127.0.0.1:5173",
+          status: "ready",
+          framework: "vite",
+          startedAt: "2026-12-22T10:00:00Z",
+          lastActivityAt: "2026-12-22T10:00:05Z",
+        },
+        consoleEntries: [],
+        onStop: () => undefined,
+        onRestart: () => undefined,
+        stopPending: false,
+        restartPending: false,
+        onOpenConsole: () => undefined,
+      }),
+    );
+    expect(markup).toContain('sandbox="allow-scripts allow-forms"');
+    expect(markup).not.toContain("allow-same-origin");
+    expect(markup.toLowerCase()).toContain('referrerpolicy="no-referrer"');
   });
 });
 

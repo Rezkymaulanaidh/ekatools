@@ -1,4 +1,4 @@
-import { EkaError, type ErrorCode } from "@ekatools/shared";
+import { CSRF_COOKIE, CSRF_HEADER, EkaError, type ErrorCode } from "@ekatools/shared";
 import type { ServerWebSocket, Socket } from "bun";
 import { parseCookieHeader, safeEqual } from "../middleware/auth";
 
@@ -74,10 +74,47 @@ function previewIdFromPath(pathname: string): { previewId: string; rest: string 
   return { previewId, rest: slashIndex === -1 ? "" : remainder.slice(slashIndex + 1) };
 }
 
+const STUDIO_COOKIE_NAMES = new Set([SESSION_COOKIE, CSRF_COOKIE]);
+
+function stripStudioCookies(cookieHeader: string): string | null {
+  const kept: string[] = [];
+  for (const part of cookieHeader.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.length === 0) continue;
+    const equalsIndex = trimmed.indexOf("=");
+    const name = (equalsIndex === -1 ? trimmed : trimmed.slice(0, equalsIndex)).trim();
+    if (STUDIO_COOKIE_NAMES.has(name)) continue;
+    kept.push(trimmed);
+  }
+  return kept.length > 0 ? kept.join("; ") : null;
+}
+
+function sanitizedHeaderEntries(request: Request): Array<[string, string]> {
+  const entries: Array<[string, string]> = [];
+  for (const [name, value] of request.headers.entries()) {
+    const lower = name.toLowerCase();
+    if (HOP_BY_HOP_HEADERS.has(lower)) continue;
+    if (lower === CSRF_HEADER.toLowerCase()) continue;
+    if (lower === "cookie") {
+      const clean = stripStudioCookies(value);
+      if (clean !== null) entries.push([name, clean]);
+      continue;
+    }
+    entries.push([name, value]);
+  }
+  return entries;
+}
+
+function forwardedPath(rest: string, url: URL): string {
+  const params = new URLSearchParams(url.searchParams);
+  params.delete("token");
+  const query = params.toString();
+  return `/${rest}${query.length > 0 ? `?${query}` : ""}`;
+}
+
 function forwardHeaders(request: Request, targetBase: string): Headers {
   const headers = new Headers();
-  for (const [name, value] of request.headers.entries()) {
-    if (HOP_BY_HOP_HEADERS.has(name.toLowerCase())) continue;
+  for (const [name, value] of sanitizedHeaderEntries(request)) {
     headers.set(name, value);
   }
   headers.set("host", new URL(targetBase).host);
@@ -158,16 +195,13 @@ function createUpgradeHandler(
 }
 
 function buildReplay(request: Request, url: URL, rest: string, port: number): string {
-  const forwardedPath = `/${rest}${url.search}`;
   const replayLines = [
-    `${request.method} ${forwardedPath} HTTP/1.1`,
+    `${request.method} ${forwardedPath(rest, url)} HTTP/1.1`,
     `Host: 127.0.0.1:${port}`,
     "Connection: Upgrade",
     "Upgrade: websocket",
   ];
-  for (const [name, value] of request.headers.entries()) {
-    const lower = name.toLowerCase();
-    if (HOP_BY_HOP_HEADERS.has(lower)) continue;
+  for (const [name, value] of sanitizedHeaderEntries(request)) {
     replayLines.push(`${name}: ${value}`);
   }
   return `${replayLines.join("\r\n")}\r\n\r\n`;
@@ -311,10 +345,10 @@ async function forwardHttp(
   target.onActivity?.();
 
   const targetBase = `http://127.0.0.1:${target.port}`;
-  const forwardedPath = `/${match.rest}${url.search}`;
+  const upstreamPath = forwardedPath(match.rest, url);
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   try {
-    const upstream = await fetch(targetBase + forwardedPath, {
+    const upstream = await fetch(targetBase + upstreamPath, {
       method: request.method,
       headers: forwardHeaders(request, targetBase),
       ...(hasBody ? { body: request.body, ...(request.body ? { duplex: "half" } : {}) } : {}),

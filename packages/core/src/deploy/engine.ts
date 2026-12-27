@@ -15,7 +15,7 @@ import {
   parseDeployProviderId,
   parseDeployUrl,
 } from "./providers";
-import { redactDeployLog } from "./secrets";
+import { createStreamRedactor, redactDeployLog } from "./secrets";
 
 export type { DeployProviderId };
 export interface DeployRecord {
@@ -328,10 +328,18 @@ export class DeployEngine {
     }
     await this.setStatus(id, "building");
     const emit = input.emit ?? (() => {});
+    const redactor = createStreamRedactor(knownSecrets);
     const append = (stream: "stdout" | "stderr", text: string) => {
-      const redacted = redactDeployLog(text, knownSecrets);
+      const redacted = redactor.push(text);
+      if (redacted.length === 0) return;
       appendFileSync(logPath, redacted);
       emit({ stream, text: redacted });
+    };
+    const flushLog = () => {
+      const rest = redactor.flush();
+      if (rest.length === 0) return;
+      appendFileSync(logPath, rest);
+      emit({ stream: "stdout", text: rest });
     };
     const buildCommand = input.buildCommand ?? spec.buildArgs(projectRoot);
     const outputDir = input.outputDir ?? spec.defaultOutputDir;
@@ -346,6 +354,7 @@ export class DeployEngine {
     });
     if (buildExit !== 0) {
       append("stderr", `[deploy] build exited with code ${buildExit}\n`);
+      flushLog();
       return await this.finish(id, "failed");
     }
     const uploadArgs = spec.uploadArgs({
@@ -371,8 +380,10 @@ export class DeployEngine {
     });
     if (uploadExit !== 0) {
       append("stderr", `[deploy] upload exited with code ${uploadExit}\n`);
+      flushLog();
       return await this.finish(id, "failed");
     }
+    flushLog();
     const logText = existsSync(logPath) ? readFileSync(logPath, "utf8") : "";
     const url = parseDeployUrl(logText, input.provider);
     const providerId = parseDeployProviderId(logText, input.provider);

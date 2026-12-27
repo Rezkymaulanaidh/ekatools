@@ -9,6 +9,7 @@ import {
 import { join } from "node:path";
 import { EkaError } from "@ekatools/shared";
 import type { DbHandle } from "../db/client";
+import { createStreamRedactor, type StreamRedactor } from "../deploy/secrets";
 import { type PreviewCommand, resolvePreviewCommand } from "./detect";
 
 export type PreviewStatus = "starting" | "ready" | "stopping" | "stopped" | "crashed";
@@ -56,7 +57,28 @@ interface InternalSession {
   exitCode: number | null;
   signal: string | null;
   envOptIn: boolean;
+  secrets: string[];
+  logRedactor: StreamRedactor;
+  pumpPromises: Promise<void>[];
   restartTimer: ReturnType<typeof setTimeout> | null;
+}
+
+const PREVIEW_ENV_NON_SECRET_KEYS = new Set([
+  "PATH",
+  "HOME",
+  "PORT",
+  "NODE_ENV",
+  "EKA_PREVIEW",
+  "EKA_TASK_ID",
+]);
+
+function collectPreviewEnvSecrets(env: Record<string, string>): string[] {
+  const values = new Set<string>();
+  for (const [key, value] of Object.entries(env)) {
+    if (PREVIEW_ENV_NON_SECRET_KEYS.has(key.toUpperCase())) continue;
+    if (value.length > 0) values.add(value);
+  }
+  return [...values];
 }
 
 const MAX_CONCURRENT_PREVIEWS = 3;
@@ -244,6 +266,9 @@ export class PreviewManager {
       exitCode: null,
       signal: null,
       envOptIn: input.envOptIn === true,
+      secrets: [],
+      logRedactor: createStreamRedactor([]),
+      pumpPromises: [],
       restartTimer: null,
     };
     this.sessions.set(id, internal);
@@ -269,6 +294,8 @@ export class PreviewManager {
             this.killGroup(internal.proc.pid, "SIGKILL");
           }
         }
+        await Promise.all(internal.pumpPromises);
+        this.flushLog(internal);
         internal.session.status = "crashed";
         internal.session.pid = null;
         internal.proc = null;
@@ -306,6 +333,8 @@ export class PreviewManager {
       clearTimeout(internal.restartTimer);
       internal.restartTimer = null;
     }
+    await Promise.all(internal.pumpPromises);
+    this.flushLog(internal);
     internal.session.status = "stopped";
     internal.session.pid = null;
     internal.proc = null;
@@ -429,6 +458,8 @@ export class PreviewManager {
       const envPath = join(internal.session.worktree, ".ekatools", ".env.local");
       if (existsSync(envPath)) {
         const parsed = this.parseEnvFile(envPath);
+        internal.secrets = collectPreviewEnvSecrets(parsed);
+        internal.logRedactor = createStreamRedactor(internal.secrets);
         for (const [key, value] of Object.entries(parsed)) {
           if (key === "PATH" || key === "HOME") continue;
           env[key] = value;
@@ -447,8 +478,10 @@ export class PreviewManager {
     internal.session.pid = proc.pid;
     internal.session.status = "starting";
     this.appendLog(internal, `[preview] spawned pid=${proc.pid} command=${command.join(" ")}\n`);
-    void this.pumpStream(proc.stdout, internal);
-    void this.pumpStream(proc.stderr, internal);
+    internal.pumpPromises = [
+      this.pumpStream(proc.stdout, internal),
+      this.pumpStream(proc.stderr, internal),
+    ];
     void this.superviseExit(internal);
   }
 
@@ -456,6 +489,8 @@ export class PreviewManager {
     const proc = internal.proc;
     if (proc === null) return;
     const exitCode = await proc.exited;
+    await Promise.all(internal.pumpPromises);
+    this.flushLog(internal);
     if (internal.stopping) return;
     internal.exitCode = exitCode ?? -1;
     internal.signal = null;
@@ -589,6 +624,15 @@ export class PreviewManager {
   }
 
   private appendLog(internal: InternalSession, text: string): void {
+    this.writeLog(internal, internal.logRedactor.push(text));
+  }
+
+  private flushLog(internal: InternalSession): void {
+    this.writeLog(internal, internal.logRedactor.flush());
+  }
+
+  private writeLog(internal: InternalSession, text: string): void {
+    if (text.length === 0) return;
     try {
       if (existsSync(internal.session.logPath)) {
         const size = statSync(internal.session.logPath).size;

@@ -53,44 +53,41 @@ export function resolveInsideWorktree(worktree: string, relPath: string): string
       details: { path: "<redacted>" },
     });
   }
-  if (existsSync(target)) {
-    const realTarget = realpathSync(target);
-    let realRoot: string;
+  let realRoot: string;
+  try {
+    realRoot = realpathSync(root);
+  } catch {
+    realRoot = root;
+  }
+  const parts = rel.split("/").filter((part) => part.length > 0 && part !== ".");
+  let cursor = root;
+  for (const part of parts) {
+    cursor = resolve(cursor, part);
+    let stats: ReturnType<typeof lstatSync>;
     try {
-      realRoot = realpathSync(root);
-    } catch {
-      realRoot = root;
+      stats = lstatSync(cursor);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") break;
+      throw new EkaError("POLICY_DENIED", "Path cannot be resolved inside the worktree", {
+        details: { path: "<redacted>" },
+      });
     }
-    const realRel = relative(realRoot, realTarget);
+    if (!stats.isSymbolicLink()) continue;
+    let realCursor: string;
+    try {
+      realCursor = realpathSync(cursor);
+    } catch {
+      throw new EkaError("POLICY_DENIED", "Path escapes the worktree through a dangling symlink", {
+        details: { path: "<redacted>" },
+      });
+    }
+    const realRel = relative(realRoot, realCursor);
     if (realRel.startsWith("..") || realRel.startsWith("/")) {
       throw new EkaError("POLICY_DENIED", "Path escapes the worktree through a symlink", {
         details: { path: "<redacted>" },
       });
     }
-  } else {
-    let ancestor = target;
-    const rootReal = (() => {
-      try {
-        return realpathSync(root);
-      } catch {
-        return root;
-      }
-    })();
-    while (ancestor !== root) {
-      const parent = resolve(ancestor, "..");
-      if (parent === ancestor) break;
-      if (existsSync(parent)) {
-        const realParent = realpathSync(parent);
-        const realRel = relative(rootReal, realParent);
-        if (realRel.startsWith("..") || realRel.startsWith("/")) {
-          throw new EkaError("POLICY_DENIED", "Path escapes the worktree through a symlink", {
-            details: { path: "<redacted>" },
-          });
-        }
-        break;
-      }
-      ancestor = parent;
-    }
+    cursor = realCursor;
   }
   return target;
 }
@@ -175,6 +172,36 @@ export function matchesGlob(path: string, glob: string | undefined): boolean {
   return new RegExp(`(^|/)${escaped}$`).test(path);
 }
 
+async function readStreamCapped(
+  stream: ReadableStream<Uint8Array>,
+  limit: number,
+): Promise<Buffer> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let kept = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value === undefined || value.length === 0 || kept >= limit) continue;
+      const remaining = limit - kept;
+      const slice = value.length <= remaining ? value : value.subarray(0, remaining);
+      chunks.push(slice);
+      kept += slice.length;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(
+    chunks.map((chunk) => Buffer.from(chunk)),
+    kept,
+  );
+}
+
+function quoteShellArgument(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
 export function spawnCommand(opts: {
   command: string;
   cwd: string;
@@ -203,8 +230,8 @@ export function spawnCommand(opts: {
           // process group may have already exited
         }
       };
-      const stdoutPromise = new Response(proc.stdout).text();
-      const stderrPromise = new Response(proc.stderr).text();
+      const stdoutPromise = readStreamCapped(proc.stdout, COMMAND_OUTPUT_CAP_BYTES);
+      const stderrPromise = readStreamCapped(proc.stderr, COMMAND_OUTPUT_CAP_BYTES);
       const exitPromise = proc.exited;
       let timedOut = false;
       const timer = setTimeout(() => {
@@ -224,11 +251,13 @@ export function spawnCommand(opts: {
         opts.signal?.removeEventListener("abort", onAbort);
       });
       void (async () => {
-        const [stdout, stderr, exitCode] = await Promise.all([
+        const [stdoutBuffer, stderrBuffer, exitCode] = await Promise.all([
           stdoutPromise,
           stderrPromise,
           exitPromise,
         ]);
+        const stdout = stdoutBuffer.toString("utf8");
+        const stderr = stderrBuffer.toString("utf8");
         resolvePromise({
           ok: exitCode === 0 && !timedOut,
           summary: opts.signal?.aborted
@@ -530,7 +559,10 @@ export function createAgentTools(opts: {
           "No test command detected: no package.json test script and no test config",
         );
       }
-      const command = input.filter ? `${detected} ${input.filter}` : detected;
+      if (input.filter?.includes("\0")) {
+        return toolError("Invalid test filter");
+      }
+      const command = input.filter ? `${detected} ${quoteShellArgument(input.filter)}` : detected;
       return runShellCommand(command, worktree, TESTS_TIMEOUT_SECONDS);
     },
   };

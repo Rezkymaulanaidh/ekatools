@@ -374,7 +374,10 @@ describe("PreviewManager", () => {
       `const http = require("node:http");
 const port = Number(process.env.PORT);
 const server = http.createServer((req, res) => res.end(String(process.env.SECRET_MARKER ?? "")));
-server.listen(port, "127.0.0.1", () => console.log("ready " + port));
+server.listen(port, "127.0.0.1", () => {
+  console.log("secret=" + String(process.env.SECRET_MARKER ?? "none"));
+  console.log("ready " + port);
+});
 process.on("SIGTERM", () => { server.close(() => process.exit(0)); });
 `,
     );
@@ -394,6 +397,9 @@ process.on("SIGTERM", () => { server.close(() => process.exit(0)); });
       const optedBody = await (await fetch(`http://127.0.0.1:${optedIn.port}/`)).text();
       expect(optedBody).toBe("leaked");
       await mgr.stop(optedIn.id);
+      const devLog = readFileSync(join(root, ".ekatools", "previews", "T-env", "dev.log"), "utf8");
+      expect(devLog).not.toContain("leaked");
+      expect(devLog).toContain("[redacted]");
     } finally {
       await mgr.dispose();
     }

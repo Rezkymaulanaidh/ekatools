@@ -1,10 +1,11 @@
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import {
   type ChatToolRuntimeContext,
   type ChatTurnAuditEvent,
   createLlmClient,
   getProjectById,
   type LlmChatClient,
+  readEnvFile,
   readProjectConfig,
   recordAuditEvent,
   resolveModelName,
@@ -89,7 +90,13 @@ export async function resolveChatRuntime(
     throw new EkaError("INTERNAL_ERROR", "Configured LLM client does not support streaming");
   }
 
-  const knownSecrets = collectKnownSecrets(ctx.env);
+  const envFileValues = {
+    ...readEnvFile(join(rootPath, ".ekatools", ".env.local")),
+    ...readEnvFile(join(ctx.homeDir, ".config", "ekatools", ".env")),
+  };
+  const knownSecrets = [
+    ...new Set([...collectKnownSecrets(ctx.env), ...collectKnownSecrets(envFileValues)]),
+  ];
   const toolContext: ChatToolRuntimeContext = {
     projectRoot: session.projectId !== null ? rootPath : null,
     homeDir: ctx.homeDir,

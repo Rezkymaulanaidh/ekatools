@@ -122,6 +122,73 @@ export function redactDeployLog(text: string, secrets: readonly string[]): strin
   return redacted;
 }
 
+export interface StreamRedactor {
+  push(chunk: string): string;
+  flush(): string;
+}
+
+/**
+ * Incrementally redact known secrets across chunk boundaries. A suffix that
+ * could be the start of a secret is retained until the next chunk or flush.
+ */
+export function createStreamRedactor(secrets: readonly string[]): StreamRedactor {
+  const values = sortedSecrets(secrets);
+  let pending = "";
+
+  const consume = (final: boolean): string => {
+    let output = "";
+    for (;;) {
+      let match: { index: number; secret: string } | null = null;
+      for (const secret of values) {
+        const index = pending.indexOf(secret);
+        if (index === -1) continue;
+        if (
+          match === null ||
+          index < match.index ||
+          (index === match.index && secret.length > match.secret.length)
+        ) {
+          match = { index, secret };
+        }
+      }
+      if (match !== null) {
+        output += `${pending.slice(0, match.index)}${REDACTED}`;
+        pending = pending.slice(match.index + match.secret.length);
+        continue;
+      }
+      if (final) {
+        output += pending;
+        pending = "";
+        return output;
+      }
+      let keep = 0;
+      for (const secret of values) {
+        const max = Math.min(pending.length, secret.length - 1);
+        for (let length = max; length > keep; length -= 1) {
+          if (pending.endsWith(secret.slice(0, length))) {
+            keep = length;
+            break;
+          }
+        }
+      }
+      if (keep < pending.length) {
+        output += pending.slice(0, pending.length - keep);
+        pending = pending.slice(pending.length - keep);
+      }
+      return output;
+    }
+  };
+
+  return {
+    push(chunk: string): string {
+      pending += chunk;
+      return consume(false);
+    },
+    flush(): string {
+      return consume(true);
+    },
+  };
+}
+
 /** True when any non-empty secret appears in the text. */
 export function containsSecret(text: string, secrets: readonly string[]): boolean {
   for (const secret of sortedSecrets(secrets)) {

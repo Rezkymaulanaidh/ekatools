@@ -1,9 +1,11 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { MANAGED_GITIGNORE_BLOCK, type PreviewDto } from "@ekatools/shared";
+import type { LlmChatClient } from "@ekatools/core";
+import { type ChatSessionDto, MANAGED_GITIGNORE_BLOCK, type PreviewDto } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppHandle } from "../src/app";
-import type { PreviewManagerLike } from "../src/routes/context";
+import { resolveChatRuntime } from "../src/chat/runtime";
+import type { PreviewManagerLike, RouteContext } from "../src/routes/context";
 import {
   cleanupDirs,
   createTestApp,
@@ -86,6 +88,7 @@ async function planned(opts: { packageJsonScripts?: Record<string, string> } = {
   app: AppHandle["app"];
   close: () => void;
   state: StubState;
+  projectId: string;
 }> {
   const dir = tempDir("eka-security-");
   makeIgnoredRepo(dir);
@@ -105,7 +108,7 @@ async function planned(opts: { packageJsonScripts?: Record<string, string> } = {
     init: false,
     previewManager: stubManager(state),
   });
-  return { app: testApp.app, close: testApp.close, state };
+  return { app: testApp.app, close: testApp.close, state, projectId: seeded.projectId };
 }
 
 async function startWorktree(app: AppHandle["app"]): Promise<void> {
@@ -206,5 +209,131 @@ describe("malicious package.json preview script", () => {
     } finally {
       close();
     }
+  });
+});
+
+describe("auto-detected preview command policy", () => {
+  it("requires confirmation for a dangerous auto-detected dev script without body.command", async () => {
+    const { app, close, state } = await planned({
+      packageJsonScripts: { dev: "rm -rf /" },
+    });
+    try {
+      await startWorktree(app);
+      const response = await jsonRequest(app, "/api/tasks/T-01/preview/start", {
+        method: "POST",
+        body: {},
+      });
+      expect(response.status).toBe(409);
+      const error = await readError(response);
+      expect(error.error.code).toBe("CONFIRMATION_REQUIRED");
+      expect(error.error.message).toContain("npm run dev");
+      expect(state.started).toHaveLength(0);
+
+      const confirmed = await jsonRequest(app, "/api/tasks/T-01/preview/start", {
+        method: "POST",
+        body: { confirmCommand: true },
+      });
+      expect(confirmed.status).toBe(201);
+      expect(state.started[0]?.command).toBeUndefined();
+    } finally {
+      close();
+    }
+  });
+
+  it("requires confirmation when a lifecycle pre/post script is dangerous", async () => {
+    const { app, close, state } = await planned({
+      packageJsonScripts: { dev: "vite", predev: "rm -rf /" },
+    });
+    try {
+      await startWorktree(app);
+      const response = await jsonRequest(app, "/api/tasks/T-01/preview/start", {
+        method: "POST",
+        body: { command: ["npm", "--silent", "run", "dev"] },
+      });
+      expect(response.status).toBe(409);
+      expect((await readError(response)).error.code).toBe("CONFIRMATION_REQUIRED");
+      expect(state.started).toHaveLength(0);
+    } finally {
+      close();
+    }
+  });
+
+  it("allows safe lifecycle scripts", async () => {
+    const { app, close, state } = await planned({
+      packageJsonScripts: { dev: "vite", predev: "echo pre", postdev: "echo post" },
+    });
+    try {
+      await startWorktree(app);
+      const response = await jsonRequest(app, "/api/tasks/T-01/preview/start", {
+        method: "POST",
+        body: { command: ["npm", "run", "dev"] },
+      });
+      expect(response.status).toBe(201);
+      expect(state.started[0]?.command).toEqual(["npm", "run", "dev"]);
+    } finally {
+      close();
+    }
+  });
+
+  it("validates auto-detected commands on the project preview route too", async () => {
+    const { app, close, state, projectId } = await planned({
+      packageJsonScripts: { dev: "rm -rf /" },
+    });
+    try {
+      const response = await jsonRequest(app, `/api/projects/${projectId}/preview/start`, {
+        method: "POST",
+        body: {},
+      });
+      expect(response.status).toBe(409);
+      const error = await readError(response);
+      expect(error.error.code).toBe("CONFIRMATION_REQUIRED");
+      expect(error.error.message).toContain("npm run dev");
+      expect(state.started).toHaveLength(0);
+    } finally {
+      close();
+    }
+  });
+});
+
+describe("chat runtime env-file secret collection", () => {
+  it("redacts sensitive values from process env and both env files", async () => {
+    const root = tempDir("eka-runtime-root-");
+    const home = tempDir("eka-runtime-home-");
+    mkdirSync(join(root, ".ekatools"), { recursive: true });
+    mkdirSync(join(home, ".config", "ekatools"), { recursive: true });
+    writeFileSync(
+      join(root, ".ekatools", ".env.local"),
+      "PROJECT_API_TOKEN=project-secret-123456\nPUBLIC_FLAG=not-secret-visible\nSHORT_PASSWORD=short\n",
+    );
+    writeFileSync(
+      join(home, ".config", "ekatools", ".env"),
+      "HOME_SECRET_PASSWORD=home-secret-123456\n",
+    );
+    const fakeLlm: LlmChatClient = {
+      generateText: async () => ({ text: "" }),
+      streamChat: async function* () {
+        yield { type: "done", text: "" };
+      },
+    } as unknown as LlmChatClient;
+    const ctx = {
+      db: {} as never,
+      projectRoot: root,
+      homeDir: home,
+      env: {
+        EKA_MODEL: "openai/gpt-4.1",
+        SERVICE_API_KEY: "env-secret-123456",
+        PUBLIC_VALUE: "visible-value",
+      },
+      llmFactory: () => fakeLlm,
+    } as unknown as RouteContext;
+    const session = { id: "ses_secret_test", projectId: null } as unknown as ChatSessionDto;
+
+    const runtime = await resolveChatRuntime(ctx, session);
+    expect(runtime.toolContext.knownSecrets).toContain("env-secret-123456");
+    expect(runtime.toolContext.knownSecrets).toContain("project-secret-123456");
+    expect(runtime.toolContext.knownSecrets).toContain("home-secret-123456");
+    expect(runtime.toolContext.knownSecrets).not.toContain("not-secret-visible");
+    expect(runtime.toolContext.knownSecrets).not.toContain("visible-value");
+    expect(runtime.toolContext.knownSecrets).not.toContain("short");
   });
 });

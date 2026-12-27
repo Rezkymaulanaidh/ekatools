@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scanForSecrets } from "../../src/export/secret-scan";
+import { redactSecrets, scanForSecrets } from "../../src/export/secret-scan";
 
 describe("scanForSecrets", () => {
   it("detects each secret pattern", () => {
@@ -25,6 +25,18 @@ describe("scanForSecrets", () => {
 
   it("returns no findings for clean text", () => {
     expect(scanForSecrets("This is a clean document about invoices.")).toEqual([]);
+  });
+
+  it("redacts the entire PEM private key body and truncated keys", () => {
+    const block =
+      "before\n-----BEGIN PRIVATE KEY-----\nBODYBODYSECRET\n-----END PRIVATE KEY-----\nafter";
+    const redacted = redactSecrets(block);
+    expect(redacted).not.toContain("BODYBODYSECRET");
+    expect(redacted).toBe("before\n[redacted]\nafter");
+
+    const truncated = "pre\n-----BEGIN RSA PRIVATE KEY-----\nPARTIALSECRET";
+    expect(redactSecrets(truncated)).not.toContain("PARTIALSECRET");
+    expect(redactSecrets(truncated)).toBe("pre\n[redacted]");
   });
 
   it("dedupes repeated findings", () => {

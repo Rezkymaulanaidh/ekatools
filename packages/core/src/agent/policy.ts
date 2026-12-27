@@ -45,12 +45,62 @@ const CONFIRMATION_BUILTIN: ReadonlyArray<{ pattern: RegExp; reason: string }> =
   { pattern: /git\s+reset\s+--hard/, reason: "git reset --hard requires confirmation" },
 ];
 
+function normalizeShellCommand(command: string): string {
+  let normalized = "";
+  let quote: "'" | '"' | null = null;
+  for (let index = 0; index < command.length; index += 1) {
+    const character = command[index] ?? "";
+    if (quote === "'") {
+      if (character === "'") quote = null;
+      else normalized += character;
+      continue;
+    }
+    if (quote === '"') {
+      if (character === '"') {
+        quote = null;
+        continue;
+      }
+      if (
+        character === "\\" &&
+        index + 1 < command.length &&
+        '"\\$`'.includes(command[index + 1] ?? "")
+      ) {
+        index += 1;
+        normalized += command[index] ?? "";
+        continue;
+      }
+      normalized += character;
+      continue;
+    }
+    if (character === "'" || character === '"') {
+      quote = character;
+      continue;
+    }
+    if (character === "\\" && index + 1 < command.length) {
+      index += 1;
+      normalized += command[index] ?? "";
+      continue;
+    }
+    normalized += character;
+  }
+  return normalized.replace(/\s+/g, " ").trim();
+}
+
 function wildcardToRegExp(pattern: string): RegExp {
   const escaped = pattern
     .replace(/[.+^${}()|[\]\\]/g, "\\$&")
     .replace(/\*/g, "[^\\s]*")
     .replace(/\|/g, "\\|");
   return new RegExp(`(^|\\s)${escaped}(\\s|$)`);
+}
+
+function allowlistToRegExp(pattern: string): RegExp {
+  const escaped = pattern
+    .trim()
+    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+    .replace(/\*/g, ".*")
+    .replace(/\|/g, "\\|");
+  return new RegExp(`^${escaped}(?=\\s|$)`);
 }
 
 function splitCommandSegments(command: string): string[] {
@@ -61,28 +111,29 @@ function splitCommandSegments(command: string): string[] {
 }
 
 function classifySegment(segment: string, config: PolicyConfig): PolicyDecision {
+  const normalized = normalizeShellCommand(segment);
   const denyPatterns = config.policy.deny.map(wildcardToRegExp);
-  const allowPatterns = config.policy.allow.map(wildcardToRegExp);
+  const allowPatterns = config.policy.allow.map(allowlistToRegExp);
   const confirmPatterns = config.policy.requireConfirmation.map(wildcardToRegExp);
 
   for (const { pattern, reason } of BUILTIN_DENY) {
-    if (pattern.test(segment)) return { decision: "deny", reason };
+    if (pattern.test(normalized)) return { decision: "deny", reason };
   }
   for (const pattern of denyPatterns) {
-    if (pattern.test(segment)) {
+    if (pattern.test(normalized)) {
       return { decision: "deny", reason: `Command matches deny pattern` };
     }
   }
   for (const { pattern, reason } of CONFIRMATION_BUILTIN) {
-    if (pattern.test(segment)) return { decision: "ask", reason };
+    if (pattern.test(normalized)) return { decision: "ask", reason };
   }
   for (const pattern of confirmPatterns) {
-    if (pattern.test(segment)) {
+    if (pattern.test(normalized)) {
       return { decision: "ask", reason: "Command requires user confirmation" };
     }
   }
   for (const pattern of allowPatterns) {
-    if (pattern.test(segment)) return { decision: "allow", reason: "Command is allowlisted" };
+    if (pattern.test(normalized)) return { decision: "allow", reason: "Command is allowlisted" };
   }
   const mode = config.mode ?? "standard";
   if (mode === "strict") {
@@ -123,12 +174,15 @@ export function evaluateToolCall(
   const input = (call.input ?? {}) as Record<string, unknown>;
   if (call.tool === "run_command") {
     const command = typeof input.command === "string" ? input.command : "";
+    const normalizedCommand = normalizeShellCommand(command);
     const timeout = typeof input.timeout === "number" ? input.timeout : undefined;
     if (timeout !== undefined && timeout > 300) {
       return { decision: "deny", reason: "Command timeout exceeds the 300s cap" };
     }
     for (const { pattern, reason } of BUILTIN_DENY) {
-      if (pattern.test(command)) return { decision: "deny", reason };
+      if (pattern.test(command) || pattern.test(normalizedCommand)) {
+        return { decision: "deny", reason };
+      }
     }
     for (const segment of splitCommandSegments(command)) {
       const decision = classifySegment(segment, config);

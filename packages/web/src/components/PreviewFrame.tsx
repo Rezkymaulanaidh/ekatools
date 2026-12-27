@@ -108,7 +108,8 @@ export function PreviewFrame({
               ? "Preview of base branch"
               : `Preview of task ${preview.taskId}`
           }
-          sandbox="allow-scripts allow-same-origin allow-forms"
+          sandbox="allow-scripts allow-forms"
+          referrerPolicy="no-referrer"
           className="h-[560px] rounded-sm border border-line bg-white"
           style={width !== null ? { width } : { width: "100%" }}
         />
