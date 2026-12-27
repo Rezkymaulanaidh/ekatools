@@ -3,6 +3,50 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.4.1 — 2026-12-28
+
+Security hardening prerelease addressing all 17 `ai-scan/*` code-scanning
+findings reported against `0.4.0`. No runtime dependencies changed.
+
+### Fixed
+
+- **Agent policy:** normalize shell quoting and backslashes before built-in
+  deny and confirmation matching, closing quoted-command bypasses such as
+  `s'udo'`, `"rm" -rf /`, and `curl ... | 'sh'`. Strict allowlist patterns now
+  match whole command names at argument boundaries: `bun install` allows
+  `bun install left-pad` but not `bun installer`.
+- **Agent path and command tools:** reject dangling symlinks and symlink
+  escapes at every path component for file reads and writes; cap streamed
+  `run_command` stdout/stderr at 1 MiB; shell-quote `run_tests` filters and
+  reject NUL bytes.
+- **Agent loop secret redaction:** recursively redact known secrets from tool
+  inputs, outputs, observations, file-hint contents, finish summaries,
+  persisted tool calls, and dedupe keys.
+- **Chat boundaries and secrets:** collect known secrets from the process
+  environment, project `.ekatools/.env.local`, and user
+  `~/.config/ekatools/.env`; resolve chat file and command-cwd scope with real
+  paths so symlinks cannot escape the project.
+- **Exports:** redact full PEM private-key blocks through `END` or EOF; reject
+  output paths that traverse symlinks outside the project root.
+- **Deploy and preview logs:** add streaming secret redaction across chunk
+  boundaries for deploy and preview logs, flushing before failure reporting,
+  log parsing, URL checks, and process stop.
+- **Preview authorization and proxy isolation:** validate auto-detected or
+  stored preview commands and `pre`/`post` lifecycle scripts from
+  `package.json`, including flags before `run`, and require confirmation for
+  dangerous commands. Strip the studio `token` query parameter,
+  `eka_session`/`eka_csrf` cookies, and `X-EKA-CSRF` header before forwarding
+  HTTP or WebSocket traffic to the preview upstream.
+- **Preview iframe isolation:** remove `allow-same-origin` from the preview
+  iframe sandbox and set `referrerpolicy="no-referrer"`.
+- **Preview SSE stability:** ignore heartbeat enqueues after the event stream
+  closes instead of raising an unhandled error.
+
+### Changed
+
+- Version bumped to `0.4.1` and published as a prerelease; documentation
+  updated for the security release.
+
 ## 0.4.0 — 2026-12-27
 
 ### Added

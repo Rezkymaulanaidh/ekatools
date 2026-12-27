@@ -1,9 +1,43 @@
-# Release checklist (0.4.0 released as prerelease; 0.3.1 prerelease history)
+# Release checklist (0.4.1 prerelease; 0.4.0 and 0.3.1 prerelease history)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
+
+**Status (2026-12-28):** `0.4.1` is a security hardening prerelease addressing
+all 17 `ai-scan/*` code-scanning findings reported against `0.4.0`. Automated
+gates pass; the release workflow publication record is added after the tag
+push. Real-Docker, real-provider, and manual browser/install checks remain
+**PENDING** and are deferred until `v1.0` per project decision. A fresh
+on-demand AI Scan remains **PENDING** because the AI Scan UI/API has no
+trigger endpoint; the open alerts stay tied to the previous main-branch scan
+until the scan is started from the GitHub Security UI.
+
+## 0.4.1 (prerelease) — automated gates
+
+| Check | Evidence | Status |
+|---|---|---|
+| Lint (Biome) | `bun run lint` | PASS (2026-12-28, 0.4.1 prerelease): 379 files checked, 0 errors, 18 pre-existing warnings |
+| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-28, 0.4.1 prerelease) |
+| Test suite | `bun --bun vitest run --coverage`; `bun run test:e2e` | PASS (2026-12-28, 0.4.1 prerelease): 134 files passed / 1 skipped (135 total), 1239 tests passed / 2 skipped; `test:e2e` 1 file / 1 test. Coverage: lines 90.50%, statements 88.07%, functions 88.02%, branches 73.95%. Default run needs no Docker, network, or live providers |
+| Build (web + binary) | `bun run build` | PASS (2026-12-28, 0.4.1 prerelease): local `dist/eka` 160.35 MB with embedded web UI (`Binary version: 0.4.1`, asset `/assets/index-Qjqs2fM7.js`, stylesheet `/assets/index-B0JP0HXx.css`) |
+| Performance budgets | `bun run bench` | PASS (2026-12-28, 0.4.1 prerelease): CLI cold start 129.8 ms <= 150 ms, server healthy 88.7 ms <= 800 ms, event throughput 832 events/s >= 500, idle RSS 74 MB <= 120 MB (advisory) |
+| Installer script | `bash -n install.sh scripts/smoke-binary.sh`; `scripts/install.test.ts` in full suite | PASS for shell syntax and offline installer tests; live install of 0.4.1 **PENDING** (deferred to `v1.0`) |
+| Embedded web UI | `./dist/eka --version`; `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-28, 0.4.1 prerelease): local standalone binary reports `0.4.1` and serves `/` plus `/assets/index-Qjqs2fM7.js` from embedded `packages/web/dist` |
+| Release binaries | `.github/workflows/release.yml` (tag push `v0.4.1`) | **PENDING** until tag push; updated with workflow run id, asset count, and release URL after publication |
+| Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-28, 0.4.1 prerelease): 43 commands in 15 files |
+| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2026-12-28): all `0.4.1` |
+| Security regression coverage (17 `ai-scan/*` findings) | `bun --bun vitest run packages/core/test/security packages/core/test/agent packages/core/test/chat packages/core/test/export packages/core/test/deploy packages/core/test/preview packages/server/test/security.test.ts packages/server/test/preview-proxy.test.ts packages/web/test/preview.test.ts` (included in full run) | PASS at test level (2026-12-28, 0.4.1 prerelease): quoted-command policy bypass + anchored allowlist, dangling-symlink/realpath jails, bounded command output, quoted test filter, loop/chat/export/deploy/preview secret redaction, preview command/lifecycle authorization, proxy credential stripping, iframe sandbox, and SSE heartbeat close handling |
+| AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING**: AI Scan has no REST/CLI trigger and runs only via the GitHub UI; alerts remain open against the old main scan until manually triggered |
+
+## 0.4.1 (prerelease) — manual and live-provider checks
+
+| Check | Evidence | Status |
+|---|---|---|
+| Real-Docker sandbox run | Optional `EKA_DOCKER_TESTS=1` integration test | **PENDING** (deferred to `v1.0`) |
+| Live provider build + live deploy/rollback + real-project upgrade | Manual run with provider keys | **PENDING** (deferred to `v1.0`) |
+| Manual browser walkthrough, macOS install, and live `install.sh` | Manual run | **PENDING** (deferred to `v1.0`) |
 
 **Status (2026-12-27):** `0.4.0` was published as a **prerelease** on
 2026-12-27 at https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.0

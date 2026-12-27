@@ -16,7 +16,7 @@ calls are the model and deploy providers you configure with your own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.4.0` beta (prerelease): built-in agent
+The full loop is implemented in the `0.4.1` beta (prerelease): built-in agent
 and external adapters, per-hunk approval, optional GitHub pull requests,
 loopback-only studio UI, previews, opt-in desktop notifications, deploys to
 Vercel, Netlify, and Cloudflare Pages with provider API rollback, a floating web
@@ -25,7 +25,9 @@ project switching and safe workspace removal, **continuous mode** (durable
 server-side queue, pause/resume/stop, restart recovery, and guarded opt-in
 auto-approval), and an opt-in **Docker sandbox** for task commands and external
 adapters. See [docs/continuous.md](docs/continuous.md) and
-[docs/sandbox.md](docs/sandbox.md).
+[docs/sandbox.md](docs/sandbox.md). `0.4.1` is a security hardening release for
+agent policy, path boundaries, secret redaction, preview proxy isolation, and
+preview authorization.
 
 ## Why ekatools
 
@@ -141,7 +143,7 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 
 In an interactive terminal it asks which channel to use:
 
-1. **Pre-release** (default) — newest published beta, currently `v0.4.0`.
+1. **Pre-release** (default) — newest published beta, currently `v0.4.1`.
 2. **Release** — newest stable release; gives a clear error until one exists.
 
 For scripts, pick a channel explicitly. The same script handles install,
@@ -151,7 +153,7 @@ update/upgrade, and downgrade:
 # Install (defaults to pre-release when stdin is not interactive)
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel pre-release
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel release
-curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.4.0
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.4.1
 
 # Update or upgrade (alias) to the latest build on a channel
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
@@ -179,13 +181,13 @@ bash install.sh update --channel pre-release
 ### Download a prebuilt release binary manually
 
 No Bun install is needed for the standalone binary either. Grab the build for
-your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.0)
-(0.4.0 is a prerelease, so `/releases/latest` will 404), verify it against
+your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.1)
+(0.4.1 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.0/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.0/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.1/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.1/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -275,9 +277,9 @@ Releases are tag-driven and automatic:
 
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
-# 2. Commit, then tag and push (example: next version v0.4.1)
-git tag v0.4.1
-git push origin v0.4.1
+# 2. Commit, then tag and push (example: next version v0.4.2)
+git tag v0.4.2
+git push origin v0.4.2
 ```
 
 The tag must equal `v` plus the root `package.json` version. `0.x` tags are
@@ -357,7 +359,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for what comes after `0.4.0`. The product plan lives
+[ROADMAP.md](ROADMAP.md) for what comes after `0.4.1`. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation

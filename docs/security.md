@@ -61,6 +61,9 @@ worktree before execution:
 - `..` traversal is rejected,
 - symlinks that resolve outside the worktree are rejected (both for existing
   targets and for not-yet-existing files under a symlinked directory),
+- dangling symlinks are rejected by path-component checks,
+- chat tool scope uses real paths, so reads, writes, and command `cwd` through
+  symlinks cannot escape the project boundary,
 - NUL bytes are rejected.
 
 Denials are logged as `tool.denied` events with the reason, so the audit trail
@@ -73,8 +76,17 @@ shows every blocked attempt.
   pattern matches (`sk-…`, `Bearer …`, `ghp_…`, private key headers) become
   `[redacted]`.
 - **Known-secret matching.** `redactSecrets` accepts a list of known secret
-  values; the export path collects provider API keys and env vars whose names
-  end in `API_KEY`, `TOKEN`, `SECRET`, or `PASSWORD`.
+  values. The export path collects provider API keys and env vars whose names
+  end in `API_KEY`, `TOKEN`, `SECRET`, or `PASSWORD`. The agent loop redacts
+  known values from tool inputs and outputs, file hints, finish summaries,
+  persisted tool calls, and dedupe keys. Chat runtime secret collection merges
+  the process environment with values from project `.ekatools/.env.local` and
+  user `~/.config/ekatools/.env`.
+- **Full PEM redaction and streaming redaction.** PEM private-key blocks are
+  redacted through their `END` marker (or EOF if truncated). Deploy and preview
+  logs use streaming redaction that catches secrets split across output chunks
+  and flushes retained tails before failure reporting, log parsing, URL checks,
+  and process stop.
 - **Export blocking.** `exportPlan` scans every planned output file before
   writing. Any finding aborts the export (`POLICY_SECRET_DETECTED`) and no
   file is written; there is no redact-and-continue for exports.
@@ -118,8 +130,12 @@ ekatools never pulls images automatically; the configured image must already exi
   (`127.0.0.1`, `localhost`, `[::1]`) are refused with 403, even with a valid
   token.
 - **Preview proxy.** `/preview/<id>/...` requires the session token via query
-  param or `eka_session` cookie; without it, 401. The proxy rewrites CSP
-  `frame-ancestors` to the studio origin and strips hop-by-hop headers.
+  param or `eka_session` cookie; without it, 401. Before forwarding HTTP or
+  WebSocket traffic upstream, the proxy strips the studio `token` query
+  parameter, `eka_session`/`eka_csrf` cookies, and `X-EKA-CSRF` header. It also
+  rewrites CSP `frame-ancestors` to the studio origin and strips hop-by-hop
+  headers. The preview iframe sandbox allows scripts and forms without
+  `allow-same-origin` and sends `referrerpolicy="no-referrer"`.
 
 ## Custom preview commands
 
@@ -131,7 +147,10 @@ script body and screened with the same policy as the agent. Dangerous
 commands (including any script body that the policy denies, such as
 `dev: "rm -rf /"`) are refused with `409 CONFIRMATION_REQUIRED` and the exact
 command is shown in the error message. The start proceeds only with
-`confirmCommand: true`.
+`confirmCommand: true`. Auto-detected and stored preview commands are checked
+the same way even when the request does not supply `command`; `pre<script>` and
+`post<script>` lifecycle bodies are also screened, including invocations with
+flags before `run`.
 
 ## Prompt injection
 
