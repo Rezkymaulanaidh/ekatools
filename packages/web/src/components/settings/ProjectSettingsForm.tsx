@@ -531,7 +531,10 @@ export function ProjectSettingsForm({
           </span>
         </label>
         <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Sandbox mode" hint="Docker runs command and adapter execution in an ephemeral container with no network by default.">
+          <Field
+            label="Sandbox mode"
+            hint="Docker runs command and adapter execution in an ephemeral container with no network by default."
+          >
             <select
               className="eka-select"
               value={draft.sandbox.mode}

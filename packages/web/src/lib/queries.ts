@@ -174,9 +174,7 @@ export function useContinuousStatus(projectId: string | null | undefined) {
   return useQuery({
     queryKey: ["continuous", id],
     queryFn: () =>
-      apiFetch<ContinuousActionResponse>(
-        `/projects/${encodeURIComponent(id)}/continuous`,
-      ),
+      apiFetch<ContinuousActionResponse>(`/projects/${encodeURIComponent(id)}/continuous`),
     enabled,
   });
 }

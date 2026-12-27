@@ -1,10 +1,10 @@
-import { ErrorBanner } from "./ErrorBanner";
 import {
   continuousStateLabel,
   continuousStopConfirmationMessage,
   describeContinuousStatus,
 } from "../lib/continuous";
 import { type ContinuousAction, useContinuousAction, useContinuousStatus } from "../lib/queries";
+import { ErrorBanner } from "./ErrorBanner";
 
 export interface ContinuousControlsProps {
   projectId: string;
@@ -81,7 +81,7 @@ export function ContinuousControls({
             Stop
           </button>
         ) : null}
-        {action.error ?? statusQuery.error ? (
+        {(action.error ?? statusQuery.error) ? (
           <ErrorBanner error={action.error ?? statusQuery.error} title="Continuous mode error" />
         ) : null}
       </div>
@@ -146,7 +146,7 @@ export function ContinuousControls({
         </div>
       ) : null}
       {action.isPending ? <p className="text-xs text-muted">Applying continuous action…</p> : null}
-      {action.error ?? statusQuery.error ? (
+      {(action.error ?? statusQuery.error) ? (
         <ErrorBanner error={action.error ?? statusQuery.error} title="Continuous mode error" />
       ) : null}
     </section>

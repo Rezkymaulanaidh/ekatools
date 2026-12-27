@@ -1,4 +1,5 @@
 import {
+  type DockerCli,
   getProjectById,
   getRunById,
   getRunExecution,
@@ -9,18 +10,17 @@ import {
   openProject,
   readProjectConfig,
   writeProjectConfig,
-  type DockerCli,
 } from "@ekatools/core";
 import type { ContinuousStatusDto, ProjectConfig, RunEvent } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppDatabase, RunStarter } from "../src/routes/context";
 import {
+  authHeaders,
   cleanupDirs,
   createTestApp,
   jsonRequest,
   readError,
   seedPlan,
-  authHeaders,
   TEST_TOKEN,
 } from "./helpers";
 
@@ -109,10 +109,7 @@ function makeGatedStarter(opts: GatedStarterOptions = {}): GatedStarter {
   };
 }
 
-async function waitFor(
-  check: () => boolean | Promise<boolean>,
-  timeoutMs = 2500,
-): Promise<void> {
+async function waitFor(check: () => boolean | Promise<boolean>, timeoutMs = 2500): Promise<void> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     if (await check()) return;
@@ -264,9 +261,7 @@ describe("continuous API", () => {
       schedulerIntervalMs: 60_000,
     });
     try {
-      const noAuth = await testApp.app.request(
-        `/api/projects/${seeded.projectId}/continuous`,
-      );
+      const noAuth = await testApp.app.request(`/api/projects/${seeded.projectId}/continuous`);
       expect(noAuth.status).toBe(401);
 
       const noCsrf = await testApp.app.request(
@@ -390,14 +385,10 @@ describe("continuous API", () => {
       });
       expect(syncedOn).toBe(true);
 
-      const patchRes = await jsonRequest(
-        testApp.app,
-        `/api/projects/${seeded.projectId}/config`,
-        {
-          method: "PUT",
-          body: { continuous: { autoApprove: false } },
-        },
-      );
+      const patchRes = await jsonRequest(testApp.app, `/api/projects/${seeded.projectId}/config`, {
+        method: "PUT",
+        body: { continuous: { autoApprove: false } },
+      });
       expect(patchRes.status).toBe(200);
       const patched = (await patchRes.json()) as { config: ProjectConfig };
       expect(patched.config.continuous).toEqual({ enabled: true, autoApprove: false });
@@ -456,7 +447,11 @@ describe("continuous API", () => {
         body: { budgetTokens: 1000 },
       });
       expect(first.status).toBe(202);
-      const firstBody = (await first.json()) as { runId: string; status: string; eventsUrl: string };
+      const firstBody = (await first.json()) as {
+        runId: string;
+        status: string;
+        eventsUrl: string;
+      };
       expect(firstBody.status).toBe("running");
       expect(firstBody.eventsUrl).toBe(`/api/runs/${firstBody.runId}/events`);
 
@@ -473,14 +468,16 @@ describe("continuous API", () => {
         body: { budgetTokens: 1234 },
       });
       expect(third.status).toBe(202);
-      const thirdBody = (await third.json()) as { runId: string; status: string; eventsUrl: string };
+      const thirdBody = (await third.json()) as {
+        runId: string;
+        status: string;
+        eventsUrl: string;
+      };
       expect(thirdBody.status).toBe("queued");
       expect(thirdBody.eventsUrl).toBe(`/api/runs/${thirdBody.runId}/events`);
       expect(gated.calls).toHaveLength(2);
 
-      const queuedRun = await withDb(seeded.dir, (db) =>
-        getRunExecution(db, thirdBody.runId),
-      );
+      const queuedRun = await withDb(seeded.dir, (db) => getRunExecution(db, thirdBody.runId));
       expect(queuedRun).toMatchObject({
         status: "queued",
         queueSource: "manual",
@@ -504,16 +501,13 @@ describe("continuous API", () => {
       expect(thirdCall?.taskId).toBe("T-03");
       expect(thirdCall?.budgetTokens).toBe(1234);
 
-      const terminalRuns = await withDb(seeded.dir, (db) =>
-        listRunsByTask(db, "T-01"),
-      );
+      const terminalRuns = await withDb(seeded.dir, (db) => listRunsByTask(db, "T-01"));
       expect(terminalRuns.find((run) => run.id === firstBody.runId)?.status).toBe("succeeded");
 
-      const cancelTerminal = await jsonRequest(
-        testApp.app,
-        `/api/runs/${firstBody.runId}/cancel`,
-        { method: "POST", body: {} },
-      );
+      const cancelTerminal = await jsonRequest(testApp.app, `/api/runs/${firstBody.runId}/cancel`, {
+        method: "POST",
+        body: {},
+      });
       expect(cancelTerminal.status).toBe(409);
       expect((await readError(cancelTerminal)).error.code).toBe("CONFLICT_TASK_NOT_REVIEWABLE");
     } finally {
@@ -573,9 +567,10 @@ describe("continuous API", () => {
       const queuedEvents = await withDb(seeded.dir, (db) => listRunEvents(db, queued));
       expect(queuedEvents.length).toBe(1);
       expect(queuedEvents[0]?.event.type).toBe("run.cancelled");
-      expect((queuedEvents[0]?.event as Extract<RunEvent, { type: "run.cancelled" }>).reason).toBe(
-        "user",
-      );
+      const cancelledEvent = queuedEvents[0]?.event as
+        | Extract<RunEvent, { type: "run.cancelled" }>
+        | undefined;
+      expect(cancelledEvent?.reason).toBe("user");
       expect(gated.calls.some((call) => call.runId === queued)).toBe(false);
 
       const audits = await withDb(seeded.dir, (db) => listAuditEvents(db, seeded.projectId));

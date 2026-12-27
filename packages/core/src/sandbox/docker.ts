@@ -171,14 +171,10 @@ export async function assertSandboxReady(
     exists = false;
   }
   if (!exists) {
-    throw new EkaError(
-      "SANDBOX_UNAVAILABLE",
-      `Docker image "${image}" is not available locally`,
-      {
-        details: { reason: "image_missing", image },
-        remediation: `Build or pull the image manually (for example \`docker pull ${image}\`), then retry; ekatools never pulls images automatically.`,
-      },
-    );
+    throw new EkaError("SANDBOX_UNAVAILABLE", `Docker image "${image}" is not available locally`, {
+      details: { reason: "image_missing", image },
+      remediation: `Build or pull the image manually (for example \`docker pull ${image}\`), then retry; ekatools never pulls images automatically.`,
+    });
   }
 }
 
@@ -230,10 +226,7 @@ export function buildDockerRunArgs(input: BuildDockerRunArgsInput): string[] {
     "--mount",
     `type=bind,source=${input.worktree},target=${input.worktree}`,
   ];
-  if (
-    input.gitCommonDir &&
-    input.gitCommonDir !== input.gitDir
-  ) {
+  if (input.gitCommonDir && input.gitCommonDir !== input.gitDir) {
     args.push(
       "--mount",
       `type=bind,source=${input.gitCommonDir},target=${input.gitCommonDir},readonly`,
@@ -304,7 +297,8 @@ export function createDockerProcessExecutor(input: DockerProcessExecutorInput): 
       argv: spec.argv,
     });
     const spawnDocker =
-      input.spawnProcess ?? ((dockerSpec: ProcessSpec) => createHostProcessExecutor().spawn(dockerSpec));
+      input.spawnProcess ??
+      ((dockerSpec: ProcessSpec) => createHostProcessExecutor().spawn(dockerSpec));
     const raw = spawnDocker({
       argv: ["docker", ...args],
       cwd: spec.cwd,

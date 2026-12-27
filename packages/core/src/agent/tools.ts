@@ -10,8 +10,8 @@ import {
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { EkaError } from "@ekatools/shared";
 import { redactSecrets } from "../export/secret-scan";
-import { runGit } from "../workspace/git";
 import type { CommandRunner } from "../sandbox/command-runner";
+import { runGit } from "../workspace/git";
 import type { AgentTool, AgentToolResult } from "./runner";
 
 export type { AgentToolResult } from "./runner";
@@ -515,11 +515,7 @@ export function createAgentTools(opts: {
         if (!existsSync(cwd)) return toolError(`cwd not found: ${input.cwd}`);
       }
       const requested = input.timeout ?? 120;
-      return runShellCommand(
-        input.command,
-        cwd,
-        Math.min(requested, COMMAND_TIMEOUT_MAX_SECONDS),
-      );
+      return runShellCommand(input.command, cwd, Math.min(requested, COMMAND_TIMEOUT_MAX_SECONDS));
     },
   };
 

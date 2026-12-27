@@ -171,15 +171,9 @@ export class ContinuousScheduler {
       paused,
       autoApprove: config.continuous.autoApprove,
       maxConcurrentRuns: this.maxConcurrentRuns,
-      activeRunIds: runningRuns
-        .filter((run) => taskIds.has(run.taskId))
-        .map((run) => run.id),
-      queuedRunIds: queuedRuns
-        .filter((run) => taskIds.has(run.taskId))
-        .map((run) => run.id),
-      readyTaskIds: tasks
-        .filter((task) => task.status === "ready")
-        .map((task) => task.id),
+      activeRunIds: runningRuns.filter((run) => taskIds.has(run.taskId)).map((run) => run.id),
+      queuedRunIds: queuedRuns.filter((run) => taskIds.has(run.taskId)).map((run) => run.id),
+      readyTaskIds: tasks.filter((task) => task.status === "ready").map((task) => task.id),
     };
   }
 

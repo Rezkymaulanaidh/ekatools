@@ -95,9 +95,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.schedulerIntervalMs !== undefined
       ? { schedulerIntervalMs: opts.schedulerIntervalMs }
       : {}),
-    ...(opts.maxConcurrentRuns !== undefined
-      ? { maxConcurrentRuns: opts.maxConcurrentRuns }
-      : {}),
+    ...(opts.maxConcurrentRuns !== undefined ? { maxConcurrentRuns: opts.maxConcurrentRuns } : {}),
     ...(opts.dockerCli ? { dockerCli: opts.dockerCli } : {}),
     ...(opts.adapterDetector ? { adapterDetector: opts.adapterDetector } : {}),
     ...(opts.previewManager ? { previewManager: opts.previewManager } : {}),

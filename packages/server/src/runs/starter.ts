@@ -122,9 +122,7 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
         const tools = createAgentTools({
           worktree,
           signal: input.signal,
-          ...(executor !== undefined
-            ? { commandRunner: createCommandRunner(executor) }
-            : {}),
+          ...(executor !== undefined ? { commandRunner: createCommandRunner(executor) } : {}),
         });
         const loopResult = await runAgentLoop({
           db: opts.db,

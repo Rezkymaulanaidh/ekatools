@@ -266,11 +266,7 @@ export function registerRunRoutes(
         };
 
         const replayPersisted = async (): Promise<void> => {
-          const persisted = await listRunEvents(
-            ctx.db,
-            runId,
-            lastSent > 0 ? lastSent : undefined,
-          );
+          const persisted = await listRunEvents(ctx.db, runId, lastSent > 0 ? lastSent : undefined);
           for (const record of persisted) send(record.event);
         };
 
@@ -316,9 +312,7 @@ export function registerRunRoutes(
 
         if (initialRun.status === "queued") {
           controller.enqueue(
-            encoder.encode(
-              `: snapshot ${JSON.stringify({ runId, status: "queued" })}\n\n`,
-            ),
+            encoder.encode(`: snapshot ${JSON.stringify({ runId, status: "queued" })}\n\n`),
           );
         }
         c.req.raw.signal?.addEventListener("abort", finish);

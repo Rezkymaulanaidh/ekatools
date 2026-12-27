@@ -1,5 +1,9 @@
 import type { RunEvent } from "@ekatools/shared";
-import { createHostProcessExecutor, type ProcessExecutor, type ProcessHandle } from "../sandbox/executor";
+import {
+  createHostProcessExecutor,
+  type ProcessExecutor,
+  type ProcessHandle,
+} from "../sandbox/executor";
 import { ADAPTER_SPECS } from "./detect";
 import { appendAgentLog, buildAdapterEnv, readStreamLines } from "./spawn";
 import type { AdapterInfo, AdapterRunInput, AdapterRunResult, AgentAdapter } from "./types";

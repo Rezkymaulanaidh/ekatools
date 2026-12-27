@@ -216,9 +216,7 @@ function makeScheduler(
     ctx: fix.ctx,
     registry,
     intervalMs: opts.intervalMs ?? 60_000,
-    ...(opts.maxConcurrentRuns !== undefined
-      ? { maxConcurrentRuns: opts.maxConcurrentRuns }
-      : {}),
+    ...(opts.maxConcurrentRuns !== undefined ? { maxConcurrentRuns: opts.maxConcurrentRuns } : {}),
     ...(opts.dockerCli !== undefined ? { dockerCli: opts.dockerCli } : {}),
     ...(opts.onTickError !== undefined ? { onTickError: opts.onTickError } : {}),
   });
@@ -226,10 +224,7 @@ function makeScheduler(
   return { registry, scheduler };
 }
 
-async function waitFor(
-  check: () => boolean | Promise<boolean>,
-  timeoutMs = 3000,
-): Promise<void> {
+async function waitFor(check: () => boolean | Promise<boolean>, timeoutMs = 3000): Promise<void> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     if (await check()) return;
@@ -328,9 +323,7 @@ describe("ContinuousScheduler", () => {
     const toFinish = running.find((run) => run.taskId !== "T-04") ?? running[0];
     if (!toFinish) throw new Error("Missing running run");
     starter.resolve(toFinish.id);
-    await waitFor(() =>
-      starter.started.some((input) => input.taskId === queuedContinuous.taskId),
-    );
+    await waitFor(() => starter.started.some((input) => input.taskId === queuedContinuous.taskId));
   });
 
   it("stop cancels only queued continuous runs and leaves active runs running", async () => {
@@ -482,9 +475,7 @@ describe("ContinuousScheduler", () => {
     const dependent = await getTaskById(fix.handle.db, "T-02");
     expect(dependent?.status).not.toBe("backlog");
     await waitFor(async () =>
-      (await listRunsByTask(fix.handle.db, "T-02")).some(
-        (run) => run.queueSource === "continuous",
-      ),
+      (await listRunsByTask(fix.handle.db, "T-02")).some((run) => run.queueSource === "continuous"),
     );
     const audits = await listAuditEvents(fix.handle.db, fix.project.id);
     expect(audits.some((event) => event.type === "continuous.auto_approved")).toBe(true);
@@ -515,9 +506,9 @@ describe("ContinuousScheduler", () => {
     await scheduler.tick();
     await scheduler.tick();
     const audits = await listAuditEvents(fix.handle.db, fix.project.id);
-    expect(
-      audits.filter((event) => event.type === "continuous.auto_approve_skipped").length,
-    ).toBe(1);
+    expect(audits.filter((event) => event.type === "continuous.auto_approve_skipped").length).toBe(
+      1,
+    );
     expect(audits.some((event) => event.type === "continuous.auto_approved")).toBe(false);
   });
 

@@ -1,6 +1,5 @@
 import { EkaError, type SandboxConfig } from "@ekatools/shared";
 import { describe, expect, it } from "vitest";
-import type { ProcessHandle } from "../../src/sandbox/executor";
 import {
   assertSandboxReady,
   buildDockerRunArgs,
@@ -8,6 +7,7 @@ import {
   createDockerProcessExecutor,
   type DockerCli,
 } from "../../src/sandbox/docker";
+import type { ProcessHandle } from "../../src/sandbox/executor";
 
 const dockerSandbox: SandboxConfig = {
   mode: "docker",
@@ -84,9 +84,7 @@ describe("buildDockerRunArgs", () => {
     expect(joined).toContain("--security-opt no-new-privileges");
     expect(joined).toContain("--workdir /tmp/wt/packages/app");
     expect(joined).toContain("type=bind,source=/tmp/wt,target=/tmp/wt");
-    expect(joined).toContain(
-      "type=bind,source=/repo/.git,target=/repo/.git,readonly",
-    );
+    expect(joined).toContain("type=bind,source=/repo/.git,target=/repo/.git,readonly");
     expect(joined).toContain(
       "type=bind,source=/repo/.git/worktrees/T-01,target=/repo/.git/worktrees/T-01",
     );
@@ -102,12 +100,7 @@ describe("buildDockerRunArgs", () => {
     expect(joined).not.toContain("PATH=");
     expect(joined).not.toContain("docker.sock");
     expect(joined).not.toContain("--privileged");
-    expect(args.slice(-4)).toEqual([
-      "example/eka-sandbox:1",
-      "/bin/sh",
-      "-c",
-      "echo ok",
-    ]);
+    expect(args.slice(-4)).toEqual(["example/eka-sandbox:1", "/bin/sh", "-c", "echo ok"]);
   });
 
   it("uses bridge networking only when configured", () => {
@@ -172,9 +165,9 @@ describe("assertSandboxReady", () => {
 
   it("fails clearly when the image is blank", async () => {
     const docker = fakeDocker();
-    await expect(
-      assertSandboxReady({ ...dockerSandbox, image: "" }, docker),
-    ).rejects.toMatchObject({ code: "SANDBOX_UNAVAILABLE" });
+    await expect(assertSandboxReady({ ...dockerSandbox, image: "" }, docker)).rejects.toMatchObject(
+      { code: "SANDBOX_UNAVAILABLE" },
+    );
   });
 
   it("succeeds when Docker, daemon, and image are ready", async () => {

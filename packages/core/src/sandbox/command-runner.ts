@@ -1,5 +1,5 @@
 import { redactSecrets } from "../export/secret-scan";
-import type { ProcessExecutor } from "./executor";
+import type { ProcessExecutor, ProcessHandle } from "./executor";
 
 export const COMMAND_OUTPUT_CAP_BYTES = 1024 * 1024;
 export const COMMAND_TIMEOUT_MAX_SECONDS = 300;
@@ -32,9 +32,7 @@ function capBytes(text: string, limit: number): string {
 
 function readText(stream: ReadableStream<Uint8Array> | null): Promise<string> {
   if (!stream) return Promise.resolve("");
-  return new Response(stream)
-    .text()
-    .catch(() => "");
+  return new Response(stream).text().catch(() => "");
 }
 
 export function createCommandRunner(
@@ -51,7 +49,7 @@ export function createCommandRunner(
       COMMAND_TIMEOUT_MAX_SECONDS,
     );
     const timeoutMs = timeoutSeconds * 1000;
-    let handle;
+    let handle: ProcessHandle;
     try {
       handle = executor.spawn({
         argv: ["/bin/sh", "-c", input.command],

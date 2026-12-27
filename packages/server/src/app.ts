@@ -3,8 +3,8 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   createDb,
-  detectAllAdapters,
   type DockerCli,
+  detectAllAdapters,
   type LlmClientFactory,
   runMigrations,
 } from "@ekatools/core";
@@ -19,8 +19,8 @@ import { registerAdapterRoutes } from "./routes/adapters";
 import { registerArtifactRoutes } from "./routes/artifacts";
 import { registerChatRoutes } from "./routes/chat";
 import { registerConfigRoutes } from "./routes/config";
-import { registerContinuousRoutes } from "./routes/continuous";
 import type { DeployEngineLike, PreviewManagerLike, RouteContext } from "./routes/context";
+import { registerContinuousRoutes } from "./routes/continuous";
 import { registerDeploymentRoutes } from "./routes/deployments";
 import { registerExportRoutes } from "./routes/export";
 import { registerGraphRoutes } from "./routes/graph";
@@ -138,12 +138,8 @@ export function createApp(opts: AppOptions): AppHandle {
   const scheduler = new ContinuousScheduler({
     ctx: schedulerCtx,
     registry,
-    ...(opts.maxConcurrentRuns !== undefined
-      ? { maxConcurrentRuns: opts.maxConcurrentRuns }
-      : {}),
-    ...(opts.schedulerIntervalMs !== undefined
-      ? { intervalMs: opts.schedulerIntervalMs }
-      : {}),
+    ...(opts.maxConcurrentRuns !== undefined ? { maxConcurrentRuns: opts.maxConcurrentRuns } : {}),
+    ...(opts.schedulerIntervalMs !== undefined ? { intervalMs: opts.schedulerIntervalMs } : {}),
     ...(opts.dockerCli !== undefined ? { dockerCli: opts.dockerCli } : {}),
   });
   void scheduler.start();

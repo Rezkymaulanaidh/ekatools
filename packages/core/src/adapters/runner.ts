@@ -231,9 +231,7 @@ export async function runAdapter(input: RunAdapterInput): Promise<RunAdapterResu
       signal,
       onEvent: emit,
       logDir,
-      ...(input.processExecutor !== undefined
-        ? { processExecutor: input.processExecutor }
-        : {}),
+      ...(input.processExecutor !== undefined ? { processExecutor: input.processExecutor } : {}),
     });
   } catch (error) {
     return finalize(

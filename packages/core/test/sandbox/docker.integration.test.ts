@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createHostProcessExecutor, createProcessExecutor } from "../../src/sandbox/executor";
 import { createCommandRunner } from "../../src/sandbox/command-runner";
-import { makeTempDir, makeGitRepo, removeDir, runGit } from "../helpers";
+import { createHostProcessExecutor, createProcessExecutor } from "../../src/sandbox/executor";
+import { makeGitRepo, makeTempDir, removeDir, runGit } from "../helpers";
 
 describe.runIf(process.env.EKA_DOCKER_TESTS === "1")("Docker sandbox integration", () => {
   it("runs read-only container with writable worktree mount and cleans up on abort", async () => {

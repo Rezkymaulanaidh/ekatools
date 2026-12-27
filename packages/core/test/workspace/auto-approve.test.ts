@@ -2,13 +2,13 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { MANAGED_GITIGNORE_BLOCK, type TaskDto } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
+import { tryAutoApproveTaskChanges } from "../../src/continuous/auto-approve";
 import { createDb, type DbHandle } from "../../src/db/client";
 import { runMigrations } from "../../src/db/migrations";
-import { listAuditEvents } from "../../src/db/repositories/audit";
 import { listApprovalsForTask } from "../../src/db/repositories/approvals";
+import { listAuditEvents } from "../../src/db/repositories/audit";
 import { insertProject, type ProjectRow } from "../../src/db/repositories/projects";
 import { createTask, getTaskById } from "../../src/db/repositories/tasks";
-import { tryAutoApproveTaskChanges } from "../../src/continuous/auto-approve";
 import { startTaskWorktree } from "../../src/workspace/manager";
 import { runGit as gitCli, makeGitRepo, makeTempDir, removeDir } from "../helpers";
 
@@ -51,10 +51,7 @@ async function setup(repoDir: string): Promise<{ handle: DbHandle; project: Proj
   return { handle, project };
 }
 
-async function createAndStart(
-  handle: DbHandle,
-  project: ProjectRow,
-): Promise<TaskDto> {
+async function createAndStart(handle: DbHandle, project: ProjectRow): Promise<TaskDto> {
   const task = await createTask(handle.db, project.id, {
     id: "T-01",
     title: "Update docs",
@@ -148,7 +145,9 @@ describe("tryAutoApproveTaskChanges", () => {
     expect(result).toBe("skipped");
     expect(await getTaskById(handle.db, "T-01")).toMatchObject({ status: "review" });
     const events = await listAuditEvents(handle.db, project.id, "T-01");
-    expect(events.find((event) => event.type === "continuous.auto_approve_skipped")?.payload).toMatchObject({
+    expect(
+      events.find((event) => event.type === "continuous.auto_approve_skipped")?.payload,
+    ).toMatchObject({
       reason: "empty_diff",
     });
   });

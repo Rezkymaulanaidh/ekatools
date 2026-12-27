@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useProjects } from "../lib/queries";
-import { ChatWidget } from "./chat/ChatWidget";
 import { ContinuousControls } from "./ContinuousControls";
+import { ChatWidget } from "./chat/ChatWidget";
 
 export interface LayoutProps {
   children: ReactNode;

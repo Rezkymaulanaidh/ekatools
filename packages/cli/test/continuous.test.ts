@@ -75,7 +75,10 @@ async function initialized(): Promise<{ dir: string; home: string; projectId: st
   return { dir, home, projectId: init.project.id };
 }
 
-function statusFixture(projectId: string, overrides: Partial<ContinuousStatusDto> = {}): ContinuousStatusDto {
+function statusFixture(
+  projectId: string,
+  overrides: Partial<ContinuousStatusDto> = {},
+): ContinuousStatusDto {
   return {
     projectId,
     state: "running",

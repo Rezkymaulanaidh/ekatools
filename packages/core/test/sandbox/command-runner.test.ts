@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ProcessExecutor, ProcessHandle, ProcessSpec } from "../../src/sandbox/executor";
 import { createCommandRunner } from "../../src/sandbox/command-runner";
+import type { ProcessExecutor, ProcessHandle, ProcessSpec } from "../../src/sandbox/executor";
 
 function stream(text: string): ReadableStream<Uint8Array> {
   return new Response(text).body!;
