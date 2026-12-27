@@ -1,5 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   CHAT_TOOL_NAMES,
   type ChatToolName,
@@ -226,6 +234,31 @@ function isInsideRoot(root: string, target: string): boolean {
   return true;
 }
 
+/** Resolve symlinks for an existing path or its nearest existing ancestor. */
+function resolveRealPathForScope(path: string): string | null {
+  let current = resolve(path);
+  const suffix: string[] = [];
+  for (;;) {
+    try {
+      const stats = lstatSync(current);
+      if (stats.isSymbolicLink()) {
+        try {
+          return join(realpathSync(current), ...[...suffix].reverse());
+        } catch {
+          return null;
+        }
+      }
+      return join(realpathSync(current), ...[...suffix].reverse());
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return null;
+      const parent = dirname(current);
+      if (parent === current) return null;
+      suffix.push(basename(current));
+      current = parent;
+    }
+  }
+}
+
 function inputPathForTool(toolName: ChatToolName, input: Record<string, unknown>): string {
   if (toolName === "run_command") {
     return typeof input.cwd === "string" && input.cwd.length > 0 ? input.cwd : ".";
@@ -240,7 +273,10 @@ export function classifyChatToolScope(
 ): ChatToolScope {
   if (context.projectRoot === null) return "outside_project";
   const target = resolveChatPath(inputPathForTool(toolName, input), context);
-  return isInsideRoot(context.projectRoot, target) ? "inside_project" : "outside_project";
+  const realRoot = resolveRealPathForScope(context.projectRoot);
+  const realTarget = resolveRealPathForScope(target);
+  if (realRoot === null || realTarget === null) return "outside_project";
+  return isInsideRoot(realRoot, realTarget) ? "inside_project" : "outside_project";
 }
 
 export function prepareChatToolCall(

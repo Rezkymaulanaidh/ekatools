@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createFakeLlmClient, type FakeLlmClient } from "@ekatools/core";
 import type { RunEvent, TaskDto } from "@ekatools/shared";
@@ -33,6 +33,7 @@ interface SetupOpts {
   verificationCommand?: string;
   acceptance?: string[];
   signal?: AbortSignal;
+  knownSecrets?: string[];
 }
 
 async function setup(opts: SetupOpts = {}): Promise<{
@@ -92,6 +93,7 @@ function runLoop(
       requireConfirmation: ["rm -rf node_modules", "git reset --hard"],
     },
     mode: "standard",
+    knownSecrets: opts.knownSecrets ?? [],
   });
   const tools = createAgentTools({ worktree: parts.worktree });
   return runAgentLoop({
@@ -319,6 +321,29 @@ describe("runAgentLoop", () => {
     for (const row of rows) {
       expect(row.output ?? "").not.toContain("sk-abcdefghijklmnop1234");
     }
+  });
+
+  it("redacts known secrets from file hints, tool inputs, outputs, observations and finish summaries", async () => {
+    const parts = await setup();
+    const secret = "known-secret-value-123456";
+    writeFileSync(join(parts.worktree, "secret.txt"), `token ${secret} end\n`);
+    writeFileSync(join(parts.worktree, "hint.txt"), `hint contains ${secret}\n`);
+    parts.task.filesHint = ["hint.txt"];
+    const llm = createFakeLlmClient([
+      toolCall("read_file", { path: "secret.txt" }),
+      toolCall("write_file", { path: "a.txt", content: `value ${secret}` }),
+      toolCall("finish", { summary: `finished with ${secret}`, testsRun: false, risks: [] }),
+    ]);
+    const result = await runLoop(parts, llm, { knownSecrets: [secret] });
+    expect(result.status).toBe("succeeded");
+    expect(result.summary).not.toContain(secret);
+    expect(result.summary).toContain("[redacted]");
+    expect(llm.requests[0]?.prompt).not.toContain(secret);
+    expect(llm.requests[0]?.prompt).toContain("[redacted]");
+    expect(JSON.stringify(parts.events)).not.toContain(secret);
+    const rows = await parts.handle.db.selectFrom("toolCalls").selectAll().execute();
+    expect(JSON.stringify(rows)).not.toContain(secret);
+    expect(readFileSync(join(parts.worktree, "secret.txt"), "utf8")).toContain(secret);
   });
 
   it("denies ask decisions by default when no onAsk handler approves", async () => {

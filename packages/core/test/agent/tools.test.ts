@@ -63,6 +63,25 @@ describe("path jail", () => {
     }
   });
 
+  it("rejects writes through dangling or escaping symlinks", async () => {
+    const { worktree, cleanup } = setup();
+    const outside = tempDir();
+    try {
+      const victim = join(outside, "victim.txt");
+      symlinkSync(victim, join(worktree, "dangling.txt"));
+      const tools = toolsFor(worktree);
+      const result = await must(tools, "write_file").execute(
+        { path: "dangling.txt", content: "payload" },
+        { worktree },
+      );
+      expect(result.ok).toBe(false);
+      expect(existsSync(victim)).toBe(false);
+    } finally {
+      cleanup();
+      removeDir(outside);
+    }
+  });
+
   it("allows paths inside the worktree", async () => {
     const { worktree, cleanup } = setup();
     try {
@@ -350,7 +369,9 @@ describe("run_command", () => {
       const result = await must(tools, "run_command").execute({
         command: "head -c 2000000 /dev/zero | tr '\\0' 'x'",
       });
-      expect(result.output === undefined || result.output.length <= 1_048_700).toBe(true);
+      expect(result.ok).toBe(true);
+      expect((result.output ?? "").length).toBeLessThanOrEqual(1_048_576);
+      expect((result.output ?? "").length).toBeGreaterThan(1_000_000);
     } finally {
       cleanup();
     }
@@ -399,6 +420,25 @@ describe("run_tests", () => {
       const result = await must(tools, "run_tests").execute({}, { worktree });
       expect(result.ok).toBe(false);
       expect(result.summary).toMatch(/no test|detect/i);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("quotes the filter so shell metacharacters cannot execute and rejects NUL", async () => {
+    const { worktree, cleanup } = setup();
+    try {
+      const marker = join(worktree, "injected");
+      const filter = `x'; touch ${marker}; echo '`;
+      const tools = createAgentTools({ worktree, testCommand: "echo" });
+      const result = await must(tools, "run_tests").execute({ filter }, { worktree });
+      expect(result.ok).toBe(true);
+      expect(result.output).toContain(filter);
+      expect(existsSync(marker)).toBe(false);
+
+      const nul = await must(tools, "run_tests").execute({ filter: "bad\0filter" }, { worktree });
+      expect(nul.ok).toBe(false);
+      expect(nul.summary).toMatch(/Invalid test filter/i);
     } finally {
       cleanup();
     }

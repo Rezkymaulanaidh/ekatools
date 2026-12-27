@@ -43,15 +43,18 @@ describe("proxy upstream behavior", () => {
     let seen: {
       method: string;
       path: string;
+      search: string;
       headers: Record<string, string>;
       body: string;
     } | null = null;
     const upstream = Bun.serve({
       port: 0,
       async fetch(req) {
+        const upstreamUrl = new URL(req.url);
         seen = {
           method: req.method,
-          path: new URL(req.url).pathname,
+          path: upstreamUrl.pathname,
+          search: upstreamUrl.search,
           headers: Object.fromEntries(req.headers.entries()),
           body: req.body === null ? "" : await req.text(),
         };
@@ -75,9 +78,14 @@ describe("proxy upstream behavior", () => {
       },
     });
     const res = await handler(
-      new Request(`http://x/preview/pv_1/some/path?token=${TOKEN}`, {
+      new Request(`http://x/preview/pv_1/some/path?token=${TOKEN}&foo=bar`, {
         method: "POST",
-        headers: { "X-Custom": "v", "Content-Type": "text/plain" },
+        headers: {
+          "X-Custom": "v",
+          "Content-Type": "text/plain",
+          Cookie: `eka_session=${TOKEN}; eka_csrf=csrf-secret; app_sid=keep`,
+          "X-Eka-Csrf": "csrf-secret",
+        },
         body: "hello",
       }),
       FAKE_SERVER,
@@ -86,13 +94,17 @@ describe("proxy upstream behavior", () => {
     const s = seen as unknown as {
       method: string;
       path: string;
+      search: string;
       headers: Record<string, string>;
       body: string;
     };
     expect(s.method).toBe("POST");
     expect(s.path).toBe("/some/path");
+    expect(s.search).toBe("?foo=bar");
     expect(s.body).toBe("hello");
     expect(s.headers["x-custom"]).toBe("v");
+    expect(s.headers.cookie).toBe("app_sid=keep");
+    expect(s.headers["x-eka-csrf"]).toBeUndefined();
     expect(calls).toContain("pv_1");
     expect(activity).toBe(1);
     expect(res.status).toBe(201);
@@ -154,10 +166,13 @@ describe("proxy upstream behavior", () => {
     upstream.stop(true);
   });
 
-  it("forwards websocket echo through the proxy", async () => {
+  it("forwards websocket echo through the proxy without leaking the token", async () => {
+    let upstreamPath = "";
     const upstream = Bun.serve({
       port: 0,
       fetch(req, server) {
+        const url = new URL(req.url);
+        upstreamPath = `${url.pathname}${url.search}`;
         if (server.upgrade(req)) return;
         return new Response("ok");
       },
@@ -201,7 +216,9 @@ describe("proxy upstream behavior", () => {
         },
       },
     });
-    const ws = new WebSocket(`ws://127.0.0.1:${server.port}/preview/pv_1/ws?token=${TOKEN}`);
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${server.port}/preview/pv_1/ws?token=${TOKEN}&foo=bar`,
+    );
     await new Promise((r, j) => {
       ws.onopen = () => r(null);
       ws.onerror = () => j(new Error("ws failed"));
@@ -213,6 +230,7 @@ describe("proxy upstream behavior", () => {
     });
     expect(reply).toBe("echo-me");
     expect(tunneled).toBe(1);
+    expect(upstreamPath).toBe("/ws?foo=bar");
     ws.close();
     await server.stop(true);
     upstream.stop(true);

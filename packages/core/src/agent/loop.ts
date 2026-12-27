@@ -149,7 +149,20 @@ function buildContext(parts: {
   return sections.join("\n\n");
 }
 
-function readFilesHintContents(worktree: string, task: TaskDto): string {
+function redactUnknown(value: unknown, knownSecrets: string[]): unknown {
+  if (typeof value === "string") return redactSecrets(value, knownSecrets);
+  if (Array.isArray(value)) return value.map((item) => redactUnknown(item, knownSecrets));
+  if (value !== null && typeof value === "object") {
+    const redacted: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      redacted[key] = redactUnknown(entry, knownSecrets);
+    }
+    return redacted;
+  }
+  return value;
+}
+
+function readFilesHintContents(worktree: string, task: TaskDto, knownSecrets: string[]): string {
   const chunks: string[] = [];
   for (const hint of task.filesHint.slice(0, 10)) {
     let target: string;
@@ -161,7 +174,7 @@ function readFilesHintContents(worktree: string, task: TaskDto): string {
     }
     if (!existsSync(target)) continue;
     try {
-      const content = readFileSync(target, "utf8");
+      const content = redactSecrets(readFileSync(target, "utf8"), knownSecrets);
       chunks.push(`### ${hint}\n${content.slice(0, 4000)}`);
     } catch {
       // unreadable files are skipped
@@ -234,6 +247,8 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
   const runId = input.runId;
   const hardMaxSteps = Math.min(input.budget.steps, HARD_MAX_STEPS);
   const contextWindowChars = input.contextWindowChars ?? MAX_CONTEXT_CHARS_DEFAULT;
+  const knownSecrets =
+    (input.policy as AgentPolicy & { __config?: PolicyConfig }).__config?.knownSecrets ?? [];
   const observations: Observation[] = [];
   const events: RunEvent[] = [];
   let seq = 0;
@@ -323,10 +338,10 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
         runId,
         seq: toolCallSeq,
         tool: record.tool,
-        input: JSON.stringify(record.input ?? {}),
+        input: JSON.stringify(redactUnknown(record.input ?? {}, knownSecrets)),
         decision: record.decision,
         reason: record.reason ?? null,
-        output: record.output ?? null,
+        output: record.output !== undefined ? redactSecrets(record.output, knownSecrets) : null,
         exitCode: record.exitCode ?? null,
         durationMs: record.durationMs ?? null,
         createdAt: now().toISOString(),
@@ -337,7 +352,7 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
 
   const conventions = loadConventions(input.project.rootPath);
   const repoMap = buildRepoMap(input.worktree);
-  const filesHintContents = readFilesHintContents(input.worktree, input.task);
+  const filesHintContents = readFilesHintContents(input.worktree, input.task, knownSecrets);
   const reviewNotes = input.reviewNotes ?? [];
   const context = buildContext({
     task: input.task,
@@ -474,7 +489,8 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
     }
 
     for (const call of calls) {
-      emit({ type: "tool.call", tool: call.tool, input: call.input });
+      const redactedInput = redactUnknown(call.input, knownSecrets);
+      emit({ type: "tool.call", tool: call.tool, input: redactedInput });
 
       const decision = evaluateToolCall(
         input.policy as AgentPolicy & { __config?: PolicyConfig },
@@ -541,17 +557,20 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
         };
       }
       const durationMs = now().getTime() - toolStart.getTime();
-      const output = result.output ? capToolOutput(redactSecrets(result.output)) : undefined;
+      const redactedSummary = redactSecrets(result.summary, knownSecrets);
+      const output = result.output
+        ? capToolOutput(redactSecrets(result.output, knownSecrets))
+        : undefined;
       emit({
         type: "tool.result",
         tool: call.tool,
         ok: result.ok,
-        summary: result.summary,
+        summary: redactedSummary,
         ...(output !== undefined ? { output } : {}),
       });
       await persistToolCall({
         tool: call.tool,
-        input: call.input,
+        input: redactedInput,
         decision: decision.decision === "ask" ? "auto" : decision.decision,
         reason: decision.reason,
         output,
@@ -561,10 +580,10 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
       observations.push({
         step: steps,
         tool: call.tool,
-        text: `${result.ok ? "OK" : "FAIL"}: ${result.summary}${output !== undefined ? `\n${output.slice(0, 2000)}` : ""}`,
+        text: `${result.ok ? "OK" : "FAIL"}: ${redactedSummary}${output !== undefined ? `\n${output.slice(0, 2000)}` : ""}`,
       });
 
-      const callKey = `${call.tool}:${JSON.stringify(call.input)}:${result.ok}:${result.summary}`;
+      const callKey = `${call.tool}:${JSON.stringify(redactedInput)}:${result.ok}:${redactedSummary}`;
       recentKeys.push(callKey);
       if (recentKeys.length > 3) recentKeys.shift();
       if (recentKeys.length === 3 && recentKeys.every((key) => key === recentKeys[0])) {
@@ -573,7 +592,7 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
 
       if (call.tool === "finish") {
         const finishInput = call.input as { summary?: string };
-        finishSummary = finishInput.summary ?? result.summary;
+        finishSummary = redactSecrets(finishInput.summary ?? result.summary, knownSecrets);
       }
 
       if (input.signal?.aborted) {

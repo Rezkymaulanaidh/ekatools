@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defaultProjectConfig } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
@@ -124,6 +124,21 @@ describe("resolveChatPath and classifyChatToolScope", () => {
       "inside_project",
     );
     expect(classifyChatToolScope("run_command", { command: "echo ok", cwd: "~" }, ctx)).toBe(
+      "outside_project",
+    );
+  });
+
+  it("uses real paths so symlinks cannot widen the project scope", () => {
+    const root = tempDir();
+    const outside = tempDir();
+    writeFileSync(join(outside, "secret.txt"), "secret");
+    symlinkSync(outside, join(root, "escape-dir"));
+    symlinkSync(join(root, "missing.txt"), join(root, "dangling.txt"));
+    const ctx = { projectRoot: root, homeDir: root };
+    expect(classifyChatToolScope("read_file", { path: "escape-dir/secret.txt" }, ctx)).toBe(
+      "outside_project",
+    );
+    expect(classifyChatToolScope("read_file", { path: "dangling.txt" }, ctx)).toBe(
       "outside_project",
     );
   });

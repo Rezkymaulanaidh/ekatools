@@ -144,6 +144,63 @@ echo "https://should-not-happen.vercel.app"
     expect(log.toLowerCase()).toContain("[redacted]");
   });
 
+  it("redacts secrets split across streamed chunks before storing or emitting", async () => {
+    const handle = freshDb();
+    const root = projectRepo(true);
+    writeFileSync(
+      join(root, ".ekatools", ".env.local"),
+      'VERCEL_TOKEN="super-secret-token-value"\n',
+    );
+    const binDir = stubBin(root, "vercel", "#!/bin/sh\necho https://ok.vercel.app\n");
+    const eng = engine(handle, root, { pathEnv: `${binDir}:${process.env.PATH ?? ""}` });
+    const emitted: string[] = [];
+    const record = await eng.deploy({
+      projectId: "proj_test",
+      provider: "vercel",
+      environment: "production",
+      confirm: true,
+      buildCommand: [
+        "sh",
+        "-c",
+        "printf 'prefix super-'; sleep 0.25; printf 'secret-token-value\\n'",
+      ],
+      emit: (event) => {
+        if ("text" in event) emitted.push(event.text);
+      },
+    });
+    const log = readFileSync(record.logPath as string, "utf8");
+    expect(log).not.toContain("super-secret-token-value");
+    expect(log).toContain("prefix [redacted]");
+    expect(emitted.join("")).not.toContain("super-secret-token-value");
+  });
+
+  it("redacts a secret split across separate output chunks", async () => {
+    const handle = freshDb();
+    const root = projectRepo(true);
+    writeFileSync(
+      join(root, ".ekatools", ".env.local"),
+      'VERCEL_TOKEN="super-secret-token-value"\n',
+    );
+    const binDir = stubBin(root, "vercel", "#!/bin/sh\necho https://ok.vercel.app\n");
+    const eng = engine(handle, root, { pathEnv: `${binDir}:${process.env.PATH ?? ""}` });
+    const record = await eng.deploy({
+      projectId: "proj_test",
+      provider: "vercel",
+      environment: "production",
+      confirm: true,
+      buildCommand: [
+        "sh",
+        "-c",
+        'printf %s "super-sec"; sleep 0.05; printf %s "ret-token-value"; echo',
+      ],
+    });
+    const log = readFileSync(record.logPath as string, "utf8");
+    expect(log).not.toContain("super-secret-token-value");
+    expect(log).not.toContain("super-sec");
+    expect(log).not.toContain("ret-token-value");
+    expect(log.toLowerCase()).toContain("[redacted]");
+  });
+
   it("cancels on timeout with an injected short timeout", async () => {
     const handle = freshDb();
     const root = projectRepo(true);

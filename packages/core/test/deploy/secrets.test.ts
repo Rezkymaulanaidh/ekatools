@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   containsSecret,
+  createStreamRedactor,
   decryptSecret,
   encryptSecret,
   loadOrCreateMachineKey,
@@ -156,5 +157,26 @@ describe("redactDeployLog / containsSecret", () => {
     expect(containsSecret("nothing here", secrets)).toBe(false);
     expect(containsSecret("anything", [])).toBe(false);
     expect(containsSecret("anything", [""])).toBe(false);
+  });
+});
+
+describe("createStreamRedactor", () => {
+  it("redacts secrets split across arbitrary chunks without holding normal text", () => {
+    const redactor = createStreamRedactor(["sk-live-1234567890"]);
+    expect(redactor.push("prefix sk-live-123")).toBe("prefix ");
+    expect(redactor.push("4567890 suffix")).toBe("[redacted] suffix");
+    expect(redactor.flush()).toBe("");
+  });
+
+  it("flushes a trailing partial match that was not a full secret", () => {
+    const redactor = createStreamRedactor(["sk-live-1234567890"]);
+    expect(redactor.push("value sk-live-12")).toBe("value ");
+    expect(redactor.flush()).toBe("sk-live-12");
+  });
+
+  it("prefers the longest overlapping secret", () => {
+    const redactor = createStreamRedactor(["abcdef", "abcdef123456"]);
+    expect(redactor.push("x abcdef123456 y")).toBe("x [redacted] y");
+    expect(redactor.flush()).toBe("");
   });
 });

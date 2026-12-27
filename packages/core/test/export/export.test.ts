@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -211,6 +220,28 @@ describe("exportPlan markdown", () => {
     expect(preserved).not.toContain("STALE BLOCK");
     expect(preserved).toContain("[PRD](./prd.md)");
     expect(preserved.match(/<!-- >>> ekatools:plan >>> -->/g)).toHaveLength(1);
+  });
+
+  it("rejects output dirs that escape the project root through symlinks", async () => {
+    const { dir, home } = await seedProject();
+    const outside = tempDir();
+    symlinkSync(outside, join(dir, "docs-link"));
+    let caught: unknown;
+    try {
+      await exportPlan({
+        projectRoot: dir,
+        format: "markdown",
+        outDir: "docs-link",
+        env: {},
+        homeDir: home,
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(EkaError);
+    expect((caught as EkaError).code).toBe("VALIDATION_ERROR");
+    expect((caught as EkaError).message).toMatch(/inside the project root|symlink/i);
+    expect(readdirSync(outside)).toEqual([]);
   });
 
   it("supports a custom relative outDir and project paths with spaces/unicode", async () => {

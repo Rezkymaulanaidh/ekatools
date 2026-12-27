@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
@@ -63,6 +70,41 @@ function resolveRelativeOutput(
     throw new EkaError("VALIDATION_ERROR", `${label} must stay inside the project root`, {
       remediation: "Pass a relative path without escaping the project root.",
     });
+  }
+  let realRoot: string;
+  try {
+    realRoot = realpathSync(projectRoot);
+  } catch {
+    realRoot = resolve(projectRoot);
+  }
+  let cursor = resolve(projectRoot);
+  for (const part of rel.split(sep).filter((item) => item.length > 0 && item !== ".")) {
+    cursor = resolve(cursor, part);
+    let stats: ReturnType<typeof lstatSync>;
+    try {
+      stats = lstatSync(cursor);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") break;
+      throw new EkaError("VALIDATION_ERROR", `${label} cannot be resolved safely`, {
+        remediation: "Pass a path that stays inside the project root.",
+      });
+    }
+    if (!stats.isSymbolicLink()) continue;
+    let realCursor: string;
+    try {
+      realCursor = realpathSync(cursor);
+    } catch {
+      throw new EkaError("VALIDATION_ERROR", `${label} cannot use a dangling symlink`, {
+        remediation: "Replace or remove the dangling symlink and retry.",
+      });
+    }
+    const realRel = relative(realRoot, realCursor);
+    if (realRel === ".." || realRel.startsWith(`..${sep}`) || isAbsolute(realRel)) {
+      throw new EkaError("VALIDATION_ERROR", `${label} must stay inside the project root`, {
+        remediation: "Pass a relative path without escaping the project root through a symlink.",
+      });
+    }
+    cursor = realCursor;
   }
   return { relativePath: toPosixPath(rel), absolutePath };
 }

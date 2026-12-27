@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   createPolicy,
   evaluateToolCall,
   getProjectById,
   getTaskById,
   readProjectConfig,
+  resolvePreviewCommand,
 } from "@ekatools/core";
 import type { PreviewDto } from "@ekatools/shared";
 import { EkaError, listPreviewsQuerySchema, startPreviewRequestSchema } from "@ekatools/shared";
@@ -44,30 +45,53 @@ function previewError(code: string, message: string, remediation?: string): EkaE
  * Package-manager script invocations (`npm run dev`) are resolved against
  * the worktree's package.json so a malicious script body is caught too.
  */
-function isDangerousPreviewCommand(command: string[], worktree: string): boolean {
-  const joined = command.join(" ");
+function isDangerousCommandString(command: string): boolean {
   const policy = evaluateToolCall(
     createPolicy({ policy: { allow: [], deny: [], requireConfirmation: [] } }),
-    { tool: "run_command", input: { command: joined } },
+    { tool: "run_command", input: { command } },
   );
-  if (policy.decision !== "allow") return true;
-  const pm = command[0];
-  if (pm === undefined || !["npm", "bun", "pnpm", "yarn"].includes(pm)) return false;
-  const scriptName = command[1] === "run" ? command[2] : command[1];
-  if (scriptName === undefined) return false;
+  return policy.decision !== "allow";
+}
+
+function isDangerousPreviewCommand(command: string[], worktree: string): boolean {
+  if (isDangerousCommandString(command.join(" "))) return true;
+  const pmEntry = command[0];
+  if (pmEntry === undefined) return false;
+  const pm = basename(pmEntry);
+  if (!["npm", "bun", "pnpm", "yarn"].includes(pm)) return false;
+  const scriptNames = new Set(
+    command
+      .slice(1)
+      .filter((argument) => !argument.startsWith("-"))
+      .filter((argument) => argument !== "run" && argument !== "run-script"),
+  );
+  if (scriptNames.size === 0) return false;
   try {
     const pkg = JSON.parse(readFileSync(join(worktree, "package.json"), "utf8")) as {
       scripts?: Record<string, unknown>;
     };
-    const body = pkg.scripts?.[scriptName];
-    if (typeof body !== "string") return false;
-    const scriptPolicy = evaluateToolCall(
-      createPolicy({ policy: { allow: [], deny: [], requireConfirmation: [] } }),
-      { tool: "run_command", input: { command: body } },
-    );
-    return scriptPolicy.decision !== "allow";
+    for (const scriptName of scriptNames) {
+      for (const name of [`pre${scriptName}`, scriptName, `post${scriptName}`]) {
+        const body = pkg.scripts?.[name];
+        if (typeof body !== "string" || body.trim().length === 0) continue;
+        if (isDangerousCommandString(body)) return true;
+      }
+    }
+    return false;
   } catch {
     return false;
+  }
+}
+
+function effectivePreviewCommand(
+  command: string[] | undefined,
+  worktree: string,
+): string[] | undefined {
+  if (command !== undefined) return command;
+  try {
+    return resolvePreviewCommand(worktree, null).command;
+  } catch {
+    return undefined;
   }
 }
 
@@ -104,10 +128,11 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
         "Start the task with `eka task start <id>` first, then retry the preview.",
       );
     }
-    if (body.command !== undefined) {
-      const shown = body.command.join(" ");
+    const commandToCheck = effectivePreviewCommand(body.command, task.worktreePath);
+    if (commandToCheck !== undefined) {
+      const shown = commandToCheck.join(" ");
       if (
-        isDangerousPreviewCommand(body.command, task.worktreePath) &&
+        isDangerousPreviewCommand(commandToCheck, task.worktreePath) &&
         body.confirmCommand !== true
       ) {
         throw previewError(
@@ -139,10 +164,11 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
   app.post("/api/projects/:id/preview/start", async (c) => {
     const project = await requireProjectById(ctx, c.req.param("id"));
     const body = await parseJsonBody(c, startPreviewRequestSchema, { allowEmpty: true });
-    if (body.command !== undefined) {
-      const shown = body.command.join(" ");
+    const commandToCheck = effectivePreviewCommand(body.command, project.rootPath);
+    if (commandToCheck !== undefined) {
+      const shown = commandToCheck.join(" ");
       if (
-        isDangerousPreviewCommand(body.command, project.rootPath) &&
+        isDangerousPreviewCommand(commandToCheck, project.rootPath) &&
         body.confirmCommand !== true
       ) {
         throw previewError(
@@ -233,27 +259,46 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
     let lastStatus = preview.status;
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
-        const send = (status: string): void => {
+        let heartbeat: ReturnType<typeof setInterval> | undefined;
+        let poll: ReturnType<typeof setInterval> | undefined;
+        const finish = (): void => {
           if (closed) return;
+          closed = true;
+          if (heartbeat !== undefined) clearInterval(heartbeat);
+          if (poll !== undefined) clearInterval(poll);
+          try {
+            controller.close();
+          } catch {
+            // The client may have disconnected first.
+          }
+        };
+        const enqueue = (chunk: string): boolean => {
+          if (closed) return false;
+          try {
+            controller.enqueue(encoder.encode(chunk));
+            return true;
+          } catch {
+            finish();
+            return false;
+          }
+        };
+        const send = (status: string): void => {
           const at = new Date().toISOString();
           const id = `${previewId}:${at}`;
-          controller.enqueue(
-            encoder.encode(
-              `event: preview.status\nid: ${id}\ndata: ${JSON.stringify({
-                previewId,
-                status,
-                at,
-              })}\n\n`,
-            ),
+          enqueue(
+            `event: preview.status\nid: ${id}\ndata: ${JSON.stringify({
+              previewId,
+              status,
+              at,
+            })}\n\n`,
           );
         };
         if (since === undefined) send(lastStatus);
-        const heartbeat = setInterval(() => {
-          if (closed) return;
-          controller.enqueue(encoder.encode(": heartbeat\n\n"));
+        heartbeat = setInterval(() => {
+          enqueue(": heartbeat\n\n");
         }, HEARTBEAT_MS);
         heartbeat.unref?.();
-        const poll = setInterval(() => {
+        poll = setInterval(() => {
           if (closed) return;
           const current = manager.get(previewId);
           const status = current?.status ?? "stopped";
@@ -263,17 +308,6 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
           }
         }, 1000);
         poll.unref?.();
-        const finish = (): void => {
-          if (closed) return;
-          closed = true;
-          clearInterval(heartbeat);
-          clearInterval(poll);
-          try {
-            controller.close();
-          } catch {
-            // The client may have disconnected first.
-          }
-        };
         c.req.raw.signal?.addEventListener("abort", finish);
       },
     });
