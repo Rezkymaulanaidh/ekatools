@@ -129,6 +129,33 @@ export interface CustomProviderFormErrors {
 const PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 const ENV_KEY_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 
+export function parseEnvAllowlist(value: string): { values: string[]; error: string | null } {
+  const seen = new Set<string>();
+  const values: string[] = [];
+  for (const part of value.split(/[\s,]+/)) {
+    const name = part.trim();
+    if (name.length === 0) continue;
+    if (name.startsWith("EKA_")) {
+      return {
+        values: [],
+        error: `${name} is reserved for ekatools and cannot be added to the allowlist.`,
+      };
+    }
+    if (!ENV_KEY_PATTERN.test(name)) {
+      return {
+        values: [],
+        error: `${name} is not a valid environment variable name. Use uppercase letters, digits, or underscores.`,
+      };
+    }
+    if (seen.has(name)) {
+      return { values: [], error: `Duplicate environment variable: ${name}.` };
+    }
+    seen.add(name);
+    values.push(name);
+  }
+  return { values, error: null };
+}
+
 function isValidHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);

@@ -4,6 +4,7 @@ import {
   mergeSettingsPatch,
   modelOptionsFromProviders,
   parseCustomModels,
+  parseEnvAllowlist,
   parseLineList,
   parseNullableText,
   parsePositiveInt,
@@ -71,6 +72,23 @@ describe("settings field parsing", () => {
         { id: "openai", configured: true, defaultModels: ["gpt-4.1", "gpt-4.1-mini"] },
       ]),
     ).toEqual(["openai/gpt-4.1", "openai/gpt-4.1-mini", "anthropic/claude-sonnet-4"]);
+  });
+});
+
+describe("parseEnvAllowlist", () => {
+  it("accepts comma, whitespace, and newline separated names", () => {
+    expect(parseEnvAllowlist("OPENAI_API_KEY, ANTHROPIC_API_KEY\nGITHUB_TOKEN")).toEqual({
+      values: ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GITHUB_TOKEN"],
+      error: null,
+    });
+    expect(parseEnvAllowlist("  ")).toEqual({ values: [], error: null });
+  });
+
+  it("rejects EKA_ names, invalid names, and duplicates", () => {
+    expect(parseEnvAllowlist("EKA_SESSION_TOKEN").error).toContain("EKA_");
+    expect(parseEnvAllowlist("lowercase").error).toContain("lowercase");
+    expect(parseEnvAllowlist("123_BAD").error).toContain("123_BAD");
+    expect(parseEnvAllowlist("OPENAI_API_KEY, OPENAI_API_KEY").error).toContain("Duplicate");
   });
 });
 

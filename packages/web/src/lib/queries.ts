@@ -4,6 +4,7 @@ import type {
   ArtifactDto,
   ArtifactVersionMeta,
   AuditEventDto,
+  ContinuousActionResponse,
   CustomProviderInput,
   DeploymentDto,
   DeployPreflightDto,
@@ -163,6 +164,19 @@ export function useProject(projectId: string | null | undefined) {
   return useQuery({
     queryKey: ["project", id],
     queryFn: () => apiFetch<ProjectResponse>(`/projects/${encodeURIComponent(id)}`),
+    enabled,
+  });
+}
+
+export function useContinuousStatus(projectId: string | null | undefined) {
+  const id = projectId ?? "";
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["continuous", id],
+    queryFn: () =>
+      apiFetch<ContinuousActionResponse>(
+        `/projects/${encodeURIComponent(id)}/continuous`,
+      ),
     enabled,
   });
 }
@@ -759,6 +773,29 @@ export function useStartRun(projectId: string) {
   });
 }
 
+export type ContinuousAction = "start" | "pause" | "resume" | "stop";
+
+export function useContinuousAction(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (action: ContinuousAction) =>
+      apiFetch<ContinuousActionResponse>(
+        `/projects/${encodeURIComponent(projectId)}/continuous/${action}`,
+        { method: "POST", body: {} },
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["continuous", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["board", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["runs"] }),
+        queryClient.invalidateQueries({ queryKey: ["project-config", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["project", projectId] }),
+      ]);
+    },
+  });
+}
+
 export function useAdapters() {
   return useQuery({
     queryKey: ["adapters"],
@@ -782,12 +819,24 @@ export function useAdapterAck(_projectId: string) {
 }
 
 export function useCancelRun() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (runId: string) =>
       apiFetch<{ runId: string; status: string }>(`/runs/${encodeURIComponent(runId)}/cancel`, {
         method: "POST",
         body: {},
       }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["run"] }),
+        queryClient.invalidateQueries({ queryKey: ["runs"] }),
+        queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+        queryClient.invalidateQueries({ queryKey: ["board"] }),
+        queryClient.invalidateQueries({ queryKey: ["task-diff"] }),
+        queryClient.invalidateQueries({ queryKey: ["task-audit"] }),
+        queryClient.invalidateQueries({ queryKey: ["continuous"] }),
+      ]);
+    },
   });
 }
 

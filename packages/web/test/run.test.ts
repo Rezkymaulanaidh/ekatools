@@ -4,6 +4,8 @@ import {
   budgetPercent,
   formatTokens,
   groupRunEvents,
+  isLiveRunStatus,
+  runStatusLabel,
   runStatusStyle,
   summarizeRun,
 } from "../src/lib/run";
@@ -47,6 +49,27 @@ describe("runStatusStyle", () => {
     expect(runStatusStyle("running")).toContain("status-info");
     expect(runStatusStyle("queued")).toContain("status-info");
     expect(runStatusStyle("interrupted")).toContain("status-warn");
+  });
+});
+
+describe("runStatusLabel and live state", () => {
+  it("labels queued and terminal statuses consistently", () => {
+    expect(runStatusLabel("queued")).toBe("Queued");
+    expect(runStatusLabel("running")).toBe("Running");
+    expect(runStatusLabel("succeeded")).toBe("Succeeded");
+    expect(runStatusLabel("failed")).toBe("Failed");
+    expect(runStatusLabel("cancelled")).toBe("Cancelled");
+    expect(runStatusLabel("interrupted")).toBe("Interrupted");
+  });
+
+  it("treats queued and running runs as live", () => {
+    expect(isLiveRunStatus("queued")).toBe(true);
+    expect(isLiveRunStatus("running")).toBe(true);
+    expect(isLiveRunStatus("succeeded")).toBe(false);
+    expect(isLiveRunStatus("failed")).toBe(false);
+    expect(isLiveRunStatus("cancelled")).toBe(false);
+    expect(isLiveRunStatus("interrupted")).toBe(false);
+    expect(isLiveRunStatus(null)).toBe(false);
   });
 });
 

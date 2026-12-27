@@ -7,6 +7,7 @@ import {
   mergeSettingsPatch,
   modelOptionsFromProviders,
   parseCustomModels,
+  parseEnvAllowlist,
   parseLineList,
   parseNullableText,
   parsePositiveInt,
@@ -64,6 +65,7 @@ export function ProjectSettingsForm({
   const [allowText, setAllowText] = useState(config.policy.allow.join("\n"));
   const [denyText, setDenyText] = useState(config.policy.deny.join("\n"));
   const [requireText, setRequireText] = useState(config.policy.requireConfirmation.join("\n"));
+  const [envAllowlistText, setEnvAllowlistText] = useState(config.sandbox.envAllowlist.join("\n"));
 
   const pendingRef = useRef<UpdateConfigRequest | null>(null);
   const failedRef = useRef<UpdateConfigRequest | null>(null);
@@ -151,10 +153,38 @@ export function ProjectSettingsForm({
   const usdInvalid = parsePositiveNumber(usdText) === null;
   const idleInvalid = parsePositiveInt(idleText) === null;
   const portInvalid = portText.trim().length > 0 && parsePositiveInt(portText) === null;
+  const parsedEnvAllowlist = parseEnvAllowlist(envAllowlistText);
+  const sandboxImageInvalid =
+    draft.sandbox.mode === "docker" && draft.sandbox.image.trim().length === 0;
+  const sandboxError =
+    parsedEnvAllowlist.error ??
+    (sandboxImageInvalid ? "Image is required when sandbox mode is Docker." : null);
 
   const updateText = (apply: () => void, patch: UpdateConfigRequest, immediate = false) => {
     apply();
     queuePatch(patch, immediate);
+  };
+
+  const commitSandbox = (
+    nextSandbox: ProjectConfig["sandbox"],
+    parsedEnv = parsedEnvAllowlist,
+    immediate = true,
+  ) => {
+    setDraft((current) => ({ ...current, sandbox: nextSandbox }));
+    if (parsedEnv.error !== null) return;
+    const image = nextSandbox.image.trim();
+    if (nextSandbox.mode === "docker" && image.length === 0) return;
+    queuePatch(
+      {
+        sandbox: {
+          mode: nextSandbox.mode,
+          image,
+          network: nextSandbox.network,
+          envAllowlist: parsedEnv.values,
+        },
+      },
+      immediate,
+    );
   };
 
   return (
@@ -463,6 +493,116 @@ export function ProjectSettingsForm({
             />
           </Field>
         </div>
+      </section>
+
+      <section id="continuous-sandbox" className="eka-card scroll-mt-24 space-y-4 p-5">
+        <div>
+          <p className="eka-kicker">Continuous and sandbox</p>
+          <h2 className="mt-1 font-display text-2xl text-ink">Guarded continuous builds</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            Continuous mode runs ready tasks in the background. Auto-approve is limited to docs,
+            Markdown files, and configured fixture directories. Docker sandboxing is opt-in and
+            requires a pre-pulled local image; ekatools never pulls images automatically.
+          </p>
+        </div>
+        <label className="flex items-start gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={draft.continuous.autoApprove}
+            onChange={(event) => {
+              const autoApprove = event.target.checked;
+              updateText(
+                () =>
+                  setDraft((current) => ({
+                    ...current,
+                    continuous: { ...current.continuous, autoApprove },
+                  })),
+                { continuous: { ...draft.continuous, autoApprove } },
+                true,
+              );
+            }}
+          />
+          <span>
+            Auto-approve guarded changes
+            <span className="block text-xs leading-relaxed text-muted">
+              Only applies while continuous mode is enabled for this project. Sensitive files such
+              as package manifests, lockfiles, CI workflows, and env files are always excluded.
+            </span>
+          </span>
+        </label>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label="Sandbox mode" hint="Docker runs command and adapter execution in an ephemeral container with no network by default.">
+            <select
+              className="eka-select"
+              value={draft.sandbox.mode}
+              onChange={(event) => {
+                const mode = event.target.value as ProjectConfig["sandbox"]["mode"];
+                commitSandbox({ ...draft.sandbox, mode });
+              }}
+            >
+              <option value="none">None — run on host</option>
+              <option value="docker">Docker — isolated container</option>
+            </select>
+          </Field>
+          <Field label="Network" hint="Keep disabled unless commands truly need network access.">
+            <select
+              className="eka-select"
+              value={draft.sandbox.network}
+              onChange={(event) => {
+                const network = event.target.value as ProjectConfig["sandbox"]["network"];
+                commitSandbox({ ...draft.sandbox, network });
+              }}
+            >
+              <option value="none">None</option>
+              <option value="bridge">Bridge</option>
+            </select>
+          </Field>
+        </div>
+        <Field
+          label="Docker image"
+          hint="Required when sandbox mode is Docker. Example: oven/bun:1 or node:20. The image must already exist locally."
+        >
+          <input
+            className="eka-input font-mono"
+            value={draft.sandbox.image}
+            placeholder="oven/bun:1"
+            onChange={(event) => {
+              const image = event.target.value;
+              commitSandbox({ ...draft.sandbox, image }, parsedEnvAllowlist, false);
+            }}
+            onBlur={flush}
+          />
+        </Field>
+        <Field
+          label="Environment allowlist"
+          hint="Comma, whitespace, or newline separated uppercase variable names. EKA_* variables are always blocked; host API keys are never forwarded automatically."
+        >
+          <textarea
+            className="eka-textarea font-mono"
+            value={envAllowlistText}
+            placeholder={"OPENAI_API_KEY\nGITHUB_TOKEN"}
+            onChange={(event) => {
+              const value = event.target.value;
+              setEnvAllowlistText(value);
+              const parsed = parseEnvAllowlist(value);
+              commitSandbox(
+                {
+                  ...draft.sandbox,
+                  image: draft.sandbox.image.trim(),
+                  envAllowlist: parsed.values,
+                },
+                parsed,
+                false,
+              );
+            }}
+            onBlur={flush}
+          />
+        </Field>
+        {sandboxError ? (
+          <p role="alert" className="text-xs text-status-danger-text">
+            {sandboxError}
+          </p>
+        ) : null}
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">

@@ -91,6 +91,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           ["project", "Project"],
           ["budget", "Budget"],
           ["safety", "Safety"],
+          ["continuous-sandbox", "Continuous and sandbox"],
           ["preview", "Preview"],
           ["notifications", "Notifications"],
           ["deploy", "Deploy"],

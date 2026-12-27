@@ -6,6 +6,8 @@ import {
   budgetPercent,
   formatTokens,
   groupRunEvents,
+  isLiveRunStatus,
+  runStatusLabel,
   runStatusStyle,
   summarizeRun,
 } from "../lib/run";
@@ -112,6 +114,8 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
   const used = summary.prompt + summary.output;
   const percent = budgetPercent(used, budgetLimit);
   const isLive = stream.status === "live" || stream.status === "connecting";
+  const taskLive = isLiveRunStatus(runData?.status);
+  const canCancel = isLive || taskLive;
   const terminalEvent = summary.finished;
 
   return (
@@ -134,7 +138,7 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
               <span
                 className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] ${runStatusStyle(runData.status)}`}
               >
-                {runData.status}
+                {runStatusLabel(runData.status)}
               </span>
               <span className="font-mono">{runData.agent}</span>
               {runData.agent !== "builtin" ? (
@@ -147,13 +151,14 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
-          {isLive && !cancelRun.isPending ? (
+          {canCancel ? (
             <button
               type="button"
+              disabled={cancelRun.isPending}
               onClick={() => void cancelRun.mutateAsync(runId)}
               className="eka-button eka-button-secondary"
             >
-              Cancel run
+              {cancelRun.isPending ? "Cancelling…" : "Cancel run"}
             </button>
           ) : null}
           <button
@@ -234,7 +239,9 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
 
       <section className="eka-card p-4">
         <p className="eka-kicker">Event timeline</p>
-        {stream.events.length === 0 && stream.status === "connecting" ? (
+        {stream.events.length === 0 && runData?.status === "queued" ? (
+          <p className="mt-2 text-sm text-muted">Waiting in queue…</p>
+        ) : stream.events.length === 0 && stream.status === "connecting" ? (
           <p className="mt-2 text-sm text-muted">Waiting for events…</p>
         ) : stream.events.length === 0 ? (
           <p className="mt-2 text-sm text-muted">No events recorded yet.</p>

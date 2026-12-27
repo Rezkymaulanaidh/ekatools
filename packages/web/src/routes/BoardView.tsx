@@ -1,7 +1,8 @@
 import type { TaskBoard, TaskBoardItem, TaskStatus } from "@ekatools/shared";
+import { ContinuousControls } from "../components/ContinuousControls";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { getSessionToken } from "../lib/api";
-import { useBoard } from "../lib/queries";
+import { useBoard, useProject } from "../lib/queries";
 
 export interface BoardViewProps {
   projectId: string;
@@ -98,6 +99,8 @@ function TaskCard({
 export function BoardView({ projectId, onNavigate }: BoardViewProps) {
   const tokenPresent = getSessionToken() !== null;
   const board = useBoard(projectId);
+  const project = useProject(projectId);
+  const projectName = project.data?.project.name ?? projectId;
   const data: TaskBoard | undefined = board.data;
 
   if (!tokenPresent) {
@@ -130,28 +133,31 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
             Work in flight
           </h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate(`/p/${projectId}/plan`)}
-            className="eka-button eka-button-secondary"
-          >
-            Open plan
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate(`/p/${projectId}/deploy`)}
-            className="eka-button eka-button-secondary"
-          >
-            Deploy
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate(`/p/${projectId}/insights`)}
-            className="eka-button eka-button-secondary"
-          >
-            Insights
-          </button>
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          <ContinuousControls projectId={projectId} projectName={projectName} />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate(`/p/${projectId}/plan`)}
+              className="eka-button eka-button-secondary"
+            >
+              Open plan
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate(`/p/${projectId}/deploy`)}
+              className="eka-button eka-button-secondary"
+            >
+              Deploy
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate(`/p/${projectId}/insights`)}
+              className="eka-button eka-button-secondary"
+            >
+              Insights
+            </button>
+          </div>
         </div>
       </header>
 

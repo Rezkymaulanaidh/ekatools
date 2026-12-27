@@ -35,6 +35,29 @@ export function budgetPercent(used: number, limit: number): number {
   return Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
 }
 
+const RUN_STATUS_LABELS: Record<string, string> = {
+  backlog: "Backlog",
+  ready: "Ready",
+  queued: "Queued",
+  running: "Running",
+  review: "Review",
+  changes: "Changes",
+  done: "Done",
+  blocked: "Blocked",
+  failed: "Failed",
+  cancelled: "Cancelled",
+  interrupted: "Interrupted",
+  succeeded: "Succeeded",
+};
+
+export function runStatusLabel(status: string): string {
+  return RUN_STATUS_LABELS[status] ?? status;
+}
+
+export function isLiveRunStatus(status: string | null | undefined): boolean {
+  return status === "queued" || status === "running";
+}
+
 export function runStatusStyle(status: string): string {
   if (status === "succeeded") {
     return "border-status-ok-border bg-status-ok-bg text-status-ok-text";

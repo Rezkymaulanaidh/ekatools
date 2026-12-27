@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useProjects } from "../lib/queries";
 import { ChatWidget } from "./chat/ChatWidget";
+import { ContinuousControls } from "./ContinuousControls";
 
 export interface LayoutProps {
   children: ReactNode;
@@ -19,6 +20,8 @@ export function Layout({
 }: LayoutProps) {
   const projects = useProjects();
   const projectList = projects.data?.projects ?? [];
+  const selectedProject =
+    projectId !== null ? projectList.find((project) => project.id === projectId) : undefined;
   const brand = (
     <>
       <span
@@ -74,6 +77,13 @@ export function Layout({
                   ))}
                 </select>
               </label>
+            ) : null}
+            {selectedProject ? (
+              <ContinuousControls
+                projectId={selectedProject.id}
+                projectName={selectedProject.name}
+                compact
+              />
             ) : null}
             {onSettings ? (
               <button
