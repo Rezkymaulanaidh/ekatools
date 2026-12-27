@@ -1,4 +1,5 @@
 import type {
+  ContinuousActionResponse,
   SetEnvVarRequest,
   StartDeploymentRequest,
   StartPreviewRequest,
@@ -89,6 +90,22 @@ export class ApiClient {
       method: "POST",
       body: request,
     });
+  }
+
+  getContinuousStatus(projectId: string): Promise<ContinuousActionResponse> {
+    return this.request<ContinuousActionResponse>(
+      `/api/projects/${encodeURIComponent(projectId)}/continuous`,
+    );
+  }
+
+  continuousAction(
+    projectId: string,
+    action: "start" | "pause" | "resume" | "stop",
+  ): Promise<ContinuousActionResponse> {
+    return this.request<ContinuousActionResponse>(
+      `/api/projects/${encodeURIComponent(projectId)}/continuous/${action}`,
+      { method: "POST", body: {} },
+    );
   }
 
   listAdapters(): Promise<{ adapters: AdapterDtoLike[] }> {
