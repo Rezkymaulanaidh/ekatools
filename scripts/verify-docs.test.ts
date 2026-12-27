@@ -111,6 +111,37 @@ describe("parseCommandRegistry", () => {
   });
 });
 
+describe("parseCommandRegistry dynamic subcommands", () => {
+  it("expands loop-registered commands from a literal actions array", () => {
+    const dynamicSource: SourceFile[] = [
+      {
+        path: "dynamic.ts",
+        source: `
+          const continuous = program.command("continuous");
+          continuous.command("status").action(() => {});
+          const actions: Array<{ action: string; description: string }> = [
+            { action: "start", description: "start" },
+            { action: "stop", description: "stop" },
+          ];
+          for (const { action, description } of actions) {
+            continuous.command(action).description(description).action(() => {});
+          }
+        `,
+      },
+    ];
+    const reg = parseCommandRegistry(dynamicSource);
+    expect(reg.get("continuous")?.hasSubcommands).toBe(true);
+    expect(reg.get("continuous start")?.hasAction).toBe(true);
+    expect(reg.get("continuous stop")?.hasAction).toBe(true);
+    const result = validateMarkdown(
+      "```bash\neka continuous status\neka continuous start\neka continuous stop\n```",
+      reg,
+      "doc.md",
+    );
+    expect(result.violations).toEqual([]);
+  });
+});
+
 describe("validateCommand", () => {
   it("accepts known commands, subcommands and flags", () => {
     const reg = registry();

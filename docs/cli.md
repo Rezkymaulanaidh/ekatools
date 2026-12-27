@@ -124,7 +124,7 @@ eka config list-keys
 ```
 
 - `get [dotPath]` prints the merged project config or a nested value (e.g. `model.planner`, `budget.tokensPerRun`). `list [dotPath]` is an alias.
-- `set <dotPath> <value>` sets a value (parsed as JSON when possible) and validates the merged config; invalid values exit `1` with `VALIDATION_ERROR`.
+- `set <dotPath> <value>` sets a value (parsed as JSON when possible) and validates the merged config; invalid values exit `1` with `VALIDATION_ERROR`. This includes `continuous.enabled`, `continuous.autoApprove`, `sandbox.mode`, `sandbox.image`, `sandbox.network`, and the `sandbox.envAllowlist` array (for example `eka config set continuous.autoApprove true` or `eka config set sandbox.mode docker`).
 - `set-key <provider> [key]` stores a provider key in `.ekatools/.env.local` (mode `0600`). The key argument is optional: when omitted, the CLI reads `EKA_KEY` from the environment, or prompts (hidden input) in a TTY, or reads the first line of stdin. JSON: `{provider, masked}`.
 - `remove-key <provider>` deletes the stored key. JSON: `{provider, removed}`.
 - `list-keys` shows each provider's status and masked key. JSON: array of `{provider, envKey, configured, source, masked}`.
@@ -144,7 +144,7 @@ eka open [--port <port>] [--no-open]
 | `--port <port>` | Port to listen on (default `4321`) |
 | `--no-open` | Print the URL without launching a browser |
 
-Binds `127.0.0.1` only. Writes the session token to `.ekatools/.env.local` so other `eka` commands use the running daemon. The process stays in the foreground; Ctrl-C stops it. JSON (with `--json`): `{url, port, token}`.
+Binds `127.0.0.1` only. Writes the session token to `.ekatools/.env.local` so other `eka` commands use the running daemon. The process stays in the foreground; Ctrl-C stops it. The foreground server also runs the persistent continuous scheduler; set `EKA_MAX_CONCURRENT_RUNS` to an integer from `1` to `16` to bound concurrent runs (default `2`; invalid values fall back to `2`). JSON (with `--json`): `{url, port, token}`.
 
 ## eka workspace
 
@@ -206,7 +206,7 @@ eka build --all [--yes] [--agent <id>] [--model <model>] [--budget <n>]
 | `--all` | Run all ready tasks sequentially (requires `--yes` or interactive confirmation) |
 | `--yes` | Skip the `--all` confirmation prompt |
 
-Without a task id, `build` selects the next ready task.
+Without a task id, `build` selects the next ready task. `eka build --all --yes` remains a foreground, sequential helper for the current terminal; continuous mode is the durable background scheduler exposed by `eka open`, the web UI, and `eka continuous`.
 
 The run exit code becomes the command exit code (0 on success, 1 on failure or cancellation). Events print one per line; with `--json` each event is a JSON line matching the `RunEvent` schema. When no daemon is running and no in-process runner is available, exits `1` with `DAEMON_NOT_RUNNING` and a remediation to start `eka open`.
 
@@ -218,7 +218,29 @@ List runs, optionally filtered by task.
 eka runs [taskId]
 ```
 
-Human output is a table (id, task, agent, status, steps, tokens, finished at). JSON: `{runs: [...]}` with the full run records.
+Human output is a table (id, task, agent, status, steps, tokens, finished at). JSON: `{runs: [...]}` with the full run records, including `queueSource` (`manual` or `continuous`) and `cancelReason` (`user`, `continuous_stop`, or `null`).
+
+## eka continuous
+
+Inspect and control continuous execution for the current project through the running studio daemon.
+
+```text
+eka continuous status
+eka continuous start
+eka continuous pause
+eka continuous resume
+eka continuous stop
+```
+
+| Command | Meaning |
+|---|---|
+| `status` | Show scheduler state, flags, and active/queued/ready ids/counts without changing anything |
+| `start` | Enable continuous mode, clear paused, preflight Docker if configured, and trigger a scheduler tick |
+| `pause` | Pause new automatic continuous dispatch; active runs keep running and queued continuous runs wait |
+| `resume` | Enable continuous mode, clear paused, and trigger a tick |
+| `stop` | Disable continuous mode and cancel queued continuous runs (`continuous_stop`); active and manual queued runs are not cancelled |
+
+These commands resolve the current project from `.ekatools/project.json` and require the daemon (`EKA_DAEMON_URL` + `EKA_SESSION_TOKEN`, normally written by `eka open`); without it they exit `1` with `DAEMON_NOT_RUNNING`. Human output prints state, project id, enabled/paused/auto-approve flags, and active/queued/ready counts. `--json` prints `{status}` where `status` is `ContinuousStatusDto` (`projectId`, `state`, `enabled`, `paused`, `autoApprove`, `maxConcurrentRuns`, `activeRunIds`, `queuedRunIds`, `readyTaskIds`). `start` on a Docker-sandboxed project can fail with `SANDBOX_UNAVAILABLE` (422 in the API) when Docker or the local image is unavailable. See [docs/continuous.md](continuous.md) for scheduler, queue, recovery, and auto-approval semantics.
 
 ## eka logs
 

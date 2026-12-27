@@ -16,12 +16,17 @@ calls are the model and deploy providers you configure with your own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.3.1` beta (prerelease): built-in agent
-and external adapters, per-hunk approval, optional GitHub pull requests,
-loopback-only studio UI, previews, opt-in desktop notifications, deploys to
-Vercel, Netlify, and Cloudflare Pages with provider API rollback, a floating web
-AI agent chat, versioned project templates, and a multi-project workspace with
-project switching and safe workspace removal.
+The full loop is implemented in the beta line (latest published prerelease:
+`0.3.1`): built-in agent and external adapters, per-hunk approval, optional
+GitHub pull requests, loopback-only studio UI, previews, opt-in desktop
+notifications, deploys to Vercel, Netlify, and Cloudflare Pages with provider
+API rollback, a floating web AI agent chat, versioned project templates, and a
+multi-project workspace with project switching and safe workspace removal.
+
+The unreleased `0.4.0` work adds **continuous mode** (durable server-side queue,
+pause/resume/stop, restart recovery, and guarded opt-in auto-approval) and an
+opt-in **Docker sandbox** for task commands and external adapters. See
+[docs/continuous.md](docs/continuous.md) and [docs/sandbox.md](docs/sandbox.md).
 
 ## Why ekatools
 
@@ -48,7 +53,9 @@ Run `eka open` and open the studio, then choose **Settings** (or open
   `~/.config/ekatools/providers.json`).
 - Choose planner/executor models, default and fallback agents, and context policy.
 - Edit project name, base branch, output language, budget limits, safety policy
-  lists, preview command/port, deploy target, and opt-in desktop notifications.
+  lists, preview command/port, deploy target, opt-in desktop notifications, and
+  the **Continuous and sandbox** section (auto-approve, Docker mode/image/network,
+  environment allowlist).
 - Chat with an AI agent in the floating panel (streaming text/activity, explicit
   per-tool-call approval, project or workspace history, cancellation and restart
   recovery) — see [docs/chat.md](docs/chat.md).
@@ -208,7 +215,9 @@ eka open                         # local studio UI at http://127.0.0.1:4321
 Useful next steps:
 
 ```bash
-eka build --all --yes            # run every ready task sequentially
+eka build --all --yes            # run every ready task sequentially in this terminal
+eka continuous start             # enable the durable server-side queue (daemon required)
+eka continuous status            # inspect continuous state and queued/active/ready ids
 eka logs T-01 --follow           # stream persisted run events
 eka export --format markdown     # export the plan as Markdown docs
 eka stats                        # local usage and funnel metrics
@@ -223,6 +232,8 @@ See [docs/quickstart.md](docs/quickstart.md) for a step-by-step walkthrough.
 | Planning | Versioned PRD, stack decision, and dependency-aware task graph with stable IDs and acceptance criteria; edit artifacts with `eka plan edit <artifact>` and export them as Markdown or JSON. |
 | Execution | Built-in agent loop or external adapters (`opencode`, `claude`, `cursor-agent`, `aider`); every task runs in its own git worktree and branch; events are persisted and replayable. |
 | Policy | Allow/deny/confirm rules for agent commands, built-in dangerous-pattern denial, path jail, and secret redaction. |
+| Continuous mode | Opt-in durable queue in the local studio: global concurrency cap, dependency-aware auto-enqueue, pause/resume/stop, boot recovery, audit trail, guarded auto-approval for docs/markdown/fixture-only diffs, and web/CLI/API controls. |
+| Docker sandbox | Opt-in per-project container execution for `run_command` and external adapters: local image only, read-only root, dropped capabilities, no Docker socket, network off by default, explicit env allowlist, and managed-container cleanup. Host file tools stay outside the container; see limitations below. |
 | Review | Per-hunk approval (`--decisions` or interactive `--interactive`), request-changes iterations, reject with cleanup, merge strategies, optional GitHub pull requests (`--create-pr` or review checkbox), and an audit trail. |
 | Preview | Per-task dev servers on a free port, proxied through the studio with HTTP and WebSocket support. |
 | Deploy | Vercel, Netlify, and Cloudflare Pages with preflight checks, encrypted env vars, streamed logs, history, and provider API rollback. |
@@ -291,8 +302,16 @@ policy allowing the `pull_request_target` event.
 ## Known limitations
 
 - Windows native is not supported; use WSL ([docs/troubleshooting.md](docs/troubleshooting.md)).
-- External agent adapters are not a sandbox: they run with your full user
-  privileges ([docs/security.md](docs/security.md)).
+- External agent adapters are not a sandbox by default: they run with your full
+  user privileges ([docs/security.md](docs/security.md)). The opt-in Docker
+  sandbox covers `run_command` and adapter processes, not host file tools or the
+  agent loop; Docker daemon access is root-equivalent, images are never pulled
+  automatically, and the image must include the needed shell/toolchain/adapter
+  ([docs/sandbox.md](docs/sandbox.md)).
+- Continuous mode is single-server (one loopback studio process per state DB),
+  auto-approval is off by default (and allowlist/allowlist-exclusion restricted),
+  and failed/interrupted runs are never retried silently
+  ([docs/continuous.md](docs/continuous.md)).
 - GitHub pull request creation requires a GitHub `origin` remote and an
   authenticated `gh` CLI; it only runs after full approval with committed
   changes and is not available for partial or `patch-only` approvals.
@@ -339,7 +358,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for what comes after `0.3.1`. The product plan lives
+[ROADMAP.md](ROADMAP.md) for what comes after `0.4.0`. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation
@@ -353,6 +372,8 @@ in [plan.md](plan.md).
 | [API reference](docs/api.md) | HTTP API, auth, error codes, SSE events |
 | [Agents](docs/agents.md) | Built-in loop and external adapters |
 | [Web AI agent chat](docs/chat.md) | Floating chat panel, tools, approval, limits, and security |
+| [Continuous mode](docs/continuous.md) | Durable queue, scheduler, pause/resume/stop, recovery, guarded auto-approval |
+| [Docker sandbox](docs/sandbox.md) | Opt-in container isolation, config, requirements, cleanup, limitations |
 | [Deploy](docs/deploy.md) | Providers, env vars, rollback |
 | [Troubleshooting](docs/troubleshooting.md) | Symptoms, causes, fixes |
 | [Security](docs/security.md) | Threat model and reporting |

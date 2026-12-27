@@ -45,7 +45,7 @@ The directory already contains `.ekatools/`. Use a fresh directory or delete `.e
 
 ## `CONFLICT_TASK_RUNNING` (409)
 
-The task already has an active run. Check `eka runs <taskId>`; cancel the run with the API (`POST /api/runs/:id/cancel`) or wait for it to finish.
+The task already has an active or queued run. Check `eka runs <taskId>`; cancel a queued or running run with the API (`POST /api/runs/:id/cancel`), the web **Cancel** action, or wait for it to finish. A task is not queued twice.
 
 ## `CONFLICT_WORKTREE_DIRTY` (409)
 
@@ -83,14 +83,14 @@ The run hit its token budget. Raise the per-run budget with `eka build <taskId> 
 
 ## Run failed mid-way / worktree orphaned
 
-If a run was interrupted (process killed, machine slept), the worktree may be left behind. Re-attach it and inspect the run:
+If a run was interrupted (process killed, machine slept, or the server restarted while it was `running`), the worktree may be left behind. On server boot, any run still marked `running` is reconciled to `interrupted` and its task to `failed`, and a `continuous.boot_reconciled` audit event is recorded; interrupted tasks are never retried silently. Re-attach it and inspect the run:
 
 ```bash
 eka task recover <taskId>
 eka runs
 ```
 
-`eka task clean` removes worktrees and branches of completed tasks.
+`eka task clean` removes worktrees and branches of completed tasks. Re-run a failed/interrupted task explicitly through the UI, `eka build <taskId>`, or the API; only tasks with no prior run (or only continuous queued runs cancelled by **Stop**) are auto-enqueued again.
 
 ## Preview crashed or port taken
 
@@ -143,6 +143,26 @@ gh auth login
 ## Pull request failed: `PR_PUSH_FAILED`, `PR_CREATE_FAILED`
 
 Check that `gh` is authenticated (`gh auth status`), git can push to the repository (`gh auth setup-git` or SSH), and your account can create pull requests (branch protection or repository permissions may block it). Then retry.
+
+## Continuous mode: `eka continuous start` fails or nothing runs
+
+- `DAEMON_NOT_RUNNING` (exit 1): start the studio with `eka open --no-open`; continuous commands use the daemon (`EKA_DAEMON_URL` + `EKA_SESSION_TOKEN`).
+- Project shows `paused`: run `eka continuous resume` or use **Resume** in the web UI. Active runs keep running while paused, but no new automatic work is enqueued or dispatched.
+- Project shows `stopped`: run `eka continuous start`. Continuous mode is disabled until started, and settings/config changes do not enable it by themselves.
+- Tasks stay queued: the global concurrency cap (`maxConcurrentRuns`, default `2`, set with `EKA_MAX_CONCURRENT_RUNS` 1–16 when starting `eka open`) may be full, or the project may be paused. Manual queued runs still dispatch when paused/stopped, oldest first.
+- No automatic retry: tasks with a prior started or failed run, a user-cancelled run, or a queued run cancelled individually are not auto-enqueued. Retry explicitly.
+- **Stop** disables continuous mode and cancels queued continuous runs (`cancelReason: "continuous_stop"`); active runs keep running and can be cancelled individually. To confirm what happened, inspect project audit events or `eka runs <taskId>`.
+
+## Docker sandbox: `SANDBOX_UNAVAILABLE` (422) or `SANDBOX_FAILED` (502)
+
+`SANDBOX_UNAVAILABLE` means the project's `sandbox.mode` is `docker` but preflight/start could not use Docker. Check `details.reason`:
+
+- `docker_unavailable`: install Docker CLI and ensure the daemon is reachable (`docker info`).
+- `image_missing` / `missing_image`: the configured image is not local. ekatools never pulls automatically; pull or build it yourself (for example `docker pull oven/bun:1`) and set `sandbox.image`.
+- Image must contain `/bin/sh`, git, and the runtime/toolchain or external adapter binary the task needs.
+- Continuous start records `continuous.sandbox_preflight_failed`; no silent host fallback happens.
+
+`SANDBOX_FAILED` (HTTP 502) is reserved for unexpected Docker sandbox execution failures. Check Docker daemon health and run logs; failed containers are removed on abort/cleanup. Server boot sweeps leftover managed containers for Docker-configured projects. The sandbox covers command/adapter processes only, not host file tools; see [docs/sandbox.md](sandbox.md) and [docs/security.md](security.md).
 
 ## `eka doctor` reports git version too old
 

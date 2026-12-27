@@ -52,9 +52,10 @@ Every error is a single JSON shape:
 | 403 | `AUTH_CSRF_INVALID`, `EXTERNAL_ORIGIN`, `POLICY_DENIED` | Bad CSRF token; non-loopback origin; policy denial |
 | 404 | `NOT_FOUND` | Unknown resource |
 | 409 | `CONFLICT_ALREADY_EXISTS`, `CONFLICT_TASK_RUNNING`, `CONFLICT_APPROVAL_CONFLICT`, `CONFLICT_WORKTREE_DIRTY`, `CONFLICT_TASK_NOT_REVIEWABLE`, `CONFLICT_CHAT_TURN_ACTIVE`, `CONFLICT_CHAT_TOOL_CALL`, `CONFIRMATION_REQUIRED` | State conflict |
-| 422 | `POLICY_SECRET_DETECTED`, `AGENT_FAILED`, `LLM_REQUEST_FAILED`, `PLAN_PROMPT_INVALID` | Semantically valid but not executable |
+| 422 | `POLICY_SECRET_DETECTED`, `AGENT_FAILED`, `LLM_REQUEST_FAILED`, `PLAN_PROMPT_INVALID`, `SANDBOX_UNAVAILABLE` | Semantically valid but not executable; sandbox Docker/image unavailable |
 | 429 | `BUDGET_EXCEEDED`, `RATE_LIMITED` | Limit hit |
 | 500 | `INTERNAL_ERROR` | Bug; includes `requestId` |
+| 502 | `SANDBOX_FAILED` | Unexpected Docker sandbox execution failure |
 
 Deploy-specific codes map to their own statuses: `DEPLOY_NOT_FOUND` 404; `DEPLOY_ALREADY_RUNNING`, `DEPLOY_CANCELLED`, `DEPLOY_INVALID_STATE` 409; `DEPLOY_TOKEN_MISSING`, `DEPLOY_TOKEN_INVALID`, `DEPLOY_CLI_MISSING`, `DEPLOY_MISSING_ENV`, `DEPLOY_BUILD_FAILED`, `DEPLOY_ROLLBACK_CONFIG_MISSING`, `DEPLOY_ROLLBACK_UNSUPPORTED` 422; `DEPLOY_UPLOAD_FAILED`, `DEPLOY_ROLLBACK_FAILED` 502; `DEPLOY_TIMEOUT` 504.
 
@@ -128,12 +129,44 @@ Response: `{status, name, version, schemaVersion}`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/tasks/:id/run` | Start a run (`{agent?, model?, budgetTokens?}`) → `202` `{runId, taskId, status, eventsUrl}` |
+| POST | `/api/tasks/:id/run` | Queue or start a run (`{agent?, model?, budgetTokens?}`) → `202` `{runId, taskId, status, eventsUrl}` where `status` is `queued` or `running` |
 | GET | `/api/runs?taskId=` | List runs, optionally filtered |
 | GET | `/api/runs/:id` | Run detail |
 | POST | `/api/runs/:id/cancel` | Cancel a queued or running run → `202` |
-| GET | `/api/runs/:id/events` | SSE event stream with replay |
+| GET | `/api/runs/:id/events` | SSE event stream with replay; queued runs stay open with a snapshot comment |
 | GET | `/api/runs/:id/log` | Full log as plain text |
+
+`POST /api/tasks/:id/run` creates a durable run with `queueSource: "manual"` and enters the global queue; the scheduler may return the run as `queued` when the concurrency cap is full, or start it immediately as `running`. Run records include `queueSource` (`manual` or `continuous`) and `cancelReason` (`user`, `continuous_stop`, or `null`). A task that already has a running or queued run returns `409 CONFLICT_TASK_RUNNING`. Cancelling a queued run persists a terminal `run.cancelled` event with reason `user`, records `cancelReason: "user"`, leaves `startedAt` null, writes a `continuous.queue_cancelled` audit event, and does not signal a process. Cancelling a running run uses the normal abort path. Cancelling a finished run returns `409 CONFLICT_TASK_NOT_REVIEWABLE`.
+
+### Continuous mode
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/projects/:id/continuous` | Read scheduler status for a project |
+| POST | `/api/projects/:id/continuous/start` | Enable continuous mode, clear paused, preflight Docker if configured, and tick |
+| POST | `/api/projects/:id/continuous/pause` | Pause automatic continuous dispatch; active runs keep running and queued continuous runs wait |
+| POST | `/api/projects/:id/continuous/resume` | Enable continuous mode, clear paused, and tick |
+| POST | `/api/projects/:id/continuous/stop` | Disable continuous mode and cancel queued `continuous` runs with reason `continuous_stop` |
+
+All five endpoints require the normal bearer token and CSRF for `POST`, and return `200` with `{status}`:
+
+```json
+{
+  "status": {
+    "projectId": "prj_abc",
+    "state": "running",
+    "enabled": true,
+    "paused": false,
+    "autoApprove": false,
+    "maxConcurrentRuns": 2,
+    "activeRunIds": ["run_1"],
+    "queuedRunIds": ["run_2"],
+    "readyTaskIds": ["T-03"]
+  }
+}
+```
+
+`state` is `stopped` when disabled, `paused` when enabled and paused, and `running` when enabled and not paused. `activeRunIds` and `queuedRunIds` are filtered to the project's tasks. Unknown project ids return `404 NOT_FOUND`. `start` on a project with `sandbox.mode: "docker"` preflights Docker and the local image first; a failure returns `422 SANDBOX_UNAVAILABLE` with `details.reason` set to `missing_image`, `docker_unavailable`, or `image_missing`, records a `continuous.sandbox_preflight_failed` audit event, and does not enable the project. `maxConcurrentRuns` comes from the scheduler setting `EKA_MAX_CONCURRENT_RUNS` (integer `1`–`16`, default `2`; invalid values are ignored). See [docs/continuous.md](continuous.md) for scheduling, pause/resume/stop, recovery, guarded auto-approval, and audit semantics.
 
 ### Adapters
 
@@ -164,6 +197,8 @@ providers accept an OpenAI-compatible base URL; connection tests request
 `<baseUrl>/models` with a Bearer token when one is configured.
 
 The project config includes `notifications: {desktop: boolean}` (default `false`). `PUT /api/config` and `PUT /api/projects/:id/config` accept `notifications: {desktop?: boolean}` and merge it with the current value. When enabled, supported desktop environments (Linux `notify-send`, macOS `osascript`) receive best-effort notifications when a run finishes and awaits review, fails, or is cancelled; unsupported or missing notification binaries are skipped silently.
+
+The project config also includes `continuous: {enabled, autoApprove}` (both default `false`) and `sandbox: {mode, image, network, envAllowlist}` (defaults: `mode: "none"`, `image: ""`, `network: "none"`, `envAllowlist: []`). `PUT /api/config` and `PUT /api/projects/:id/config` accept partial nested `continuous` and `sandbox` objects, validate the merged config, write `.ekatools/project.json`, sync `continuous.autoApprove` to the project row, and trigger a scheduler tick. Docker mode requires a non-empty `image`; `network` is `none` or `bridge`; `envAllowlist` accepts up to 32 unique uppercase names matching `^[A-Z][A-Z0-9_]*$` and rejects `EKA_*`. Env allowlist entries store names only, never values. ekatools never pulls Docker images automatically. See [docs/sandbox.md](sandbox.md) for Docker requirements and limitations.
 
 ### Chat
 
@@ -244,7 +279,13 @@ Deploy paths exist when the server was started with a deploy engine (the default
 
 ## SSE event streams
 
-`GET /api/runs/:id/events`, `/api/previews/:id/events`, `/api/deployments/:id/events`, and `/api/chat/sessions/:id/events` stream `text/event-stream`. Every run event frame looks like:
+`GET /api/runs/:id/events`, `/api/previews/:id/events`, `/api/deployments/:id/events`, and `/api/chat/sessions/:id/events` stream `text/event-stream`. If the run is still queued, `GET /api/runs/:id/events` first sends an SSE comment snapshot, keeps the stream open, polls every 250 ms, and switches to live events when the run starts without duplicating or losing persisted events:
+
+```text
+: snapshot {"runId":"run_abc","status":"queued"}
+```
+
+Every run event frame looks like:
 
 ```text
 event: tool.call
@@ -266,7 +307,7 @@ Run event types (see the `RunEvent` union in `packages/shared/src/events.ts`):
 | `budget.warning` | `used`, `limit` |
 | `run.finished` | `status`, `summary`, `diffStat` |
 | `run.failed` | `status`, `error` |
-| `run.cancelled` | `reason?` |
+| `run.cancelled` | `reason?` (`user` or `continuous_stop`) |
 
 Preview streams emit `preview.status` frames (`{previewId, status, at}`); deployment streams emit `deploy.log` and `deploy.status` frames. All streams send a heartbeat comment every 15 seconds. Resume with `Last-Event-ID` (header or `lastEventId` query param): the server replays persisted events after that sequence.
 

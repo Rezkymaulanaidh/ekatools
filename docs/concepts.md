@@ -12,7 +12,7 @@ A project is a directory with a `.ekatools/` state folder. `eka init` creates:
 
 ```text
 .ekatools/
-├── project.json     # project config: id, name, base branch, model, policy, budget
+├── project.json     # project config: id, name, base branch, model, policy, budget, continuous, sandbox
 ├── state.db         # SQLite: projects, artifacts, tasks, runs, events, deployments
 ├── .env.local       # provider keys and session token (mode 0600, gitignored)
 ├── worktrees/       # one git worktree per active task
@@ -79,9 +79,21 @@ After approval the approved hunks are applied to the target branch (squash by de
 
 A run is one execution of a task by an agent (built-in loop or an external adapter). A run records the agent, model, status (`queued`, `running`, `succeeded`, `failed`, `cancelled`, `interrupted`), token usage, cost estimate, step count, and exit code. Every tool call, command output chunk, and status change is a persisted event, so `eka logs <runId>` replays history and `GET /api/runs/:id/events` streams it live with resume support.
 
-Runs stop deterministically: step limit (default 40, hard cap 100), token budget (default 200k per run), per-command timeout (300s), or a repeated-identical-tool-call detector.
+Runs are durable queue entries: each records `queueSource` (`manual` or `continuous`) and, when cancelled, `cancelReason` (`user` or `continuous_stop`). `POST /api/tasks/:id/run` can return the run as `queued` when the global concurrency cap is full; queued runs keep the task `ready` until dispatched. Cancelling a queued run persists a terminal `run.cancelled` event without signalling a process.
+
+Runs stop deterministically: step limit (default 40, hard cap 100), token budget (default 200k per run), per-command timeout (300s), or a repeated-identical-tool-call detector. If the server restarts with a run still marked `running`, boot reconciliation marks it `interrupted` and its task `failed`; it is never retried silently.
 
 Opt-in desktop notifications (`notifications.desktop` in project config, off by default) send a best-effort local notification when a run finishes and awaits review, fails, or is cancelled. They use `notify-send` on Linux and `osascript` on macOS; unsupported systems or missing binaries are skipped silently.
+
+## Continuous mode
+
+Continuous mode is an opt-in, persistent server-side scheduler in the running studio (`eka open`). A project has `continuous.enabled` and `continuous.autoApprove` (both default `false`) in `.ekatools/project.json`, plus a paused flag in SQLite. The scheduler promotes ready tasks, queues eligible ready tasks, and dispatches the oldest queued runs while active runs are below `maxConcurrentRuns` (default `2`, configurable with `EKA_MAX_CONCURRENT_RUNS` from `1` to `16`). Manual runs share the same global queue and concurrency cap.
+
+- **Start / pause / resume / stop** are available from the web header and board, the API (`/api/projects/:id/continuous/...`), and `eka continuous status|start|pause|resume|stop`. Pause stops new automatic work while active runs continue and queued continuous runs wait. Stop disables continuous mode and cancels queued continuous runs with reason `continuous_stop`; active runs and manual queued runs are unaffected.
+- **Recovery.** Server boot reconciles `running` runs to `interrupted` and their tasks to `failed`, while queued runs survive. A task is auto-enqueued only when it has no prior run or only prior continuous queued runs cancelled by Stop; explicit retries use the normal run action.
+- **Guarded auto-approval.** When enabled and `continuous.autoApprove` is true, a task in `review` can be auto-approved once per successful run only if every changed path fits the allowlist (`docs/**`, `*.md`, test fixture directories) and none match hard exclusions such as `package.json`, lockfiles, CI configs, or `.env*`; it uses the normal full squash approval path. Skipped or failed checks leave the task in `review`.
+
+See [docs/continuous.md](continuous.md) for full scheduling, queue, audit, and security semantics.
 
 ## Policy
 
@@ -93,6 +105,10 @@ The policy layer decides which tools and shell commands an agent may run. It is 
 - `requireConfirmation`: commands that pause for you
 
 Denials are visible in the event stream (`tool.denied`) and in `eka logs`. Path traversal outside the worktree is denied for file tools. Secret values are redacted from outputs before storage. The built-in deny floor (such as `sudo`, destructive `rm -rf`, force push, and `curl | sh`) cannot be overridden by project policy. See [docs/security.md](security.md) for the threat model and the limits of adapter isolation.
+
+## Docker sandbox
+
+Projects can opt into `sandbox.mode: "docker"` with a locally available `image`, optional `network` (`none` by default, or `bridge`), and an `envAllowlist` of host environment variable names. Built-in `run_command` tool calls and external adapter processes then run in ephemeral Docker containers with the task worktree writable, a read-only container root, dropped capabilities, no Docker socket, and no host environment except explicitly allowlisted names. Host file tools, the agent loop, model API calls, previews, deploys, web chat, and the studio server stay on the host. Docker mode never pulls an image automatically; missing Docker/daemon/image fails clearly with `SANDBOX_UNAVAILABLE`. See [docs/sandbox.md](sandbox.md) for requirements, flags, cleanup, and threat-model limitations.
 
 ## Web AI agent chat
 

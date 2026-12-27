@@ -3,6 +3,60 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.4.0 — unreleased
+
+### Added
+
+- Persistent continuous mode for the local studio server: a durable run queue
+  in SQLite, scheduler ticks that promote ready tasks, enqueue eligible work,
+  and dispatch oldest-first under a global concurrency cap (`EKA_MAX_CONCURRENT_RUNS`,
+  1–16, default 2). Manual runs enter the same queue with `queueSource: "manual"`.
+- Continuous start, pause, resume, and stop controls in the web header/board, the
+  API (`GET/POST /api/projects/:id/continuous[/start|pause|resume|stop]`), and
+  CLI (`eka continuous status|start|pause|resume|stop`, with `--json`). Stop
+  disables continuous mode and cancels queued continuous runs with
+  `cancelReason: "continuous_stop"`; active runs and manual queued runs are not
+  cancelled. Boot reconciliation marks persisted running runs as `interrupted`
+  and their tasks `failed`, while queued runs survive.
+- Guarded opt-in auto-approval (`continuous.autoApprove`, off by default): once
+  per successful review-ready run, using the normal full squash approval path
+  only when every changed path is allowlisted (`docs/**`, `*.md`, test fixture
+  directories) and none match hard exclusions (`package.json`, lockfiles,
+  `.github/**`/CI config, `.env*`, root YAML). Skipped/failed outcomes stay in
+  review and are audited.
+- Opt-in per-project Docker sandbox (`sandbox.mode: "docker"`, default `"none"`)
+  for `run_command` tool calls and external adapter processes: locally existing
+  image only (never auto-pulled), `network` `none` (default) or `bridge`,
+  explicit `envAllowlist` names only, read-only container root, dropped
+  capabilities, no Docker socket, worktree/git mounts, ephemeral containers with
+  cleanup on exit/abort/boot sweep. Missing Docker/daemon/image returns
+  `SANDBOX_UNAVAILABLE`; host file tools and model loop stay outside the
+  container. See `docs/sandbox.md` for requirements and limitations.
+- Continuous and sandbox settings section in the web settings form, queued run
+  state/cancel support in the task run view and SSE stream (queued snapshot
+  comment then live events), `SANDBOX_UNAVAILABLE`/`SANDBOX_FAILED` errors, and
+  durable `queueSource`/`cancelReason` run fields.
+- Audit events for continuous start/pause/resume/stop, auto-enqueue, guarded
+  auto-approval/skip, queue cancellation, boot reconciliation, and sandbox
+  preflight/cleanup failures.
+- Documentation for continuous mode (`docs/continuous.md`), Docker sandbox
+  (`docs/sandbox.md`), CLI/API/troubleshooting/security/concepts updates, and
+  0.4.0 release-checklist evidence.
+
+### Changed
+
+- Run creation is durable and queue-capable (`POST /api/tasks/:id/run` may
+  return `queued` or `running`); `CONFLICT_TASK_RUNNING` covers active or queued
+  runs, and cancelling a queued run persists a terminal `run.cancelled` event
+  without signalling a process.
+- Project config schema gains validated `continuous` and `sandbox` sections;
+  config updates merge partial nested patches, sync `continuous.autoApprove` to
+  the project row, and trigger a scheduler tick. SQLite migration v6 adds queue,
+  cancellation, and budget fields plus continuous paused state.
+- Existing worktree, chat approval, policy hard-deny floor, single-project
+  workspace, and foreground `eka build --all` behavior remain unchanged. Version
+  bumped to `0.4.0` (unreleased; no tag or publish).
+
 ## 0.3.1 — 2026-12-25
 
 ### Added

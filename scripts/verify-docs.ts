@@ -214,6 +214,28 @@ export function parseCommandRegistry(files: readonly SourceFile[]): CommandRegis
   const registry: CommandRegistry = new Map();
   for (const file of files) {
     const variables = new Map<string, string>();
+    const loopVariables = new Map<string, string[]>();
+    const actionArrays = new Map<string, string[]>();
+    for (const arrayMatch of file.source.matchAll(
+      /(?:const|let)\s+(\w+)[^=]*=\s*\[([\s\S]*?)\]\s*;/g,
+    )) {
+      const name = arrayMatch[1];
+      const body = arrayMatch[2];
+      if (name === undefined || body === undefined) continue;
+      const actions = [...body.matchAll(/\baction\s*:\s*"([^"]+)"/g)]
+        .map((match) => match[1])
+        .filter((action): action is string => action !== undefined);
+      if (actions.length > 0) actionArrays.set(name, actions);
+    }
+    for (const loopMatch of file.source.matchAll(
+      /for\s*\(\s*const\s*\{\s*(\w+)\s*(?:,[^}]*)?\}\s+of\s+(\w+)\s*\)/g,
+    )) {
+      const variable = loopMatch[1];
+      const arrayName = loopMatch[2];
+      if (variable === undefined || arrayName === undefined) continue;
+      const actions = actionArrays.get(arrayName);
+      if (actions !== undefined) loopVariables.set(variable, actions);
+    }
     let currentPath: string | null = null;
     const pattern =
       /(?:const|let)\s+(\w+)\s*=\s*program\s*\.command\(\s*"([^"]+)"\s*\)|program\s*\.command\(\s*"([^"]+)"\s*\)|(\w+)\s*\.command\(\s*"([^"]+)"\s*\)|\.(?:option|requiredOption)\(\s*"([^"]+)"|(\.action\()/g;
@@ -243,6 +265,19 @@ export function parseCommandRegistry(files: readonly SourceFile[]): CommandRegis
       } else if (match[7] !== undefined && currentPath !== null) {
         const spec = registry.get(currentPath);
         if (spec !== undefined) spec.hasAction = true;
+      }
+    }
+    // Commander also accepts a variable in `.command(variable)` when it is
+    // populated by iterating a literal array of `{ action: "..." }` entries.
+    for (const dynamicMatch of file.source.matchAll(/(\w+)\s*\.command\(\s*(\w+)\s*\)/g)) {
+      const parent = variables.get(dynamicMatch[1] ?? "");
+      const actions = loopVariables.get(dynamicMatch[2] ?? "");
+      if (parent === undefined || actions === undefined) continue;
+      const parentSpec = registry.get(parent);
+      if (parentSpec !== undefined) parentSpec.hasSubcommands = true;
+      for (const action of actions) {
+        const path = `${parent} ${action}`;
+        ensureSpec(registry, path).hasAction = true;
       }
     }
   }

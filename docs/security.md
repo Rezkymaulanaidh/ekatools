@@ -28,6 +28,10 @@ Threats considered:
    API-supplied command) that is destructive, started as the user.
 6. **Prompt injection** — a repository file that contains instructions trying
    to steer the agent.
+7. **Unattended execution and command/container escape** — continuous mode
+   auto-enqueues tasks and can auto-approve low-risk diffs; opt-in Docker
+   sandbox mode runs model-generated commands and adapter processes inside a
+   container, while host file tools and the Docker daemon remain on the host.
 
 Out of scope: multi-tenant hosting, remote access, and adversarial users on
 the same machine. If you need those, do not use this tool as-is.
@@ -88,6 +92,20 @@ shows every blocked attempt.
   remain encrypted in the local SQLite database via the machine key; they are
   not written to plaintext project files.
 
+## Continuous mode and auto-approval
+
+Continuous mode is opt-in (`continuous.enabled` default `false`) and only runs inside the loopback single-process studio server. Guarded auto-approval is also off by default (`continuous.autoApprove` default `false`) and applies only to projects with continuous mode enabled. It runs once per successful completed run, uses the normal full squash approval path (never partial or force merges), and requires every changed path to be allowlisted (`docs/**`, any `*.md`, test fixture directories). Hard exclusions always win: `package.json`, lockfiles, `.github/**` and other CI configs, `.env`/`.env.*`, root YAML files, and anything outside the allowlist. Paths are URL-decoded and rejected if absolute, Windows-drive, backslash, NUL, empty, or traversal segments; renames are checked on both sides. Skipped or failed auto-approvals stay in `review` and are audited.
+
+Stopping continuous mode cancels only queued `continuous` runs with reason `continuous_stop`; active runs keep running until finished or individually cancelled, and manual queued runs are unaffected. Server boot marks any persisted `running` run `interrupted` and its task `failed` rather than silently retrying. Continuous actions, queue cancellations, boot reconciliation, auto-approval outcomes, and sandbox preflight/cleanup failures write project audit events with task/run ids where applicable. See [docs/continuous.md](continuous.md).
+
+## Docker sandbox boundary
+
+The Docker sandbox is opt-in per project (`sandbox.mode` default `"none"`). When enabled, **only** built-in `run_command` tool calls and external adapter CLI processes execute inside ephemeral containers; built-in file tools (`read_file`, `list_dir`, `search_files`, `write_file`, `edit_file`), the host agent loop, model API calls, previews, deploys, web chat, and the studio server remain on the host. It reduces command/process access to the host but is **not** a whole-agent or multi-tenant security boundary.
+
+Container controls: worktree bind-mounted read-write at the same path, git metadata mounts (worktree git dir writable, shared git common dir read-only where separate), read-only container root, writable `/tmp` and `/tmp/eka-home` tmpfs, non-root `--user <uid>:<gid>`, `--cap-drop ALL`, `--security-opt no-new-privileges`, no privileged mode, and no Docker socket mount. Network is `none` by default (opt-in `bridge` publishes no ports). The host environment is not inherited: containers receive only internal `EKA_TASK_ID`/`EKA_RUN_ID`/`EKA_WORKTREE` and `HOME`, plus values for names in `sandbox.envAllowlist` (at most 32 unique uppercase `^[A-Z][A-Z0-9_]*$` names, never values, rejecting any `EKA_*`; `PATH`/`HOME` are never forwarded). Host API keys are not passed unless explicitly allowlisted.
+
+ekatools never pulls images automatically; the configured image must already exist locally and is part of your trusted supply chain. Missing Docker/daemon/image fails with `SANDBOX_UNAVAILABLE` and never falls back to host execution. Managed containers carry labels and are removed on exit, abort, and boot cleanup; cleanup/preflight failures are audited. Docker daemon/CLI access is root-equivalent on the host and remains outside the sandbox trust boundary, so do not treat the feature as a sandbox for hostile repositories relying on host file tools or arbitrary host execution. See [docs/sandbox.md](sandbox.md).
+
 ## Server boundaries
 
 - **Loopback only.** The studio server binds to `127.0.0.1`. There is no
@@ -133,10 +151,17 @@ before a fix is available.
 
 ## Limitations
 
-- **Adapter isolation is not a sandbox.** External CLIs run through adapters
-  execute with the user's full privileges. Nothing prevents an adapter from
-  reading arbitrary files or making network calls; the policy only screens
-  built-in loop tool calls.
+- **Adapter isolation is not a sandbox by default.** External CLIs run through
+  adapters execute with the user's full privileges; the policy only screens
+  built-in loop tool calls. The opt-in Docker sandbox runs `run_command` and
+  adapter processes inside a container boundary, but host file tools and the
+  agent loop stay on the host, and Docker daemon access is root-equivalent.
+  See [docs/sandbox.md](sandbox.md) for the exact scope.
+- **Continuous mode is single-server and explicit.** Scheduling assumes one
+  loopback studio process against one SQLite database; do not run multiple server
+  processes on the same state. Auto-approval is off by default and restricted
+  to the documented allowlist, while failed/interrupted runs are never retried
+  silently.
 - **Prompt injection from repo files is data, not commands.** ekatools does
   not attempt to detect or sanitize injected instructions in file content;
   it relies on the policy layer denying the resulting dangerous calls.
