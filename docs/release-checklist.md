@@ -9,8 +9,10 @@ the repo root before tagging any release.
 `0.4.0` in the root manifest, all package manifests, and `APP_VERSION` for the
 continuous-mode and Docker-sandbox work, but no git tag, release workflow run,
 or publish step has been performed. Automated gates pass on the feature branch;
-real-Docker, real-provider, and manual browser/install checks are **PENDING**
-below. The historical `0.3.1` evidence that follows is preserved verbatim.
+real-Docker, real-provider, and manual browser/install checks remain **PENDING**
+below. Per project decision, manual/live-provider evidence is skipped for
+`0.4.0` and deferred until `v1.0`. The historical `0.3.1` evidence that follows
+is preserved verbatim.
 
 ## 0.4.0 (unreleased) — automated gates
 
