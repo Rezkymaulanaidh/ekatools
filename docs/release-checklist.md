@@ -1,37 +1,36 @@
-# Release checklist (0.4.0 unreleased; 0.3.1 prerelease history)
+# Release checklist (0.4.0 released as prerelease; 0.3.1 prerelease history)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
 
-**Status (2026-12-27):** `0.4.0` is **unreleased**. The version is bumped to
-`0.4.0` in the root manifest, all package manifests, and `APP_VERSION` for the
-continuous-mode and Docker-sandbox work, but no git tag, release workflow run,
-or publish step has been performed. Automated gates pass on the feature branch;
-real-Docker, real-provider, and manual browser/install checks remain **PENDING**
-below. Per project decision, manual/live-provider evidence is skipped for
-`0.4.0` and deferred until `v1.0`. The historical `0.3.1` evidence that follows
-is preserved verbatim.
+**Status (2026-12-27):** `0.4.0` was published as a **prerelease** on
+2026-12-27 at https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.0
+by release workflow run `52078369749` (9 assets; tag `v0.4.0` points to
+`fdfb121`). Automated gates pass. Real-Docker, real-provider, and manual
+browser/install checks remain **PENDING** below; per project decision,
+manual/live-provider evidence is skipped for `0.4.0` and deferred until `v1.0`.
+The historical `0.3.1` evidence that follows is preserved verbatim.
 
-## 0.4.0 (unreleased) — automated gates
+## 0.4.0 (prerelease) — automated gates
 
 | Check | Evidence | Status |
 |---|---|---|
-| Lint (Biome) | `bun run lint` | PASS (2026-12-27, 0.4.0 unreleased; 0 errors, 20 warnings) |
-| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-27, 0.4.0 unreleased) |
-| Test suite | `bun --bun vitest run --coverage`; `bun run test:e2e` | PASS (2026-12-27, 0.4.0 unreleased): 134 files passed / 1 skipped (135 total), 1220 tests passed / 2 skipped; `test:e2e` 1 file / 1 test. Coverage: lines 90.30%, statements 87.84%, functions 87.86%, branches 73.75%. Default run needs no Docker, network, or live providers; optional Docker integration is gated by `EKA_DOCKER_TESTS=1` and was not run |
-| Build (web + binary) | `bun run build` | PASS (2026-12-27, 0.4.0 unreleased): local `dist/eka` 160.34 MB with embedded web UI (`Binary version: 0.4.0`, asset `/assets/index-DIFUlkSN.js`) |
-| Performance budgets | `bun run bench` | PASS (2026-12-27, 0.4.0 unreleased): CLI cold start 131.9 ms <= 150 ms, server healthy 152.2 ms <= 800 ms, event throughput 1248 events/s >= 500, idle RSS 71 MB <= 120 MB (advisory) |
-| Installer script | `bash -n install.sh scripts/smoke-binary.sh` | PASS (2026-12-27, 0.4.0 unreleased): shell syntax OK; live install of 0.4.0: **PENDING** (unreleased) |
-| Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-27, 0.4.0 unreleased): local standalone binary reports `0.4.0` and serves `/` plus `/assets/index-DIFUlkSN.js` from embedded `packages/web/dist` |
-| Release binaries | `.github/workflows/release.yml` | **PENDING** (0.4.0 unreleased; no tag, workflow run, or publish performed) |
-| Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-27, 0.4.0 unreleased): 43 commands in 15 files |
+| Lint (Biome) | `bun run lint` | PASS (2026-12-27, 0.4.0 prerelease; 0 errors, 20 warnings) |
+| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-27, 0.4.0 prerelease) |
+| Test suite | `bun --bun vitest run --coverage`; `bun run test:e2e` | PASS (2026-12-27, 0.4.0 prerelease): 134 files passed / 1 skipped (135 total), 1220 tests passed / 2 skipped; `test:e2e` 1 file / 1 test. Coverage: lines 90.30%, statements 87.84%, functions 87.86%, branches 73.75%. Default run needs no Docker, network, or live providers; optional Docker integration is gated by `EKA_DOCKER_TESTS=1` and was not run |
+| Build (web + binary) | `bun run build` | PASS (2026-12-27, 0.4.0 prerelease): local `dist/eka` 160.34 MB with embedded web UI (`Binary version: 0.4.0`, asset `/assets/index-DIFUlkSN.js`) |
+| Performance budgets | `bun run bench` | PASS (2026-12-27, 0.4.0 prerelease): CLI cold start 131.9 ms <= 150 ms, server healthy 152.2 ms <= 800 ms, event throughput 1248 events/s >= 500, idle RSS 71 MB <= 120 MB (advisory) |
+| Installer script | `bash -n install.sh scripts/smoke-binary.sh`; `bun --bun vitest run scripts/install.test.ts` | PASS (2026-12-27, 0.4.0 prerelease): shell syntax OK and offline installer tests pass in the full suite; live install of 0.4.0: **PENDING** (release is published; live install not run) |
+| Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-27, 0.4.0 prerelease): local standalone binary reports `0.4.0` and serves `/` plus `/assets/index-DIFUlkSN.js` from embedded `packages/web/dist` |
+| Release binaries | `.github/workflows/release.yml` (tag push `v*` or manual) | PASS (2026-12-27, 0.4.0 prerelease): `v0.4.0` prerelease published by run `52078369749` with 9 assets; tag `v0.4.0` at `fdfb121`; https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.0 |
+| Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-27, 0.4.0 prerelease): 43 commands in 15 files |
 | Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2026-12-27): all `0.4.0` |
-| Continuous queue, scheduler, recovery, and auto-approval | `bun --bun vitest run packages/core/test/workspace/auto-approve.test.ts packages/server/test/continuous-scheduler.test.ts packages/server/test/continuous-api.test.ts packages/cli/test/continuous.test.ts` (included in the full run) | PASS at test level (2026-12-27, 0.4.0 unreleased): durable queued runs, pause/resume/stop, boot reconciliation, guarded auto-approval allowlist/exclusions, queued cancellation and SSE, API/CLI controls |
-| Docker sandbox without a daemon | `bun --bun vitest run packages/core/test/sandbox packages/core/test/adapters/sandbox.test.ts` (included in the full run; fakes only) | PASS at test level (2026-12-27, 0.4.0 unreleased): command runner, tool routing, adapter process execution, mount/env/network/security args, no auto-pull, `SANDBOX_UNAVAILABLE`, cleanup; real Docker **PENDING** |
+| Continuous queue, scheduler, recovery, and auto-approval | `bun --bun vitest run packages/core/test/workspace/auto-approve.test.ts packages/server/test/continuous-scheduler.test.ts packages/server/test/continuous-api.test.ts packages/cli/test/continuous.test.ts` (included in the full run) | PASS at test level (2026-12-27, 0.4.0 prerelease): durable queued runs, pause/resume/stop, boot reconciliation, guarded auto-approval allowlist/exclusions, queued cancellation and SSE, API/CLI controls |
+| Docker sandbox without a daemon | `bun --bun vitest run packages/core/test/sandbox packages/core/test/adapters/sandbox.test.ts` (included in the full run; fakes only) | PASS at test level (2026-12-27, 0.4.0 prerelease): command runner, tool routing, adapter process execution, mount/env/network/security args, no auto-pull, `SANDBOX_UNAVAILABLE`, cleanup; real Docker **PENDING** |
 
-## 0.4.0 (unreleased) — manual and live-provider checks
+## 0.4.0 (prerelease) — manual and live-provider checks
 
 | Check | Evidence | Status |
 |---|---|---|
@@ -39,7 +38,7 @@ is preserved verbatim.
 | Continuous mode end to end in the web UI against a real running daemon (`start`/`pause`/`resume`/`stop`, queued run cancel, settings save, SSE reconnect) | `packages/web/test`, `packages/server/test/continuous-*.test.ts`; manual browser run | **PENDING** (automated only; no manual browser pass) |
 | Continuous run with a live provider and guarded auto-approval on a real repository diff | `packages/core/test/workspace/auto-approve.test.ts`; live provider run | **PENDING** (needs real provider keys and a live model) |
 | Upgrade an existing 0.3.1 project to 0.4.0 (migration 6, queued/reconciled runs) on a real project | `packages/core/test/db/legacy-migration.test.ts`; real project upgrade | PASS at test level; real-project upgrade **PENDING** |
-| Live install of the built 0.4.0 binary via `install.sh` on Linux/macOS | `scripts/smoke-binary.sh`; `scripts/install.test.ts`; live install | **PENDING** (0.4.0 is unreleased) |
+| Live install of the built 0.4.0 binary via `install.sh` on Linux/macOS | `scripts/smoke-binary.sh`; `scripts/install.test.ts`; live install | **PENDING** (release assets published; live install not run; deferred to v1.0) |
 
 **Status (2026-12-25):** `0.3.1` was published as a **prerelease** on
 2026-12-25 at https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.3.1
@@ -192,10 +191,13 @@ automated gates and complete the pending manual/live-provider checks before
 promoting a stable release.
 
 
-The 2026-12-27 0.4.0 unreleased full run passed 134 test files / 1220 tests
+The 2026-12-27 0.4.0 prerelease full run passed 134 test files / 1220 tests
 (1 file / 2 tests skipped, including the optional real-Docker integration
 gate), with coverage lines 90.30%, statements 87.84%, functions 87.86%, and
 branches 73.75%. Separate `bun run test:e2e` (1/1), docs verification (43
 commands in 15 files), lint (0 errors, 20 warnings), typecheck, local build
 (`dist/eka` 160.34 MB, version `0.4.0`), embedded-web smoke test, and benchmark
-also pass. No 0.4.0 tag, release workflow, or publish was performed.
+also pass. `0.4.0` is published as a prerelease (workflow run `52078369749`),
+so `install.sh` pre-release resolves to `v0.4.0`; the environment has no stable
+release channel, so the `release` channel reports that clearly. Manual,
+live-provider, and real-Docker checks remain deferred to `v1.0`.

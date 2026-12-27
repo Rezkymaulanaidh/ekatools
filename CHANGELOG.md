@@ -3,7 +3,7 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
-## 0.4.0 — unreleased
+## 0.4.0 — 2026-12-27
 
 ### Added
 
@@ -55,7 +55,7 @@ All notable changes to ekatools are documented here. Versions follow semver;
   cancellation, and budget fields plus continuous paused state.
 - Existing worktree, chat approval, policy hard-deny floor, single-project
   workspace, and foreground `eka build --all` behavior remain unchanged. Version
-  bumped to `0.4.0` (unreleased; no tag or publish).
+  bumped to `0.4.0` and published as a prerelease.
 
 ## 0.3.1 — 2026-12-25
 
