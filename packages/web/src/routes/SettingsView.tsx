@@ -13,14 +13,16 @@ export interface SettingsViewProps {
 
 function TokenGate() {
   return (
-    <section className="eka-card eka-reveal mx-auto max-w-2xl p-6">
+    <section className="eka-card eka-grid-surface eka-reveal mx-auto max-w-2xl p-6">
       <p className="eka-kicker">Session required</p>
-      <h1 className="mt-2 font-display text-3xl text-ink">Open this studio through the CLI</h1>
+      <h1 className="mt-2 font-display text-2xl font-medium text-ink">
+        Open this studio through the CLI
+      </h1>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         The control panel can edit local files, so the server asks for a session token. Run this in
         your project folder and open the printed URL:
       </p>
-      <pre className="mt-4 overflow-x-auto rounded-sm border border-line bg-canvas p-3 font-mono text-xs text-ink">
+      <pre className="mt-4 overflow-x-auto rounded-xl border border-line bg-surface p-3.5 font-mono text-xs text-ink">
         eka open
       </pre>
       <p className="mt-2 text-xs text-muted">
@@ -52,7 +54,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="eka-kicker">Control panel</p>
-          <h1 className="mt-1 font-display text-4xl text-ink">Settings</h1>
+          <h1 className="mt-1 font-display text-3xl font-medium text-ink">Settings</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
             Everything ekatools needs, in plain language. Changes save to disk as you go, so there
             is no separate save button for project settings.
@@ -82,7 +84,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
 
       <nav
         aria-label="Settings sections"
-        className="flex flex-wrap gap-2 rounded-sm border border-line bg-surface px-3 py-2"
+        className="sticky top-4 z-10 flex flex-wrap gap-1 rounded-xl border border-line bg-surface/90 p-1.5 shadow-sm backdrop-blur"
       >
         {[
           ["start", "Start here"],
@@ -101,7 +103,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           <a
             key={id}
             href={`#${id}`}
-            className="rounded-sm px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted hover:bg-canvas hover:text-ink"
+            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted transition-colors duration-150 hover:bg-canvas hover:text-ink"
           >
             {label}
           </a>
@@ -116,7 +118,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           </p>
           <button
             type="button"
-            className="eka-button eka-button--secondary"
+            className="eka-button eka-button-secondary"
             onClick={() => onNavigate("/")}
           >
             Back to projects
@@ -124,10 +126,10 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
         </section>
       ) : (
         <>
-          <section id="start" className="eka-card scroll-mt-24 space-y-4 p-5">
+          <section id="start" className="eka-card scroll-mt-24 space-y-5 p-5">
             <div>
               <p className="eka-kicker">Start here</p>
-              <h2 className="mt-1 font-display text-2xl text-ink">
+              <h2 className="mt-1 font-display text-2xl font-medium text-ink">
                 Set up ekatools in three steps
               </h2>
               <p className="mt-1 text-sm leading-relaxed text-muted">
@@ -153,15 +155,15 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
                   "Adjust the token and USD budget, safety policy, preview, and deploy target.",
                 ],
               ].map(([step, title, copy]) => (
-                <li key={step} className="rounded-sm border border-line bg-canvas p-3">
-                  <span className="eka-chip">{step}</span>
-                  <p className="mt-2 text-sm font-semibold text-ink">{title}</p>
+                <li key={step} className="rounded-xl border border-line bg-canvas p-4">
+                  <span className="eka-chip font-mono tabular-nums">{step}</span>
+                  <p className="mt-2.5 text-sm font-medium text-ink">{title}</p>
                   <p className="mt-1 text-xs leading-relaxed text-muted">{copy}</p>
                 </li>
               ))}
             </ol>
-            <div className="rounded-sm border border-line bg-canvas p-3 text-xs leading-relaxed text-muted">
-              <p className="font-semibold text-ink">Where changes are saved</p>
+            <div className="rounded-xl border border-line bg-canvas p-4 text-xs leading-relaxed text-muted">
+              <p className="font-medium text-ink">Where changes are saved</p>
               <ul className="mt-1 list-disc space-y-1 pl-4">
                 <li>
                   Project settings: <code>.ekatools/project.json</code>
@@ -178,7 +180,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           </section>
 
           {projectId === null && projectsQuery.isSuccess && projects.length === 0 ? (
-            <div className="rounded-sm border border-status-warn-border bg-status-warn-bg px-4 py-3 text-sm text-status-warn-text">
+            <div className="rounded-xl border border-status-warn-border bg-status-warn-bg px-3.5 py-2.5 text-sm text-status-warn-text">
               No project exists yet. You can still add provider keys for this workspace; create a
               project from the home screen to unlock project, budget, safety, preview, and deploy
               settings.
@@ -192,7 +194,9 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           <section id="providers" className="scroll-mt-24 space-y-4">
             <div>
               <p className="eka-kicker">AI providers</p>
-              <h2 className="mt-1 font-display text-2xl text-ink">Bring your own AI key</h2>
+              <h2 className="mt-1 font-display text-2xl font-medium text-ink">
+                Bring your own AI key
+              </h2>
               <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">
                 Keys are never shown back in full. Environment variables win over project keys, and
                 project keys win over your user config. Use Test connection after saving a key.

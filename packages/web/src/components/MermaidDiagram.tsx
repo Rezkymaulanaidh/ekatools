@@ -6,10 +6,21 @@ let renderCounter = 0;
 
 function ensureMermaidInitialized(): void {
   if (mermaidInitialized) return;
+  const dark = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
-    theme: "default",
+    theme: dark ? "dark" : "neutral",
+    themeVariables: {
+      fontFamily: "Avenir Next, Segoe UI, ui-sans-serif, system-ui, sans-serif",
+      fontSize: "13px",
+      primaryColor: dark ? "#1e332c" : "#e8f1ec",
+      primaryTextColor: dark ? "#f0eee6" : "#1f2521",
+      primaryBorderColor: dark ? "#3f6355" : "#9dbdae",
+      lineColor: dark ? "#5c7066" : "#9aa69f",
+      secondaryColor: dark ? "#24302a" : "#f4f1e9",
+      tertiaryColor: dark ? "#1b221e" : "#fbfaf6",
+    },
   });
   mermaidInitialized = true;
 }
@@ -54,10 +65,10 @@ export function MermaidDiagram({ code, className = "" }: MermaidDiagramProps) {
     return (
       <div
         role="alert"
-        className={`rounded-sm border border-status-danger-border bg-status-danger-bg p-3 text-status-danger-text ${className}`}
+        className={`rounded-xl border border-status-danger-border bg-status-danger-bg p-3.5 text-status-danger-text ${className}`}
       >
-        <p className="text-xs font-semibold">Diagram could not be rendered: {error}</p>
-        <pre className="mt-2 overflow-auto whitespace-pre-wrap rounded-sm border border-status-danger-border/70 bg-surface/70 p-2 font-mono text-[11px]">
+        <p className="text-xs font-medium">Diagram could not be rendered: {error}</p>
+        <pre className="mt-2 overflow-auto whitespace-pre-wrap rounded-lg border border-status-danger-border/70 bg-surface/70 p-2.5 font-mono text-[11px]">
           {code}
         </pre>
       </div>
@@ -68,7 +79,7 @@ export function MermaidDiagram({ code, className = "" }: MermaidDiagramProps) {
     <div
       role="img"
       aria-label="Task dependency graph"
-      className={`min-h-32 overflow-x-auto rounded-sm border border-line bg-surface p-3 ${className}`}
+      className={`min-h-32 overflow-x-auto rounded-xl border border-line bg-canvas p-3 ${className}`}
     >
       {svg ? (
         <div
@@ -77,8 +88,8 @@ export function MermaidDiagram({ code, className = "" }: MermaidDiagramProps) {
           dangerouslySetInnerHTML={{ __html: svg }}
         />
       ) : (
-        <p className="py-10 text-center font-mono text-[11px] text-muted" role="status">
-          Loading…
+        <p className="py-10 text-center text-[12px] text-muted" role="status">
+          Loading diagram…
         </p>
       )}
     </div>

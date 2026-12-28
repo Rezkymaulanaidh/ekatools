@@ -1,6 +1,7 @@
 import type { TaskBoard, TaskBoardItem, TaskStatus } from "@ekatools/shared";
 import { ContinuousControls } from "../components/ContinuousControls";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { Icon } from "../components/Icon";
 import { getSessionToken } from "../lib/api";
 import { useBoard, useProject } from "../lib/queries";
 
@@ -32,7 +33,7 @@ const COLUMNS: BoardColumn[] = [
   { key: "ready", title: "Ready", statuses: ["ready"] },
   {
     key: "active",
-    title: "In progress / Review / Changes",
+    title: "In progress",
     statuses: ["running", "review", "changes"],
   },
   { key: "done", title: "Done", statuses: ["done"] },
@@ -53,32 +54,30 @@ function TaskCard({
     task.boardStatus !== "cancelled" &&
     task.boardStatus !== "failed";
   return (
-    <article className="eka-card p-3">
+    <article className="rounded-xl border border-line bg-surface p-3.5 transition-[border-color,transform] duration-150 ease-[var(--eka-ease)] hover:border-line-strong">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+          <p className="font-mono text-[11px] font-medium text-muted">
             {task.id} · P{task.priority}
           </p>
-          <h3 className="mt-1 text-sm font-semibold leading-snug text-ink">{task.title}</h3>
+          <h3 className="mt-1 text-[13px] font-medium leading-snug text-ink">{task.title}</h3>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {task.stale ? (
-            <span className="eka-chip border-status-stale-border bg-status-stale-bg text-status-stale-text">
+            <span className="eka-status-badge border-status-stale-border bg-status-stale-bg text-status-stale-text">
               stale
             </span>
           ) : null}
-          <span
-            className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] ${statusStyles[task.boardStatus]}`}
-          >
+          <span className={`eka-status-badge ${statusStyles[task.boardStatus]}`}>
             {task.boardStatus}
           </span>
         </div>
       </div>
       {task.branch ? (
-        <p className="mt-2 break-all font-mono text-[10px] text-muted">branch {task.branch}</p>
+        <p className="mt-2 break-all font-mono text-[11px] text-muted">branch {task.branch}</p>
       ) : null}
       {task.blockedBy.length > 0 ? (
-        <p className="mt-1.5 text-[11px] leading-relaxed text-status-danger-text">
+        <p className="mt-2 text-[11px] leading-relaxed text-status-danger-text">
           Blocked by{" "}
           {task.blockedBy.map((dependency) => `${dependency.id} (${dependency.status})`).join(", ")}
         </p>
@@ -87,9 +86,10 @@ function TaskCard({
         <button
           type="button"
           onClick={() => onNavigate(`/p/${projectId}/tasks/${task.id}`)}
-          className="eka-button eka-button-quiet mt-2"
+          className="eka-button eka-button-quiet -ml-2.5 mt-2"
         >
           {task.worktreePath ? "Review diff" : "Open task"}
+          <Icon name="arrow-right" size={14} />
         </button>
       ) : null}
     </article>
@@ -105,9 +105,9 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
 
   if (!tokenPresent) {
     return (
-      <section className="eka-card mx-auto max-w-2xl p-6">
+      <section className="eka-card eka-grid-surface mx-auto max-w-2xl p-6">
         <p className="eka-kicker">Session required</p>
-        <h1 className="mt-2 font-display text-2xl font-semibold text-ink">
+        <h1 className="mt-2 font-display text-2xl font-medium text-ink">
           Open this studio via <code>eka open</code>
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -117,61 +117,64 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
     );
   }
 
+  const ratio = Math.min(1, Math.max(0, (data?.progress.percent ?? 0) / 100));
+
   return (
-    <div className="eka-reveal space-y-5">
+    <div className="eka-reveal space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <button
             type="button"
             onClick={() => onNavigate(`/p/${projectId}`)}
-            className="eka-button eka-button-quiet"
+            className="eka-button eka-button-quiet -ml-2.5"
           >
-            ← Project overview
+            <Icon name="arrow-left" size={15} />
+            Project overview
           </button>
-          <p className="eka-kicker mt-2">Task board</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
-            Work in flight
-          </h1>
+          <p className="eka-kicker mt-3">Task board</p>
+          <h1 className="mt-1 font-display text-3xl font-medium text-ink">Work in flight</h1>
         </div>
-        <div className="flex flex-wrap items-start justify-end gap-2">
-          <ContinuousControls projectId={projectId} projectName={projectName} />
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => onNavigate(`/p/${projectId}/plan`)}
-              className="eka-button eka-button-secondary"
-            >
-              Open plan
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate(`/p/${projectId}/deploy`)}
-              className="eka-button eka-button-secondary"
-            >
-              Deploy
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate(`/p/${projectId}/insights`)}
-              className="eka-button eka-button-secondary"
-            >
-              Insights
-            </button>
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate(`/p/${projectId}/plan`)}
+            className="eka-button eka-button-secondary"
+          >
+            Open plan
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate(`/p/${projectId}/deploy`)}
+            className="eka-button eka-button-secondary"
+          >
+            Deploy
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate(`/p/${projectId}/insights`)}
+            className="eka-button eka-button-secondary"
+          >
+            Insights
+          </button>
         </div>
       </header>
 
       {board.error ? <ErrorBanner error={board.error} title="Could not load board" /> : null}
 
+      <ContinuousControls projectId={projectId} projectName={projectName} />
+
       {data ? (
-        <section className="eka-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-ink">
-              {data.progress.done} of {data.progress.total} tasks done
-            </p>
-            <p className="font-mono text-[11px] text-muted">
-              {data.counts.blocked} blocked · {data.counts.ready} ready · {data.counts.running}{" "}
-              running · {data.counts.review} review · {data.counts.changes} changes
+        <section className="eka-card p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="eka-kicker">Task progress</p>
+              <p className="mt-2 text-sm text-muted">
+                <span className="font-medium text-ink tabular-nums">{data.progress.done}</span> of{" "}
+                <span className="tabular-nums">{data.progress.total}</span> tasks done
+              </p>
+            </div>
+            <p className="font-display text-2xl leading-none text-ink tabular-nums">
+              {Math.round(data.progress.percent)}%
             </p>
           </div>
           <div
@@ -180,30 +183,34 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label="Task completion"
-            className="mt-3 h-2 w-full overflow-hidden rounded-sm border border-line bg-canvas"
+            className="mt-4 h-2 w-full overflow-hidden rounded-full bg-canvas"
           >
             <div
-              className="h-full bg-accent transition-[width] duration-300"
-              style={{ width: `${Math.min(100, Math.max(0, data.progress.percent))}%` }}
+              className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-500 ease-[var(--eka-ease)]"
+              style={{ transform: `scaleX(${ratio})` }}
             />
           </div>
+          <p className="mt-3 font-mono text-[11px] leading-relaxed text-muted">
+            {data.counts.blocked} blocked · {data.counts.ready} ready · {data.counts.running}{" "}
+            running · {data.counts.review} review · {data.counts.changes} changes
+          </p>
         </section>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="eka-stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {COLUMNS.map((column) => {
           const tasks = (data?.tasks ?? []).filter((task) =>
             column.statuses.includes(task.boardStatus),
           );
           return (
-            <section key={column.key} className="eka-card p-3">
-              <div className="flex items-center justify-between border-b border-line pb-2">
-                <h2 className="font-display text-lg font-semibold text-ink">{column.title}</h2>
-                <span className="eka-chip">{tasks.length}</span>
+            <section key={column.key} className="rounded-2xl border border-line bg-canvas/60 p-4">
+              <div className="flex items-center justify-between gap-2 px-0.5 pb-3">
+                <h2 className="font-display text-lg font-medium text-ink">{column.title}</h2>
+                <span className="eka-chip tabular-nums">{tasks.length}</span>
               </div>
-              <div className="mt-3 space-y-2.5">
+              <div className="space-y-2.5">
                 {tasks.length === 0 ? (
-                  <p className="rounded-sm border border-dashed border-line bg-canvas px-2 py-4 text-center text-[11px] text-muted">
+                  <p className="rounded-xl border border-dashed border-line bg-surface/60 px-3 py-6 text-center text-[11px] text-muted">
                     Nothing here.
                   </p>
                 ) : (

@@ -1,6 +1,7 @@
 import type { DeploymentDto, DeployPreflightDto } from "@ekatools/shared";
 import { useEffect, useRef, useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { Icon } from "../components/Icon";
 import { getSessionToken } from "../lib/api";
 import {
   DEPLOY_ENVIRONMENTS,
@@ -46,13 +47,7 @@ const PHASE_STYLE: Record<string, string> = {
 };
 
 function StatusBadge({ status }: { status: string }) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] ${deploymentStatusStyle(status)}`}
-    >
-      {status}
-    </span>
-  );
+  return <span className={`eka-status-badge ${deploymentStatusStyle(status)}`}>{status}</span>;
 }
 
 function LogPanel({
@@ -79,14 +74,16 @@ function LogPanel({
   });
   const isEmpty = lines.length === 0 && (logText === undefined || logText.length === 0);
   return (
-    <div className="rounded-sm border border-line bg-canvas">
-      <div className="flex items-center justify-between border-b border-line px-2.5 py-1.5">
+    <div className="overflow-hidden rounded-2xl border border-line bg-canvas">
+      <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
         <p className="eka-kicker">Deploy log</p>
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-          {live ? "streaming…" : "idle"}
-        </p>
+        <span
+          className={`eka-status-badge ${live ? "border-status-info-border bg-status-info-bg text-status-info-text" : ""}`}
+        >
+          {live ? "streaming" : "idle"}
+        </span>
       </div>
-      <div ref={scrollRef} className="max-h-80 overflow-auto px-2.5 py-2">
+      <div ref={scrollRef} className="max-h-80 overflow-auto px-3.5 py-3">
         {isEmpty ? (
           <p className="font-mono text-[11px] text-muted">No log output yet.</p>
         ) : (
@@ -94,7 +91,7 @@ function LogPanel({
             {keyedGroups.map((group) => (
               <div key={group.key}>
                 <p
-                  className={`font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${PHASE_STYLE[group.phase] ?? "text-muted"}`}
+                  className={`font-mono text-[11px] font-semibold ${PHASE_STYLE[group.phase] ?? "text-muted"}`}
                 >
                   {PHASE_LABEL[group.phase] ?? group.phase}
                 </p>
@@ -121,15 +118,15 @@ function PreflightCard({
 }) {
   const buildCommand = preflight.buildCommand.join(" ");
   return (
-    <section className="eka-card p-4">
+    <section className="eka-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="eka-kicker">Preflight · {providerLabel(preflight.provider)}</p>
         <label className="flex items-center gap-2">
-          <span className="eka-kicker">Environment</span>
+          <span className="eka-label">Environment</span>
           <select
             value={environment}
             onChange={(event) => onEnvironmentChange(event.target.value as DeployEnvironment)}
-            className="rounded-sm border border-line bg-canvas px-2 py-1 font-mono text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+            className="eka-select font-mono text-xs"
           >
             {DEPLOY_ENVIRONMENTS.map((option) => (
               <option key={option} value={option}>
@@ -140,42 +137,42 @@ function PreflightCard({
         </label>
       </div>
       {environment === "production" ? (
-        <p className="mt-2 rounded-sm border border-status-danger-border bg-status-danger-bg px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-status-danger-text">
+        <p className="mt-3 rounded-lg border border-status-danger-border bg-status-danger-bg px-3 py-2 font-mono text-[11px] font-medium text-status-danger-text">
           Production · deploys to the live site
         </p>
       ) : null}
       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-3">
         <div>
-          <dt className="eka-kicker">Branch</dt>
-          <dd className="mt-0.5 font-mono text-xs">{preflight.branch}</dd>
+          <dt className="eka-label block">Branch</dt>
+          <dd className="mt-1 font-mono text-xs">{preflight.branch}</dd>
         </div>
         <div>
-          <dt className="eka-kicker">Commit</dt>
-          <dd className="mt-0.5 break-all font-mono text-xs">{preflight.commitSha || "unknown"}</dd>
+          <dt className="eka-label block">Commit</dt>
+          <dd className="mt-1 break-all font-mono text-xs">{preflight.commitSha || "unknown"}</dd>
         </div>
         <div>
-          <dt className="eka-kicker">Build → output</dt>
-          <dd className="mt-0.5 break-all font-mono text-xs">
+          <dt className="eka-label block">Build → output</dt>
+          <dd className="mt-1 break-all font-mono text-xs">
             {buildCommand} → {preflight.outputDir}/
           </dd>
         </div>
         <div>
-          <dt className="eka-kicker">Token</dt>
-          <dd className="mt-0.5 font-mono text-xs">
+          <dt className="eka-label block">Token</dt>
+          <dd className="mt-1 font-mono text-xs">
             {preflight.tokenPresent
               ? (preflight.tokenMasked ?? "present")
               : "missing — set it before deploying"}
           </dd>
         </div>
         <div>
-          <dt className="eka-kicker">Provider CLI</dt>
-          <dd className="mt-0.5 font-mono text-xs">
+          <dt className="eka-label block">Provider CLI</dt>
+          <dd className="mt-1 font-mono text-xs">
             {preflight.cliAvailable ? "installed" : "not found on PATH"}
           </dd>
         </div>
         <div>
-          <dt className="eka-kicker">Working tree</dt>
-          <dd className="mt-0.5 font-mono text-xs">{preflight.dirtyTree ? "dirty" : "clean"}</dd>
+          <dt className="eka-label block">Working tree</dt>
+          <dd className="mt-1 font-mono text-xs">{preflight.dirtyTree ? "dirty" : "clean"}</dd>
         </div>
       </dl>
       {preflight.missingEnvKeys.length > 0 ? (
@@ -208,17 +205,15 @@ function HistoryRow({
   const url = deployment.url === null ? null : parseDeployUrl(deployment.url);
   const rollbackable = deployment.status === "ready" && !rollbackPending;
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2 last:border-b-0">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line py-3 last:border-b-0">
       <StatusBadge status={deployment.status} />
-      <span className="font-mono text-xs font-semibold text-ink">
+      <span className="font-mono text-xs font-medium text-ink">
         {providerLabel(deployment.provider)}
       </span>
-      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-        {deployment.environment}
-      </span>
+      <span className="font-mono text-[11px] text-muted">{deployment.environment}</span>
       <span className="font-mono text-[11px] text-muted">{deployment.branch}</span>
-      <span className="font-mono text-[10px] text-muted">{deployment.commitSha.slice(0, 7)}</span>
-      <span className="font-mono text-[10px] text-muted">
+      <span className="font-mono text-[11px] text-muted">{deployment.commitSha.slice(0, 7)}</span>
+      <span className="font-mono text-[11px] text-muted">
         {formatDeployDuration(deployment.createdAt, deployment.finishedAt)}
       </span>
       {url !== null ? (
@@ -231,7 +226,7 @@ function HistoryRow({
           open
         </a>
       ) : null}
-      <span className="ml-auto font-mono text-[10px] text-muted">{deployment.id}</span>
+      <span className="ml-auto font-mono text-[11px] text-muted">{deployment.id}</span>
       <button
         type="button"
         onClick={() => onRollback(deployment)}
@@ -273,7 +268,7 @@ function EnvVarsTable({ projectId }: { projectId: string }) {
 
   const rows = envVars.data?.envVars ?? [];
   return (
-    <section className="eka-card p-4">
+    <section className="eka-card p-5">
       <p className="eka-kicker">Environment variables</p>
       <p className="mt-1 text-xs leading-relaxed text-muted">
         Values are encrypted at rest and only sent masked. They are injected into the deploy process
@@ -298,26 +293,26 @@ function EnvVarsTable({ projectId }: { projectId: string }) {
         <table className="mt-3 w-full text-left text-xs">
           <thead>
             <tr className="border-b border-line">
-              <th className="eka-kicker py-1.5 pr-3 font-semibold">Key</th>
-              <th className="eka-kicker py-1.5 pr-3 font-semibold">Scope</th>
-              <th className="eka-kicker py-1.5 pr-3 font-semibold">Value</th>
-              <th className="eka-kicker py-1.5 pr-3 font-semibold">Updated</th>
-              <th className="eka-kicker py-1.5 font-semibold" aria-label="actions" />
+              <th className="eka-label py-2 pr-3 font-medium">Key</th>
+              <th className="eka-label py-2 pr-3 font-medium">Scope</th>
+              <th className="eka-label py-2 pr-3 font-medium">Value</th>
+              <th className="eka-label py-2 pr-3 font-medium">Updated</th>
+              <th className="eka-label py-2 font-medium" aria-label="actions" />
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.id} className="border-b border-line/70 last:border-b-0">
-                <td className="py-1.5 pr-3 font-mono text-[11px] text-ink">{row.key}</td>
-                <td className="py-1.5 pr-3 font-mono text-[10px] text-muted">
+                <td className="py-2 pr-3 font-mono text-[11px] text-ink">{row.key}</td>
+                <td className="py-2 pr-3 font-mono text-[11px] text-muted">
                   {row.provider ?? "all"} / {row.environment ?? "all"}
                 </td>
-                <td className="py-1.5 pr-3 font-mono text-[11px] text-muted">{row.maskedValue}</td>
-                <td className="py-1.5 pr-3 font-mono text-[10px] text-muted">{row.updatedAt}</td>
-                <td className="py-1.5 text-right">
+                <td className="py-2 pr-3 font-mono text-[11px] text-muted">{row.maskedValue}</td>
+                <td className="py-2 pr-3 font-mono text-[11px] text-muted">{row.updatedAt}</td>
+                <td className="py-2 text-right">
                   {confirmDelete === row.id ? (
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="text-[10px] text-status-danger-text">Delete?</span>
+                      <span className="text-[11px] text-status-danger-text">Delete?</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -356,30 +351,30 @@ function EnvVarsTable({ projectId }: { projectId: string }) {
       ) : null}
       <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
         <label className="block">
-          <span className="eka-kicker">Key</span>
+          <span className="eka-label">Key</span>
           <input
             value={key}
             onChange={(event) => setKey(event.target.value)}
             placeholder="DATABASE_URL"
-            className="mt-1 block w-48 rounded-sm border border-line bg-canvas px-2 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+            className="eka-input mt-1 w-48 font-mono text-xs"
           />
         </label>
         <label className="block">
-          <span className="eka-kicker">Value</span>
+          <span className="eka-label">Value</span>
           <input
             type="password"
             value={value}
             onChange={(event) => setValue(event.target.value)}
             autoComplete="off"
-            className="mt-1 block w-56 rounded-sm border border-line bg-canvas px-2 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+            className="eka-input mt-1 w-56 font-mono text-xs"
           />
         </label>
         <label className="block">
-          <span className="eka-kicker">Provider</span>
+          <span className="eka-label">Provider</span>
           <select
             value={provider}
             onChange={(event) => setProvider(event.target.value as DeployProviderId)}
-            className="mt-1 block rounded-sm border border-line bg-canvas px-2 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+            className="eka-select mt-1 font-mono text-xs"
           >
             {DEPLOY_PROVIDERS.map((option) => (
               <option key={option.id} value={option.id}>
@@ -389,11 +384,11 @@ function EnvVarsTable({ projectId }: { projectId: string }) {
           </select>
         </label>
         <label className="block">
-          <span className="eka-kicker">Environment</span>
+          <span className="eka-label">Environment</span>
           <select
             value={environment}
             onChange={(event) => setEnvironment(event.target.value as DeployEnvironment)}
-            className="mt-1 block rounded-sm border border-line bg-canvas px-2 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+            className="eka-select mt-1 font-mono text-xs"
           >
             {DEPLOY_ENVIRONMENTS.map((option) => (
               <option key={option} value={option}>
@@ -487,7 +482,7 @@ export function DeployView({ projectId, onNavigate }: DeployViewProps) {
     return (
       <section className="eka-card mx-auto max-w-2xl p-6">
         <p className="eka-kicker">Session required</p>
-        <h1 className="mt-2 font-display text-2xl font-semibold text-ink">
+        <h1 className="mt-2 font-display text-2xl font-medium text-ink">
           Open this studio via <code>eka open</code>
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -511,14 +506,13 @@ export function DeployView({ projectId, onNavigate }: DeployViewProps) {
           <button
             type="button"
             onClick={() => onNavigate(`/p/${projectId}`)}
-            className="eka-button eka-button-quiet"
+            className="eka-button eka-button-quiet -ml-2.5"
           >
-            ← Project overview
+            <Icon name="arrow-left" size={15} />
+            Project overview
           </button>
-          <p className="eka-kicker mt-2">Deploy</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
-            Ship this build
-          </h1>
+          <p className="eka-kicker mt-3">Deploy</p>
+          <h1 className="mt-1 font-display text-3xl font-medium text-ink">Ship this build</h1>
           <p className="mt-1 text-sm text-muted">
             Every deploy needs explicit confirmation; production deploys are labeled.
           </p>
@@ -568,7 +562,7 @@ export function DeployView({ projectId, onNavigate }: DeployViewProps) {
         />
       ) : null}
 
-      <section className="eka-card p-4">
+      <section className="eka-card p-5">
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-start gap-2">
             <input
@@ -602,7 +596,7 @@ export function DeployView({ projectId, onNavigate }: DeployViewProps) {
           ) : null}
         </div>
         {environment === "production" ? (
-          <p className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-status-danger-text">
+          <p className="mt-2 font-mono text-[11px] font-medium text-status-danger-text">
             Production deploy · requires the checkbox above
           </p>
         ) : null}
@@ -628,10 +622,8 @@ export function DeployView({ projectId, onNavigate }: DeployViewProps) {
             ) : null}
           </div>
           {failed ? (
-            <div className="rounded-sm border border-status-danger-border bg-status-danger-bg px-3 py-2.5 text-status-danger-text">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]">
-                Deployment {current.status}
-              </p>
+            <div className="rounded-xl border border-status-danger-border bg-status-danger-bg px-3.5 py-2.5 text-status-danger-text">
+              <p className="font-mono text-[11px] font-semibold">Deployment {current.status}</p>
               <p className="mt-1 text-sm font-medium">
                 No URL was recorded. The build log is kept at{" "}
                 <span className="font-mono">{current.logPath ?? "(log unavailable)"}</span>.
@@ -642,7 +634,7 @@ export function DeployView({ projectId, onNavigate }: DeployViewProps) {
         </section>
       ) : null}
 
-      <section className="eka-card p-4">
+      <section className="eka-card p-5">
         <p className="eka-kicker">Deployment history</p>
         {history.length === 0 ? (
           !deployments.isLoading ? (
@@ -675,7 +667,7 @@ export function DeployView({ projectId, onNavigate }: DeployViewProps) {
             className="eka-card w-full max-w-lg p-5"
           >
             <p className="eka-kicker">Rollback</p>
-            <h2 id="rollback-title" className="mt-1 font-display text-xl font-semibold text-ink">
+            <h2 id="rollback-title" className="mt-1 font-display text-xl font-medium text-ink">
               Roll back to {rollbackTarget.id}?
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-muted">

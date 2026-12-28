@@ -140,6 +140,8 @@ export function App() {
   return (
     <Layout
       projectId={projectId ?? null}
+      currentPath={path}
+      onNavigate={navigate}
       onHome={() => navigate("/")}
       onSettings={() => navigate(settingsPath)}
       onProjectSelect={(nextProjectId) => navigate(`/p/${encodeURIComponent(nextProjectId)}`)}

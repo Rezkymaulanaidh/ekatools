@@ -5,6 +5,7 @@ import {
 } from "@ekatools/shared";
 import { useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { Icon } from "../components/Icon";
 import { getSessionToken } from "../lib/api";
 import {
   archiveProjectConfirmationMessage,
@@ -172,16 +173,16 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
 
   if (!tokenPresent) {
     return (
-      <section className="eka-card eka-reveal mx-auto max-w-2xl p-6">
+      <section className="eka-card eka-grid-surface eka-reveal mx-auto max-w-2xl p-6">
         <p className="eka-kicker">Session required</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink">
+        <h1 className="mt-2 font-display text-3xl font-medium text-ink">
           Open this studio through the CLI
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-ink/90">
           The local API requires a session token. Run <code>eka open</code> and use the printed URL,
           which contains the token once. The token is stored in this browser tab only.
         </p>
-        <pre className="mt-4 overflow-x-auto rounded-sm border border-line bg-canvas p-3 font-mono text-xs">
+        <pre className="mt-4 overflow-x-auto rounded-xl border border-line bg-surface p-3.5 font-mono text-xs">
           eka open
         </pre>
       </section>
@@ -193,7 +194,7 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eka-kicker">Studio</p>
-          <h1 className="mt-1 font-display text-4xl font-semibold tracking-tight text-ink">
+          <h1 className="mt-1 font-display text-3xl font-medium text-ink">
             Your local build studio
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
@@ -244,7 +245,7 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
       {notice ? (
         <p
           role="status"
-          className="rounded-sm border border-status-ok-border bg-status-ok-bg px-3 py-2 text-sm font-medium text-status-ok-text"
+          className="rounded-xl border border-status-ok-border bg-status-ok-bg px-3.5 py-2.5 text-sm font-medium text-status-ok-text"
         >
           {notice}
         </p>
@@ -253,11 +254,11 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
       {selected ? (
         <>
           <section className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-            <article className="eka-card p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+            <article className="eka-card p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
                   <p className="eka-kicker">Active project</p>
-                  <h2 className="mt-1 font-display text-2xl font-semibold text-ink">
+                  <h2 className="mt-1 font-display text-2xl font-medium text-ink">
                     {selected.name}
                   </h2>
                   <p className="mt-1 break-all font-mono text-[11px] text-muted">
@@ -271,20 +272,14 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                     className="eka-button eka-button-primary"
                   >
                     Open plan
+                    <Icon name="arrow-right" size={14} />
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigate(`/p/${selected.id}/board`)}
                     className="eka-button eka-button-secondary"
                   >
-                    Open board
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(`/p/${selected.id}/deploy`)}
-                    className="eka-button eka-button-secondary"
-                  >
-                    Deploy
+                    Board
                   </button>
                   <button
                     type="button"
@@ -295,10 +290,10 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                   </button>
                   <button
                     type="button"
-                    onClick={() => onNavigate(`/p/${selected.id}/tasks`)}
+                    onClick={() => onNavigate(`/p/${selected.id}/deploy`)}
                     className="eka-button eka-button-secondary"
                   >
-                    Tasks
+                    Deploy
                   </button>
                   <button
                     type="button"
@@ -307,80 +302,87 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                   >
                     Settings
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void generatePlan()}
-                    disabled={plan.isPending}
-                    className="eka-button eka-button-secondary"
-                  >
-                    {plan.isPending ? "Planning…" : "Generate plan"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled
-                    title="Custom UI is coming soon"
-                    className="eka-button eka-button-secondary"
-                  >
-                    Custom UI (soon)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void archiveSelected()}
-                    disabled={archiveProject.isPending}
-                    className="eka-button eka-button-secondary"
-                  >
-                    {archiveProject.isPending ? "Archiving…" : "Archive"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void removeSelected()}
-                    disabled={removeProject.isPending}
-                    className="eka-button eka-button-secondary"
-                  >
-                    {removeProject.isPending ? "Deleting…" : "Delete from workspace"}
-                  </button>
                 </div>
               </div>
 
-              <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm sm:grid-cols-3">
+              <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm sm:grid-cols-3">
                 <div>
-                  <dt className="eka-kicker">Base branch</dt>
-                  <dd className="mt-0.5 font-mono text-xs">{selected.baseBranch}</dd>
+                  <dt className="text-[11px] font-medium text-muted">Base branch</dt>
+                  <dd className="mt-1 font-mono text-xs">{selected.baseBranch}</dd>
                 </div>
                 <div>
-                  <dt className="eka-kicker">Output language</dt>
-                  <dd className="mt-0.5 font-mono text-xs">{selected.outputLanguage}</dd>
+                  <dt className="text-[11px] font-medium text-muted">Output language</dt>
+                  <dd className="mt-1 font-mono text-xs">{selected.outputLanguage}</dd>
                 </div>
                 <div>
-                  <dt className="eka-kicker">Default model</dt>
-                  <dd className="mt-0.5 break-all font-mono text-xs">
+                  <dt className="text-[11px] font-medium text-muted">Default model</dt>
+                  <dd className="mt-1 break-all font-mono text-xs">
                     {selected.modelDefault ?? "not set"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="eka-kicker">Agent</dt>
-                  <dd className="mt-0.5 font-mono text-xs">{selected.agentDefault}</dd>
+                  <dt className="text-[11px] font-medium text-muted">Agent</dt>
+                  <dd className="mt-1 font-mono text-xs">{selected.agentDefault}</dd>
                 </div>
                 <div>
-                  <dt className="eka-kicker">Budget / run</dt>
-                  <dd className="mt-0.5 font-mono text-xs">
+                  <dt className="text-[11px] font-medium text-muted">Budget / run</dt>
+                  <dd className="mt-1 font-mono text-xs">
                     {selected.budgetTokens.toLocaleString()} tokens
                   </dd>
                 </div>
                 <div>
-                  <dt className="eka-kicker">Artifacts</dt>
-                  <dd className="mt-0.5 font-mono text-xs">
+                  <dt className="text-[11px] font-medium text-muted">Artifacts</dt>
+                  <dd className="mt-1 font-mono text-xs">
                     {artifacts.isLoading
                       ? "loading…"
                       : `${artifacts.data?.artifacts.length ?? 0} saved`}
                   </dd>
                 </div>
               </dl>
+
+              <div className="mt-4 flex flex-wrap items-center gap-1 border-t border-line pt-3">
+                <button
+                  type="button"
+                  onClick={() => void generatePlan()}
+                  disabled={plan.isPending}
+                  className="eka-button eka-button-quiet"
+                >
+                  <Icon name="refresh" size={14} />
+                  {plan.isPending ? "Planning…" : "Generate plan"}
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  title="Custom UI is coming soon"
+                  className="eka-button eka-button-quiet"
+                >
+                  <Icon name="code" size={14} />
+                  Custom UI (soon)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void archiveSelected()}
+                  disabled={archiveProject.isPending}
+                  className="eka-button eka-button-quiet"
+                >
+                  <Icon name="archive" size={14} />
+                  {archiveProject.isPending ? "Archiving…" : "Archive"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void removeSelected()}
+                  disabled={removeProject.isPending}
+                  className="eka-button eka-button-quiet text-status-danger-text hover:text-status-danger-text"
+                >
+                  <Icon name="trash" size={14} />
+                  {removeProject.isPending ? "Deleting…" : "Delete from workspace"}
+                </button>
+              </div>
             </article>
 
             <article className="eka-card p-5">
               <p className="eka-kicker">Export</p>
-              <h2 className="mt-1 font-display text-xl font-semibold text-ink">Plan bundle</h2>
+              <h2 className="mt-1 font-display text-xl font-medium text-ink">Plan bundle</h2>
               <p className="mt-1.5 text-xs leading-relaxed text-muted">
                 Markdown writes to <code>docs/plan/</code>; JSON writes to{" "}
                 <code>.ekatools/export/plan.json</code>. Exports are scanned for secrets first.
@@ -435,9 +437,9 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
           ) : null}
         </>
       ) : (
-        <section className="eka-card mx-auto max-w-2xl p-6">
+        <section className="eka-card eka-grid-surface mx-auto max-w-2xl p-6">
           <p className="eka-kicker">First run</p>
-          <h2 className="mt-1 font-display text-2xl font-semibold text-ink">
+          <h2 className="mt-1 font-display text-2xl font-medium text-ink">
             Initialize this folder
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -446,20 +448,20 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
           </p>
           <div className="mt-4 space-y-3">
             <label className="block">
-              <span className="eka-kicker">Project name</span>
+              <span className="eka-label">Project name</span>
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="invoice-app"
-                className="mt-1 w-full rounded-sm border border-line bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+                className="eka-input mt-1"
               />
             </label>
             <label className="block">
-              <span className="eka-kicker">Template</span>
+              <span className="eka-label">Template</span>
               <select
                 value={template}
                 onChange={(event) => setTemplate(event.target.value as ProjectTemplateId | "")}
-                className="mt-1 w-full rounded-sm border border-line bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+                className="eka-input mt-1"
               >
                 <option value="">None (custom project)</option>
                 {projectTemplateSummaries.map((summary) => (
@@ -475,13 +477,13 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
               ) : null}
             </label>
             <label className="block">
-              <span className="eka-kicker">One-sentence idea (optional)</span>
+              <span className="eka-label">One-sentence idea (optional)</span>
               <textarea
                 value={idea}
                 onChange={(event) => setIdea(event.target.value)}
                 rows={3}
                 placeholder="An invoice app for freelancers with PDF export."
-                className="mt-1 w-full resize-y rounded-sm border border-line bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+                className="eka-textarea mt-1"
               />
             </label>
             <button
@@ -501,7 +503,7 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
           {detection ? (
             <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-line pt-3 text-xs">
               <div>
-                <dt className="eka-kicker">Git</dt>
+                <dt className="eka-label">Git</dt>
                 <dd className="font-mono">{detection.git.isRepo ? "repository" : "not a repo"}</dd>
               </div>
               <div>
@@ -509,11 +511,11 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                 <dd className="font-mono">{detection.packageManager ?? "unknown"}</dd>
               </div>
               <div>
-                <dt className="eka-kicker">Framework</dt>
+                <dt className="eka-label">Framework</dt>
                 <dd className="font-mono">{detection.framework}</dd>
               </div>
               <div>
-                <dt className="eka-kicker">Tests</dt>
+                <dt className="eka-label">Tests</dt>
                 <dd className="font-mono">{detection.testRunner ?? "none detected"}</dd>
               </div>
             </dl>
@@ -525,7 +527,7 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="eka-kicker">Backups &amp; recovery</p>
-            <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+            <h2 className="mt-1 font-display text-xl font-medium text-ink">
               Local project backups
             </h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
@@ -547,12 +549,12 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
           ) : null}
         </div>
         <label className="block">
-          <span className="eka-kicker">Restore target (optional, inside this workspace)</span>
+          <span className="eka-label">Restore target (optional, inside this workspace)</span>
           <input
             value={restoreTarget}
             onChange={(event) => setRestoreTarget(event.target.value)}
             placeholder="e.g. .ekatools/restored/invoice-app — leave blank for the original path"
-            className="mt-1 w-full rounded-sm border border-line bg-canvas px-3 py-2 font-mono text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+            className="eka-input mt-1 font-mono text-xs"
           />
           <span className="mt-1 block text-[11px] text-muted">
             Leave blank to restore to the original project folder, which must be empty or new.
@@ -568,11 +570,11 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
             {backups.data?.backups.map((backup) => (
               <li
                 key={backup.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line bg-canvas px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas px-3.5 py-3"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-ink">{backup.projectName}</p>
-                  <p className="break-all font-mono text-[10px] text-muted">
+                  <p className="truncate text-sm font-medium text-ink">{backup.projectName}</p>
+                  <p className="break-all font-mono text-[11px] text-muted">
                     {backup.id} · {formatBackupSize(backup.sizeBytes)} ·{" "}
                     {new Date(backup.createdAt).toLocaleString()}
                   </p>
@@ -595,7 +597,7 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
         <section className="eka-card space-y-3 p-5">
           <div>
             <p className="eka-kicker">Archived projects</p>
-            <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+            <h2 className="mt-1 font-display text-xl font-medium text-ink">
               Hidden from the active list, data kept
             </h2>
           </div>
@@ -603,11 +605,11 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
             {archivedProjects.data?.projects.map((project) => (
               <li
                 key={project.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line bg-canvas px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas px-3.5 py-3"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-ink">{project.name}</p>
-                  <p className="break-all font-mono text-[10px] text-muted">
+                  <p className="truncate text-sm font-medium text-ink">{project.name}</p>
+                  <p className="break-all font-mono text-[11px] text-muted">
                     {project.rootPath}
                     {project.archivedAt
                       ? ` · archived ${new Date(project.archivedAt).toLocaleString()}`
@@ -628,15 +630,15 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
         </section>
       ) : null}
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="eka-stagger grid gap-3 sm:grid-cols-3">
         {[
-          ["1. Initialize", "Create .ekatools/ and detect git, framework and tests."],
-          ["2. Plan", "Generate a PRD, a stack decision and an acyclic task list."],
-          ["3. Edit & export", "Edit any artifact, version it, and export Markdown or JSON."],
+          ["01 · Initialize", "Create .ekatools/ and detect git, framework and tests."],
+          ["02 · Plan", "Generate a PRD, a stack decision and an acyclic task list."],
+          ["03 · Edit and export", "Edit any artifact, version it, and export Markdown or JSON."],
         ].map(([title, body]) => (
-          <article key={title} className="eka-card p-4">
-            <h3 className="font-display text-lg font-semibold text-ink">{title}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted">{body}</p>
+          <article key={title} className="eka-card-quiet p-4">
+            <p className="font-mono text-[11px] text-muted">{title}</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">{body}</p>
           </article>
         ))}
       </section>

@@ -123,7 +123,10 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
   };
 
   return (
-    <div id={`provider-${provider.id}`} className="rounded-sm border border-line bg-canvas p-4">
+    <div
+      id={`provider-${provider.id}`}
+      className="flex h-full flex-col rounded-2xl border border-line bg-canvas p-5"
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -141,21 +144,19 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
 
       <dl className="mt-3 grid gap-1.5 text-xs sm:grid-cols-2">
         <div>
-          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">Env key</dt>
+          <dt className="eka-label font-mono">Env key</dt>
           <dd className="font-mono text-ink">{provider.envKey}</dd>
         </div>
         <div>
-          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-            Saved key
-          </dt>
+          <dt className="eka-label font-mono">Saved key</dt>
           <dd className="font-mono text-ink">{provider.masked ?? "Not set"}</dd>
         </div>
         <div>
-          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">Source</dt>
+          <dt className="eka-label font-mono">Source</dt>
           <dd className="text-ink">{providerSourceLabel(provider.source)}</dd>
         </div>
         <div>
-          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">Base URL</dt>
+          <dt className="eka-label font-mono">Base URL</dt>
           <dd className="break-all font-mono text-ink">{provider.baseUrl ?? "Provider default"}</dd>
         </div>
       </dl>
@@ -163,9 +164,9 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
       {!provider.custom ? (
         <div className="mt-3">
           {editingConfig ? (
-            <div className="space-y-3 rounded-sm border border-line bg-surface p-3">
+            <div className="space-y-3 rounded-xl border border-line bg-surface p-3.5">
               <label className="block">
-                <span className="eka-kicker block pb-1">Base URL</span>
+                <span className="eka-label block pb-1">Base URL</span>
                 <input
                   className="eka-input font-mono"
                   value={baseUrl}
@@ -173,7 +174,7 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
                 />
               </label>
               <label className="block">
-                <span className="eka-kicker block pb-1">Default models</span>
+                <span className="eka-label block pb-1">Default models</span>
                 <input
                   className="eka-input font-mono"
                   value={models}
@@ -183,7 +184,7 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className="eka-button eka-button--primary"
+                  className="eka-button eka-button-primary"
                   disabled={busy}
                   onClick={() => void saveConfig()}
                 >
@@ -191,7 +192,7 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
                 </button>
                 <button
                   type="button"
-                  className="eka-button eka-button--secondary"
+                  className="eka-button eka-button-secondary"
                   disabled={busy}
                   onClick={() => setEditingConfig(false)}
                 >
@@ -203,7 +204,7 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                className="eka-button eka-button--secondary"
+                className="eka-button eka-button-secondary"
                 disabled={busy}
                 onClick={startConfigEdit}
               >
@@ -212,7 +213,7 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
               {provider.overridden ? (
                 <button
                   type="button"
-                  className="eka-button eka-button--quiet"
+                  className="eka-button eka-button-quiet"
                   disabled={busy}
                   onClick={() => void resetConfig()}
                 >
@@ -225,7 +226,7 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
       ) : null}
 
       {provider.source === "env" ? (
-        <p className="mt-3 rounded-sm border border-status-warn-border bg-status-warn-bg px-2.5 py-2 text-xs text-status-warn-text">
+        <p className="mt-3 rounded-lg border border-status-warn-border bg-status-warn-bg px-3 py-2 text-xs leading-relaxed text-status-warn-text">
           This key comes from an environment variable and wins over project keys. Unset the variable
           first if you want a key saved here to take effect.
         </p>
@@ -239,7 +240,7 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
         <label className="block flex-1">
-          <span className="eka-kicker block pb-1">
+          <span className="eka-label block pb-1">
             {keyRequired ? "API key or token" : "API key or token (optional)"}
           </span>
           <input
@@ -257,7 +258,7 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className="eka-button eka-button--primary"
+            className="eka-button eka-button-primary"
             disabled={busy || key.trim().length === 0}
             onClick={() => void saveKey()}
           >
@@ -265,7 +266,7 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
           </button>
           <button
             type="button"
-            className="eka-button eka-button--secondary"
+            className="eka-button eka-button-secondary"
             disabled={busy}
             onClick={() => void testConnection()}
           >
@@ -274,7 +275,7 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
           {provider.source === "project" ? (
             <button
               type="button"
-              className="eka-button eka-button--quiet"
+              className="eka-button eka-button-quiet"
               disabled={busy}
               onClick={() => void removeKey()}
             >

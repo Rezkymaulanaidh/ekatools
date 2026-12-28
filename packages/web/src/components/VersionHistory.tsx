@@ -49,23 +49,23 @@ export function VersionHistory({
 
   return (
     <details className="mt-3">
-      <summary className="cursor-pointer font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+      <summary className="cursor-pointer text-[12px] font-medium text-muted">
         Version history ({previous.length})
       </summary>
       <ul className="mt-2 space-y-1.5">
         {previous.map((version) => (
           <li
             key={version.id}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line bg-canvas px-2 py-1.5"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-canvas px-3 py-2"
           >
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+            <span className="text-[11px] text-muted">
               v{version.version} · {version.source} · {new Date(version.createdAt).toLocaleString()}
             </span>
             <button
               type="button"
               onClick={() => void restore(version.version)}
               disabled={disabled || busyVersion !== null}
-              className="eka-button eka-button-quiet"
+              className="eka-button eka-button-quiet min-h-0 px-2.5 py-1 text-xs"
             >
               {busyVersion === version.version ? "Restoring…" : "Restore"}
             </button>

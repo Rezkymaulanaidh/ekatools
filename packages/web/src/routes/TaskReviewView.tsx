@@ -11,6 +11,7 @@ import type {
 import { useState } from "react";
 import { AdapterPicker } from "../components/AdapterPicker";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { Icon } from "../components/Icon";
 import { IsolationWarningDialog } from "../components/IsolationWarningDialog";
 import { shouldShowIsolationWarning } from "../lib/adapters";
 import { ApiError, getSessionToken } from "../lib/api";
@@ -84,7 +85,7 @@ function AuditList({ taskId }: { taskId: string }) {
   }
   const events: AuditEventDto[] = audit.data?.events ?? [];
   return (
-    <section className="eka-card p-4">
+    <section className="eka-card p-5">
       <p className="eka-kicker">Audit trail</p>
       {audit.isLoading ? (
         <p className="mt-2 text-xs text-muted">Loading audit…</p>
@@ -147,7 +148,7 @@ function DiffFileSection({
 }) {
   const binary = file.binary || file.hunks.length === 0;
   return (
-    <section className="eka-card p-3">
+    <section className="eka-card p-4">
       <label className="flex items-start gap-2">
         <input
           type="checkbox"
@@ -157,10 +158,10 @@ function DiffFileSection({
           aria-label={`Approve all of ${file.path}`}
         />
         <span className="min-w-0">
-          <span className="block break-all font-mono text-xs font-semibold text-ink">
+          <span className="block break-all font-mono text-xs font-medium text-ink">
             {file.path}
           </span>
-          <span className="mt-0.5 block font-mono text-[10px] text-muted">
+          <span className="mt-0.5 block font-mono text-[11px] text-muted">
             {file.change}
             {file.oldPath ? ` (from ${file.oldPath})` : ""} · {formatDiffStat(file)}
             {binary ? " · binary" : ""}
@@ -170,7 +171,10 @@ function DiffFileSection({
       {file.hunks.map((hunk) => {
         const hunkSelected = selected.includes(hunk.id);
         return (
-          <div key={hunk.id} className="mt-2 rounded-sm border border-line bg-canvas">
+          <div
+            key={hunk.id}
+            className="mt-2 overflow-hidden rounded-xl border border-line bg-canvas"
+          >
             <label className="flex items-center gap-2 border-b border-line px-2 py-1.5">
               <input
                 type="checkbox"
@@ -179,7 +183,7 @@ function DiffFileSection({
                 className="accent-[var(--eka-accent)]"
                 aria-label={`Approve hunk ${hunk.id} of ${file.path}`}
               />
-              <span className="min-w-0 break-all font-mono text-[10px] text-muted">
+              <span className="min-w-0 break-all font-mono text-[11px] text-muted">
                 {hunk.header} · {hunk.id}
               </span>
             </label>
@@ -331,7 +335,7 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
     return (
       <section className="eka-card mx-auto max-w-2xl p-6">
         <p className="eka-kicker">Session required</p>
-        <h1 className="mt-2 font-display text-2xl font-semibold text-ink">
+        <h1 className="mt-2 font-display text-2xl font-medium text-ink">
           Open this studio via <code>eka open</code>
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -351,21 +355,18 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
           <button
             type="button"
             onClick={() => onNavigate(`/p/${projectId}/board`)}
-            className="eka-button eka-button-quiet"
+            className="eka-button eka-button-quiet -ml-2.5"
           >
-            ← Task board
+            <Icon name="arrow-left" size={15} />
+            Task board
           </button>
-          <p className="eka-kicker mt-2">Review task</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
+          <p className="eka-kicker mt-3">Review task</p>
+          <h1 className="mt-1 font-display text-3xl font-medium text-ink">
             {task ? `${task.id} · ${task.title}` : taskId}
           </h1>
           {task ? (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-              <span
-                className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] ${statusStyle(task.status)}`}
-              >
-                {task.status}
-              </span>
+              <span className={`eka-status-badge ${statusStyle(task.status)}`}>{task.status}</span>
               {task.branch ? <span className="font-mono">{task.branch}</span> : null}
               {task.worktreePath ? (
                 <span className="break-all font-mono">worktree {task.worktreePath}</span>
@@ -419,9 +420,9 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
       {approved ? (
         <section
           role="status"
-          className="rounded-sm border border-status-ok-border bg-status-ok-bg px-3 py-2.5 text-status-ok-text"
+          className="rounded-xl border border-status-ok-border bg-status-ok-bg px-3 py-2.5 text-status-ok-text"
         >
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]">
+          <p className="font-mono text-[11px] font-semibold">
             Approval recorded · {approved.strategy}
           </p>
           <p className="mt-1 text-sm font-medium">
@@ -458,11 +459,9 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
       {rejected ? (
         <section
           role="status"
-          className="rounded-sm border border-status-warn-border bg-status-warn-bg px-3 py-2.5 text-status-warn-text"
+          className="rounded-xl border border-status-warn-border bg-status-warn-bg px-3 py-2.5 text-status-warn-text"
         >
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]">
-            Task rejected
-          </p>
+          <p className="font-mono text-[11px] font-semibold">Task rejected</p>
           <p className="mt-1 text-sm font-medium">
             Status {rejected.status}. Worktree removed: {String(rejected.worktreeRemoved)}. Branch
             deleted: {String(rejected.branchDeleted)}.
@@ -473,9 +472,9 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
       {requested ? (
         <section
           role="status"
-          className="rounded-sm border border-status-info-border bg-status-info-bg px-3 py-2.5 text-status-info-text"
+          className="rounded-xl border border-status-info-border bg-status-info-bg px-3 py-2.5 text-status-info-text"
         >
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]">
+          <p className="font-mono text-[11px] font-semibold">
             Changes requested · iteration {requested.iteration}
           </p>
           <p className="mt-1 text-sm font-medium">Notes stored. Task status: {requested.status}.</p>
@@ -483,8 +482,8 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
       ) : null}
 
       {conflict.files.length > 0 || conflict.reason ? (
-        <section className="rounded-sm border border-status-danger-border bg-status-danger-bg px-3 py-2.5 text-status-danger-text">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]">
+        <section className="rounded-xl border border-status-danger-border bg-status-danger-bg px-3 py-2.5 text-status-danger-text">
+          <p className="font-mono text-[11px] font-semibold">
             Conflict · {conflict.reason ?? "unknown"}
           </p>
           {conflict.files.length > 0 ? (
@@ -502,7 +501,7 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
       {!hasWorktree ? (
         <section className="eka-card p-5">
           <p className="eka-kicker">Worktree</p>
-          <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+          <h2 className="mt-1 font-display text-xl font-medium text-ink">
             Start a worktree for this task
           </h2>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
@@ -521,10 +520,8 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
       ) : null}
 
       {started?.warnings.length ? (
-        <section className="rounded-sm border border-status-stale-border bg-status-stale-bg px-3 py-2 text-status-stale-text">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]">
-            Warnings
-          </p>
+        <section className="rounded-xl border border-status-stale-border bg-status-stale-bg px-3.5 py-2.5 text-status-stale-text">
+          <p className="font-mono text-[11px] font-semibold">Warnings</p>
           <ul className="mt-1 list-disc pl-4 text-xs">
             {started.warnings.map((warning) => (
               <li key={warning}>{warning}</li>
@@ -552,11 +549,11 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
                 onChange={setAgentId}
               />
               <label className="block">
-                <span className="eka-kicker">Strategy</span>
+                <span className="eka-label">Strategy</span>
                 <select
                   value={strategy}
                   onChange={(event) => setStrategy(event.target.value as MergeStrategy)}
-                  className="mt-1 block rounded-sm border border-line bg-canvas px-2 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+                  className="eka-select mt-1 font-mono text-xs"
                 >
                   {STRATEGIES.map((option) => (
                     <option key={option} value={option}>
@@ -566,19 +563,19 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
                 </select>
               </label>
               <label className="block">
-                <span className="eka-kicker">Commit message (optional)</span>
+                <span className="eka-label">Commit message (optional)</span>
                 <input
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
                   placeholder={`feat: ${task.id} ${task.title}`}
-                  className="mt-1 block w-72 rounded-sm border border-line bg-canvas px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+                  className="eka-input mt-1 w-72 text-sm"
                 />
               </label>
             </div>
           </section>
 
           {isPartial && (strategy === "merge" || strategy === "rebase") ? (
-            <p className="rounded-sm border border-status-warn-border bg-status-warn-bg px-3 py-2 text-xs text-status-warn-text">
+            <p className="rounded-xl border border-status-warn-border bg-status-warn-bg px-3 py-2 text-xs text-status-warn-text">
               Partial approval cannot use {strategy}. Use squash or patch-only, or approve all files
               and hunks.
             </p>
@@ -604,7 +601,7 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
             )}
           </div>
 
-          <section className="eka-card space-y-4 p-4">
+          <section className="eka-card space-y-4 p-5">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -671,7 +668,7 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
                 onChange={(event) => setNotes(event.target.value)}
                 rows={3}
                 placeholder="Describe the changes needed before approval."
-                className="mt-1 w-full resize-y rounded-sm border border-line bg-canvas px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+                className="eka-textarea mt-1 text-sm"
               />
               <button
                 type="button"

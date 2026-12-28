@@ -53,19 +53,16 @@ export function IsolationWarningDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 px-4">
+    <div className="eka-fade fixed inset-0 z-50 grid place-items-center bg-black/50 px-4 backdrop-blur-[2px]">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="isolation-warning-title"
-        className="eka-card w-full max-w-lg p-5"
+        className="w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-[var(--eka-shadow-overlay)]"
       >
         <p className="eka-kicker">External agent</p>
-        <h2
-          id="isolation-warning-title"
-          className="mt-1 font-display text-xl font-semibold text-ink"
-        >
+        <h2 id="isolation-warning-title" className="mt-1 font-display text-xl font-medium text-ink">
           Run with {agentId}?
         </h2>
         <div className="mt-3 space-y-2 text-sm leading-relaxed text-muted">

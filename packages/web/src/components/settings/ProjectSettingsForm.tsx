@@ -37,7 +37,7 @@ function Field({
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: Field wraps a single form control supplied by the caller.
     <label className="block">
-      <span className="eka-kicker block pb-1">{label}</span>
+      <span className="eka-label block pb-1">{label}</span>
       {children}
       {hint ? <span className="mt-1 block text-xs leading-relaxed text-muted">{hint}</span> : null}
     </label>
@@ -189,7 +189,7 @@ export function ProjectSettingsForm({
 
   return (
     <div id="project-settings" className="scroll-mt-24 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-line bg-surface px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3.5">
         <div>
           <p className="eka-kicker">Project settings</p>
           <p className="mt-1 text-xs text-muted">
@@ -578,7 +578,7 @@ export function ProjectSettingsForm({
         </Field>
         <Field
           label="Environment allowlist"
-          hint="Comma, whitespace, or newline separated uppercase variable names. EKA_* variables are always blocked; host API keys are never forwarded automatically."
+          hint="Comma, whitespace, or newline separated variable names. EKA_* variables are always blocked; host API keys are never forwarded automatically."
         >
           <textarea
             className="eka-textarea font-mono"
@@ -802,7 +802,7 @@ export function ProjectSettingsForm({
           </Field>
           <button
             type="button"
-            className="eka-button eka-button--secondary"
+            className="eka-button eka-button-secondary"
             onClick={() => onNavigate(`/p/${encodeURIComponent(projectId)}/deploy`)}
           >
             Manage deploy secrets
@@ -824,7 +824,7 @@ function SaveIndicator({ status, onRetry }: { status: SaveStatus; onRetry: () =>
   return (
     <div className="flex flex-col items-end gap-2">
       <ErrorBanner error={status.error} title="Could not save changes" />
-      <button type="button" className="eka-button eka-button--secondary" onClick={onRetry}>
+      <button type="button" className="eka-button eka-button-secondary" onClick={onRetry}>
         Retry save
       </button>
     </div>

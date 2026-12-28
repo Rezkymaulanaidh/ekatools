@@ -8,14 +8,21 @@ const config: Config = {
     extend: {
       colors: {
         canvas: rgb("canvas"),
-        surface: rgb("surface"),
+        surface: {
+          DEFAULT: rgb("surface"),
+          raised: rgb("surface-raised"),
+        },
         ink: rgb("ink"),
         muted: rgb("muted"),
-        line: rgb("line"),
+        line: {
+          DEFAULT: rgb("line"),
+          strong: rgb("line-strong"),
+        },
         accent: {
           DEFAULT: rgb("accent"),
           strong: rgb("accent-strong"),
           soft: rgb("accent-soft"),
+          foreground: rgb("on-accent"),
         },
         status: {
           ok: {
@@ -52,11 +59,26 @@ const config: Config = {
       },
       fontFamily: {
         display: ["Georgia", "'Iowan Old Style'", "'Palatino Linotype'", "serif"],
-        sans: ["ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+        sans: ["Avenir Next", "'Segoe UI'", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: [
+          "'IBM Plex Mono'",
+          "ui-monospace",
+          "SFMono-Regular",
+          "Menlo",
+          "Consolas",
+          "monospace",
+        ],
+      },
+      borderRadius: {
+        sm: "8px",
+        DEFAULT: "10px",
+        md: "12px",
+        lg: "14px",
+        xl: "18px",
       },
       boxShadow: {
-        card: "0 1px 0 rgba(0, 0, 0, 0.08), 0 8px 24px -18px rgba(0, 0, 0, 0.45)",
+        card: "0 1px 2px rgb(var(--eka-ink-rgb) / 0.04), 0 16px 40px -28px rgb(var(--eka-ink-rgb) / 0.28)",
+        overlay: "0 24px 64px -24px rgb(0 0 0 / 0.32), 0 4px 16px -8px rgb(0 0 0 / 0.16)",
       },
     },
   },

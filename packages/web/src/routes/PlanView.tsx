@@ -1,6 +1,7 @@
 import type { ArtifactDto, PrdArtifact, StackArtifact } from "@ekatools/shared";
 import { type ReactNode, useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { Icon } from "../components/Icon";
 import { JsonEditor } from "../components/JsonEditor";
 import { MermaidDiagram } from "../components/MermaidDiagram";
 import { TaskList } from "../components/TaskList";
@@ -49,19 +50,17 @@ function PanelShell({
   actions?: ReactNode;
 }) {
   return (
-    <section className="eka-card flex min-h-64 flex-col p-4">
+    <section className="eka-card flex min-h-64 flex-col p-5">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
         <div>
-          <h2 className="font-display text-xl font-semibold text-ink">{title}</h2>
+          <h2 className="font-display text-xl font-medium text-ink">{title}</h2>
           {version !== undefined ? (
-            <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-              version {version}
-            </p>
+            <p className="mt-0.5 font-mono text-[11px] text-muted">version {version}</p>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-1.5">{actions}</div>
       </div>
-      <div className="mt-3 flex-1">{children}</div>
+      <div className="mt-4 flex-1">{children}</div>
     </section>
   );
 }
@@ -82,7 +81,7 @@ function PrdSummary({ content }: { content: unknown }) {
         <ul className="mt-1 space-y-1.5">
           {prd.users.map((user) => (
             <li key={user.persona} className="text-xs leading-relaxed">
-              <span className="font-semibold">{user.persona}:</span> {user.needs.join("; ")}
+              <span className="font-medium text-ink">{user.persona}:</span> {user.needs.join("; ")}
             </li>
           ))}
         </ul>
@@ -92,7 +91,7 @@ function PrdSummary({ content }: { content: unknown }) {
         <ul className="mt-1 space-y-1 font-mono text-[11px] leading-relaxed">
           {prd.jobs.map((job) => (
             <li key={job.id}>
-              <span className="font-semibold">{job.id}</span> {job.statement}
+              <span className="font-medium text-ink">{job.id}</span> {job.statement}
             </li>
           ))}
         </ul>
@@ -101,9 +100,9 @@ function PrdSummary({ content }: { content: unknown }) {
         <p className="eka-kicker">Requirements</p>
         <ol className="mt-1 space-y-2">
           {prd.requirements.map((requirement) => (
-            <li key={requirement.id} className="rounded-sm border border-line bg-canvas p-2">
-              <p className="text-xs font-semibold leading-snug">
-                <span className="font-mono text-[10px] text-muted">{requirement.id}</span>{" "}
+            <li key={requirement.id} className="rounded-lg border border-line bg-canvas p-2.5">
+              <p className="text-xs font-medium leading-snug">
+                <span className="font-mono text-[11px] text-muted">{requirement.id}</span>{" "}
                 {requirement.statement}
               </p>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] leading-relaxed text-muted">
@@ -158,7 +157,7 @@ function StackSummary({ content }: { content: unknown }) {
         <ul className="mt-1 space-y-1 text-[11px] leading-relaxed">
           {stack.rationale.map((item) => (
             <li key={item.choice}>
-              <span className="font-semibold">{item.choice}:</span> {item.why}
+              <span className="font-medium text-ink">{item.choice}:</span> {item.why}
             </li>
           ))}
         </ul>
@@ -168,7 +167,7 @@ function StackSummary({ content }: { content: unknown }) {
         <ul className="mt-1 space-y-1 text-[11px] leading-relaxed text-muted">
           {stack.alternatives.map((item) => (
             <li key={item.choice}>
-              <span className="font-semibold">{item.choice}:</span> {item.why_not}
+              <span className="font-medium text-ink">{item.choice}:</span> {item.why_not}
             </li>
           ))}
         </ul>
@@ -186,7 +185,7 @@ function StackSummary({ content }: { content: unknown }) {
       {stack.install.length > 0 ? (
         <div>
           <p className="eka-kicker">Install</p>
-          <pre className="mt-1 overflow-x-auto rounded-sm border border-line bg-canvas p-2 font-mono text-[11px]">
+          <pre className="mt-1 overflow-x-auto rounded-lg border border-line bg-canvas p-2.5 font-mono text-[11px]">
             {stack.install.join("\n")}
           </pre>
         </div>
@@ -286,9 +285,9 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
 
   if (!tokenPresent) {
     return (
-      <section className="eka-card mx-auto max-w-2xl p-6">
+      <section className="eka-card eka-grid-surface mx-auto max-w-2xl p-6">
         <p className="eka-kicker">Session required</p>
-        <h1 className="mt-2 font-display text-2xl font-semibold text-ink">
+        <h1 className="mt-2 font-display text-2xl font-medium text-ink">
           Open this studio via <code>eka open</code>
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -308,12 +307,13 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
           <button
             type="button"
             onClick={() => onNavigate(`/p/${projectId}`)}
-            className="eka-button eka-button-quiet"
+            className="eka-button eka-button-quiet -ml-2.5"
           >
-            ← Project overview
+            <Icon name="arrow-left" size={15} />
+            Project overview
           </button>
-          <p className="eka-kicker mt-2">Plan</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
+          <p className="eka-kicker mt-3">Plan</p>
+          <h1 className="mt-1 font-display text-3xl font-medium text-ink">
             {project.data?.project.name ?? "Loading project…"}
           </h1>
           {project.data ? (
@@ -374,17 +374,15 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
       {notice ? (
         <p
           role="status"
-          className="rounded-sm border border-status-ok-border bg-status-ok-bg px-3 py-2 text-sm font-medium text-status-ok-text"
+          className="rounded-xl border border-status-ok-border bg-status-ok-bg px-3.5 py-2.5 text-sm font-medium text-status-ok-text"
         >
           {notice}
         </p>
       ) : null}
 
       {exported.length > 0 ? (
-        <div className="rounded-sm border border-status-info-border bg-status-info-bg px-3 py-2 text-status-info-text">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em]">
-            Export written
-          </p>
+        <div className="rounded-xl border border-status-info-border bg-status-info-bg px-3.5 py-2.5 text-status-info-text">
+          <p className="font-mono text-[11px] font-semibold">Export written</p>
           <ul className="mt-1 space-y-0.5 font-mono text-[11px]">
             {exported.map((file) => (
               <li key={file}>{file}</li>
@@ -394,7 +392,7 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
       ) : null}
 
       {staleTasks.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-status-stale-border bg-status-stale-bg px-3 py-2 text-status-stale-text">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-stale-border bg-status-stale-bg px-3.5 py-2.5 text-status-stale-text">
           <p className="text-sm font-medium">
             Tasks are stale after artifact edits ({staleTasks.length} affected).
           </p>
@@ -410,9 +408,9 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
       ) : null}
 
       {!hasArtifacts && !artifacts.isLoading ? (
-        <section className="eka-card p-6 text-center">
+        <section className="eka-card eka-grid-surface p-6 text-center">
           <p className="eka-kicker">No artifacts yet</p>
-          <h2 className="mt-1 font-display text-2xl font-semibold text-ink">
+          <h2 className="mt-1 font-display text-2xl font-medium text-ink">
             Turn the idea into a plan
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted">
@@ -430,7 +428,7 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
         </section>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="eka-stagger grid gap-4 lg:grid-cols-3">
         <PanelShell
           title="PRD"
           {...(prd ? { version: prd.currentVersion } : {})}

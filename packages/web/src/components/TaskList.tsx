@@ -19,7 +19,7 @@ export interface TaskListProps {
 export function TaskList({ tasks }: TaskListProps) {
   if (tasks.length === 0) {
     return (
-      <p className="rounded-sm border border-dashed border-line bg-canvas px-3 py-6 text-center text-xs text-muted">
+      <p className="rounded-xl border border-dashed border-line bg-canvas px-3 py-8 text-center text-xs text-muted">
         No tasks yet. Generate a plan to create the dependency-ordered task list.
       </p>
     );
@@ -28,32 +28,28 @@ export function TaskList({ tasks }: TaskListProps) {
   return (
     <ol className="space-y-2.5">
       {tasks.map((task) => (
-        <li key={task.id} className="eka-card p-3">
+        <li key={task.id} className="rounded-xl border border-line bg-canvas p-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+              <p className="text-[11px] font-medium text-muted">
                 {task.id} · P{task.priority} · {task.estimateRuns} run
                 {task.estimateRuns === 1 ? "" : "s"}
               </p>
-              <h3 className="mt-1 text-sm font-semibold leading-snug text-ink">{task.title}</h3>
+              <h3 className="mt-1 text-[13px] font-medium leading-snug text-ink">{task.title}</h3>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {task.stale ? (
-                <span className="eka-chip border-status-stale-border bg-status-stale-bg text-status-stale-text">
+                <span className="eka-status-badge border-status-stale-border bg-status-stale-bg text-status-stale-text">
                   stale
                 </span>
               ) : null}
-              <span
-                className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] ${statusStyles[task.status]}`}
-              >
-                {task.status}
-              </span>
+              <span className={`eka-status-badge ${statusStyles[task.status]}`}>{task.status}</span>
             </div>
           </div>
 
-          <p className="mt-2 text-xs leading-relaxed text-ink/90">{task.description}</p>
+          <p className="mt-2 text-xs leading-relaxed text-ink/80">{task.description}</p>
 
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {task.requirementIds.map((requirementId) => (
               <span key={requirementId} className="eka-chip">
                 {requirementId}
@@ -67,11 +63,11 @@ export function TaskList({ tasks }: TaskListProps) {
           </div>
 
           {task.acceptance.length > 0 ? (
-            <details className="mt-2">
-              <summary className="cursor-pointer font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+            <details className="mt-2.5">
+              <summary className="cursor-pointer text-[11px] font-medium text-muted">
                 Acceptance ({task.acceptance.length})
               </summary>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-ink/90">
+              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-ink/80">
                 {task.acceptance.map((criterion) => (
                   <li key={criterion}>{criterion}</li>
                 ))}

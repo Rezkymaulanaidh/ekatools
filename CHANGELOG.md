@@ -3,6 +3,36 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.4.3 — 2026-12-28
+
+No new runtime dependencies. Focused on web UI improvements and a clearer AI
+chat workspace.
+
+### Changed
+
+- **UI improvements.** Reworked the web studio for a calmer, more legible
+  workspace: warm neutral light/dark palettes with an evergreen accent, clearer
+  typographic hierarchy, roomier spacing, consistent buttons, inputs, cards,
+  tabs, badges, and status treatments, a responsive sidebar with a mobile
+  drawer, subtle reveal and hover motion, and reduced-motion support.
+- **Polished project views.** Project overview, plan, task board, insights,
+  task review and run logs, live preview, deploy, and settings now share the
+  same visual system, with cleaner empty states, clearer progress and bar
+  charts, and less visual noise.
+- Version bumped to `0.4.3`.
+
+### Added
+
+- **Fullscreen and enlarged AI chat.** The chat agent panel can be enlarged to
+  a centered panel or opened fullscreen from its header, with labeled tooltip
+  controls, Escape to exit fullscreen, body scroll locking, and a launcher that
+  only shows while chat is closed.
+
+### Fixed
+
+- Chat messages and tool calls recorded in the same millisecond now keep their
+  original insertion order instead of being reordered by random ids.
+
 ## 0.4.2 — 2026-12-28
 
 No new runtime dependencies. Adds provider protocol/endpoint controls, project

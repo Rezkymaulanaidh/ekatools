@@ -88,7 +88,7 @@ export function AnalyticsSection() {
             for self-diagnosis or to share manually on GitHub if you want to build trust.
           </p>
         </div>
-        <label className="flex items-center gap-2 rounded-sm border border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink">
+        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-canvas px-3.5 py-2 text-xs font-medium text-ink">
           <input
             type="checkbox"
             checked={overview?.enabled ?? true}
@@ -100,7 +100,7 @@ export function AnalyticsSection() {
       </div>
 
       {overviewQuery.error ? (
-        <p className="rounded-sm border border-status-danger-border bg-status-danger-bg px-3 py-2 text-sm text-status-danger-text">
+        <p className="rounded-xl border border-status-danger-border bg-status-danger-bg px-3.5 py-2.5 text-sm text-status-danger-text">
           {overviewQuery.error instanceof Error
             ? overviewQuery.error.message
             : "Could not load local analytics."}
@@ -109,7 +109,7 @@ export function AnalyticsSection() {
       {error ? (
         <p
           role="alert"
-          className="rounded-sm border border-status-danger-border bg-status-danger-bg px-3 py-2 text-sm text-status-danger-text"
+          className="rounded-xl border border-status-danger-border bg-status-danger-bg px-3.5 py-2.5 text-sm text-status-danger-text"
         >
           {error}
         </p>
@@ -117,7 +117,7 @@ export function AnalyticsSection() {
       {message ? (
         <p
           role="status"
-          className="rounded-sm border border-status-ok-border bg-status-ok-bg px-3 py-2 text-sm text-status-ok-text"
+          className="rounded-xl border border-status-ok-border bg-status-ok-bg px-3.5 py-2.5 text-sm text-status-ok-text"
         >
           {message}
         </p>
@@ -128,7 +128,7 @@ export function AnalyticsSection() {
       ) : null}
 
       {overview && !overview.enabled ? (
-        <p className="rounded-sm border border-status-warn-border bg-status-warn-bg px-3 py-2 text-sm text-status-warn-text">
+        <p className="rounded-xl border border-status-warn-border bg-status-warn-bg px-3.5 py-2.5 text-sm text-status-warn-text">
           Collection is paused. Existing local data stays below until you clear it, and exports
           still work.
         </p>
@@ -159,15 +159,15 @@ export function AnalyticsSection() {
               ],
               ["Generated", new Date(overview.generatedAt).toLocaleString()],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-sm border border-line bg-canvas p-3">
-                <dt className="eka-kicker">{label}</dt>
+              <div key={label} className="rounded-xl border border-line bg-canvas p-3.5">
+                <dt className="eka-label block">{label}</dt>
                 <dd className="mt-1 break-words font-mono text-xs text-ink">{value}</dd>
               </div>
             ))}
           </dl>
 
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-            <article className="rounded-sm border border-line bg-canvas p-4">
+            <article className="rounded-xl border border-line bg-canvas p-4">
               <p className="eka-kicker">Daily activity (last {overview.daily.length} days)</p>
               <div
                 className="mt-3 flex h-40 items-end gap-1.5"
@@ -183,19 +183,19 @@ export function AnalyticsSection() {
                       className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
                       title={`${point.day}: ${point.events} events, ${point.runs} runs`}
                     >
-                      <span className="font-mono text-[9px] text-muted">{total}</span>
+                      <span className="font-mono text-[11px] text-muted">{total}</span>
                       <div
-                        className="w-full rounded-t-sm bg-accent"
+                        className="w-full rounded-t-md bg-accent transition-[height] duration-500 ease-[var(--eka-ease)]"
                         style={{ height: `${height}%` }}
                       />
-                      <span className="font-mono text-[8px] text-muted">{point.day.slice(5)}</span>
+                      <span className="font-mono text-[11px] text-muted">{point.day.slice(5)}</span>
                     </div>
                   );
                 })}
               </div>
             </article>
 
-            <article className="rounded-sm border border-line bg-canvas p-4">
+            <article className="rounded-xl border border-line bg-canvas p-4">
               <p className="eka-kicker">Event breakdown</p>
               {overview.eventTypes.length === 0 ? (
                 <p className="mt-3 text-xs text-muted">No local events recorded yet.</p>
@@ -203,13 +203,13 @@ export function AnalyticsSection() {
                 <ul className="mt-3 space-y-2">
                   {overview.eventTypes.map((item) => (
                     <li key={item.type}>
-                      <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-muted">
+                      <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-muted">
                         <span className="truncate">{item.type}</span>
                         <span>{item.count}</span>
                       </div>
-                      <div className="mt-1 h-1.5 rounded-sm bg-line/60">
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line/50">
                         <div
-                          className="h-1.5 rounded-sm bg-accent"
+                          className="h-1.5 rounded-full bg-accent transition-[width] duration-500 ease-[var(--eka-ease)]"
                           style={{ width: `${analyticsBarPercent(item.count, maxType)}%` }}
                         />
                       </div>
@@ -272,21 +272,19 @@ export function AnalyticsSection() {
                 <table className="w-full border-collapse text-left font-mono text-[11px]">
                   <thead>
                     <tr className="border-b border-line text-muted">
-                      <th className="py-1.5 pr-3 font-semibold">Time (local)</th>
-                      <th className="py-1.5 pr-3 font-semibold">Event</th>
-                      <th className="py-1.5 font-semibold">Details</th>
+                      <th className="eka-label py-2 pr-3 font-medium">Time (local)</th>
+                      <th className="eka-label py-2 pr-3 font-medium">Event</th>
+                      <th className="eka-label py-2 font-medium">Details</th>
                     </tr>
                   </thead>
                   <tbody>
                     {overview.recentEvents.map((event) => (
                       <tr key={event.id} className="border-b border-line/60">
-                        <td className="py-1.5 pr-3 text-muted">
+                        <td className="py-2 pr-3 text-muted">
                           {new Date(event.createdAt).toLocaleString()}
                         </td>
-                        <td className="py-1.5 pr-3 text-ink">{event.type}</td>
-                        <td className="py-1.5 text-muted">
-                          {formatAnalyticsPayload(event.payload)}
-                        </td>
+                        <td className="py-2 pr-3 text-ink">{event.type}</td>
+                        <td className="py-2 text-muted">{formatAnalyticsPayload(event.payload)}</td>
                       </tr>
                     ))}
                   </tbody>

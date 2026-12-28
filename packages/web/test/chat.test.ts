@@ -14,6 +14,7 @@ import {
   chatExportFilename,
   chatScopeKey,
   clampChatPanelPosition,
+  computeLargeChatPanelRect,
   formatChatToolTarget,
   loadChatMinimized,
   loadChatPanelPosition,
@@ -184,6 +185,27 @@ describe("chat panel position helpers", () => {
     expect(loadChatMinimized(broken)).toBe(false);
     expect(() => saveChatPanelPosition(broken, { x: 0, y: 0 })).not.toThrow();
     expect(() => saveChatMinimized(broken, true)).not.toThrow();
+  });
+
+  it("computes a centered large panel rect within the viewport", () => {
+    expect(computeLargeChatPanelRect({ width: 1440, height: 900 })).toEqual({
+      left: 280,
+      top: 40,
+      width: 880,
+      height: 820,
+    });
+    expect(computeLargeChatPanelRect({ width: 390, height: 844 })).toEqual({
+      left: 8,
+      top: 12,
+      width: 374,
+      height: 820,
+    });
+    expect(computeLargeChatPanelRect({ width: 640, height: 360 })).toEqual({
+      left: 24,
+      top: 24,
+      width: 592,
+      height: 312,
+    });
   });
 
   it("separates workspace and project scopes", () => {

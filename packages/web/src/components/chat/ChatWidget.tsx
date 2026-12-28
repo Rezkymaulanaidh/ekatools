@@ -13,8 +13,8 @@ import type {
 } from "@ekatools/shared";
 import {
   type ChangeEvent,
-  type KeyboardEvent,
   type PointerEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -30,6 +30,7 @@ import {
   chatExportFilename,
   chatScopeKey,
   clampChatPanelPosition,
+  computeLargeChatPanelRect,
   formatChatToolTarget,
   loadChatMinimized,
   loadChatPanelPosition,
@@ -37,11 +38,14 @@ import {
   saveChatPanelPosition,
 } from "../../lib/chat";
 import { useProject } from "../../lib/queries";
+import { Icon } from "../Icon";
 
 const PANEL_WIDTH = 384;
 const PANEL_HEIGHT = 560;
 const PANEL_SIZE = { width: PANEL_WIDTH, height: PANEL_HEIGHT };
 const COMPACT_BREAKPOINT = 640;
+
+type ChatPanelMode = "floating" | "large" | "fullscreen";
 
 export interface ChatWidgetProps {
   projectId: string | null;
@@ -235,6 +239,7 @@ function downloadChatBundle(filename: string, bundle: ChatSessionExportBundle): 
 
 export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
   const [open, setOpen] = useState(false);
+  const [panelMode, setPanelMode] = useState<ChatPanelMode>("floating");
   const [minimized, setMinimized] = useState<boolean>(() => {
     const storage = getSafeStorage();
     if (!storage) return false;
@@ -283,6 +288,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
   const decidingRef = useRef<string | null>(null);
   const mutatingRef = useRef(false);
   const dragRef = useRef<DragState | null>(null);
+  const lastNonFullscreenModeRef = useRef<"floating" | "large">("floating");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sessionsAbortRef = useRef<AbortController | null>(null);
   const snapshotAbortRef = useRef<AbortController | null>(null);
@@ -312,6 +318,8 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
   }, [viewport]);
 
   const compact = viewport.width < COMPACT_BREAKPOINT;
+  const isLarge = panelMode === "large";
+  const isFullscreen = panelMode === "fullscreen";
   const expandedHeight = Math.min(PANEL_HEIGHT, Math.max(240, viewport.height - 16));
   const compactExpandedHeight = Math.min(
     expandedHeight,
@@ -321,6 +329,23 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     () => clampChatPanelPosition(position, PANEL_SIZE, viewport),
     [position, viewport],
   );
+  const largeRect = useMemo(() => computeLargeChatPanelRect(viewport), [viewport]);
+
+  useEffect(() => {
+    if (!open || panelMode !== "fullscreen") return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setPanelMode(lastNonFullscreenModeRef.current);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, panelMode]);
 
   const refreshSessionsForScope = useCallback(
     async (projectAtStart: string | null, scopeAtStart: string, signal?: AbortSignal) => {
@@ -1180,11 +1205,39 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     }
   };
 
-  const toggleMinimized = () => {
-    const next = !minimized;
+  const updateMinimized = (next: boolean) => {
     setMinimized(next);
     const storage = getSafeStorage();
     if (storage) saveChatMinimized(storage, next);
+  };
+
+  const toggleMinimized = () => {
+    updateMinimized(!minimized);
+  };
+
+  const toggleLarge = () => {
+    if (panelMode === "fullscreen") return;
+    if (panelMode === "large") {
+      setPanelMode("floating");
+      return;
+    }
+    updateMinimized(false);
+    setPanelMode("large");
+  };
+
+  const toggleFullscreen = () => {
+    if (panelMode === "fullscreen") {
+      setPanelMode(lastNonFullscreenModeRef.current);
+      return;
+    }
+    lastNonFullscreenModeRef.current = panelMode === "large" ? "large" : "floating";
+    updateMinimized(false);
+    setPanelMode("fullscreen");
+  };
+
+  const closePanel = () => {
+    setOpen(false);
+    if (panelMode === "fullscreen") setPanelMode(lastNonFullscreenModeRef.current);
   };
 
   const handleResetPosition = () => {
@@ -1197,7 +1250,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
   };
 
   const handleHeaderPointerDown = (event: PointerEvent<HTMLFieldSetElement>) => {
-    if (compact || event.button !== 0) return;
+    if (compact || panelMode !== "floating" || event.button !== 0) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest("button")) return;
     event.preventDefault();
@@ -1248,8 +1301,8 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     if (storage) saveChatPanelPosition(storage, next);
   };
 
-  const handleHeaderKeyDown = (event: KeyboardEvent<HTMLFieldSetElement>) => {
-    if (compact) return;
+  const handleHeaderKeyDown = (event: ReactKeyboardEvent<HTMLFieldSetElement>) => {
+    if (compact || panelMode !== "floating") return;
     const target = event.target as HTMLElement | null;
     if (target?.closest("button")) return;
     const step = event.shiftKey ? 32 : 8;
@@ -1273,94 +1326,153 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     if (storage) saveChatPanelPosition(storage, next);
   };
 
-  const panelStyle = compact
-    ? minimized
-      ? undefined
-      : { height: compactExpandedHeight }
-    : {
-        left: clampedPosition.x,
-        top: clampedPosition.y,
-        width: PANEL_WIDTH,
-        ...(minimized ? {} : { height: expandedHeight }),
-      };
+  const panelStyle = isFullscreen
+    ? undefined
+    : isLarge
+      ? {
+          left: largeRect.left,
+          top: largeRect.top,
+          width: largeRect.width,
+          height: largeRect.height,
+        }
+      : compact
+        ? minimized
+          ? undefined
+          : { height: compactExpandedHeight }
+        : {
+            left: clampedPosition.x,
+            top: clampedPosition.y,
+            width: PANEL_WIDTH,
+            ...(minimized ? {} : { height: expandedHeight }),
+          };
+
+  const iconButtonClass = "eka-button eka-button-quiet h-8 w-8 min-h-0 shrink-0 p-0";
+  const activeIconButtonClass = `${iconButtonClass} bg-accent-soft text-accent-strong hover:bg-accent-soft hover:text-accent-strong`;
 
   return (
     <>
-      <button
-        type="button"
-        aria-label="AI agent chat"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-full border border-accent-strong bg-accent px-4 py-3 text-sm font-semibold text-ink shadow-[3px_3px_0_0_var(--eka-line)] transition-colors hover:bg-accent/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--eka-focus)]"
-      >
-        <span
-          aria-hidden="true"
-          className="grid h-2 w-2 place-items-center rounded-full bg-status-ok-border"
-        />
-        AI agent
-      </button>
+      {!open ? (
+        <button
+          type="button"
+          aria-label="Open AI agent chat"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          className="fixed bottom-4 right-4 z-50 inline-flex h-12 items-center gap-2 rounded-full border border-accent-strong bg-accent px-4 text-sm font-medium text-accent-foreground shadow-[var(--eka-shadow-overlay)] transition-[transform,background-color] duration-150 ease-[var(--eka-ease)] hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--eka-focus)]"
+        >
+          <Icon name="message" size={16} />
+          AI agent
+        </button>
+      ) : null}
 
       {open ? (
         <section
           role="dialog"
           aria-label="AI agent chat panel"
+          aria-modal={isFullscreen ? true : undefined}
           className={
-            compact
-              ? "fixed inset-x-2 bottom-16 z-40 flex flex-col overflow-hidden rounded-sm border border-line bg-surface shadow-2xl"
-              : "fixed z-40 flex flex-col overflow-hidden rounded-sm border border-line bg-surface shadow-2xl"
+            isFullscreen
+              ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface"
+              : `fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--eka-shadow-overlay)] ${
+                  compact && !isLarge ? "inset-x-2 bottom-4" : ""
+                }`
           }
           style={panelStyle}
         >
           <fieldset
-            aria-label="Move chat panel (use arrow keys)"
-            tabIndex={compact ? undefined : 0}
+            aria-label={
+              compact || panelMode !== "floating"
+                ? "Chat panel header"
+                : "Move chat panel (use arrow keys)"
+            }
+            tabIndex={compact || panelMode !== "floating" ? undefined : 0}
             onPointerDown={handleHeaderPointerDown}
             onPointerMove={handleHeaderPointerMove}
             onPointerUp={finishDrag}
             onPointerCancel={finishDrag}
             onKeyDown={handleHeaderKeyDown}
-            className={`m-0 flex min-w-0 touch-none select-none items-center justify-between gap-2 border-x-0 border-t-0 border-b border-line px-3 py-2 ${
-              compact ? "" : dragging ? "cursor-grabbing" : "cursor-grab"
-            }`}
+            className={`m-0 flex min-w-0 touch-none select-none items-center justify-between gap-2 border-x-0 border-t-0 border-b border-line ${
+              isFullscreen ? "px-4 py-3 sm:px-6" : "px-3 py-2"
+            } ${compact || panelMode !== "floating" ? "" : dragging ? "cursor-grabbing" : "cursor-grab"}`}
           >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-base font-semibold leading-none text-ink">
-                  AI agent
-                </h2>
-                <span className="eka-chip">Local tools</span>
+            <div
+              className={`flex min-w-0 flex-1 items-center justify-between gap-2 ${
+                isFullscreen ? "mx-auto max-w-[860px]" : ""
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display text-base font-medium leading-none text-ink">
+                    AI agent
+                  </h2>
+                  <span className="eka-chip hidden sm:inline-flex">Local tools</span>
+                </div>
+                <p className="mt-1 truncate font-mono text-[11px] text-muted">{scopeLabel}</p>
               </div>
-              <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-                {scopeLabel}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {!compact ? (
+              <div className="flex shrink-0 items-center gap-0.5">
+                {!compact && panelMode === "floating" ? (
+                  <button
+                    type="button"
+                    aria-label="Reset chat panel position"
+                    title="Reset position"
+                    onClick={handleResetPosition}
+                    className={iconButtonClass}
+                  >
+                    <Icon name="refresh" size={15} />
+                  </button>
+                ) : null}
+                {!isFullscreen ? (
+                  <button
+                    type="button"
+                    aria-label={isLarge ? "Restore chat panel size" : "Enlarge chat panel"}
+                    title={isLarge ? "Restore size" : "Enlarge"}
+                    aria-pressed={isLarge}
+                    onClick={toggleLarge}
+                    className={isLarge ? activeIconButtonClass : iconButtonClass}
+                  >
+                    <Icon name={isLarge ? "shrink" : "expand"} size={15} />
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  aria-label="Reset chat panel position"
-                  title="Reset position"
-                  onClick={handleResetPosition}
-                  className="eka-button eka-button-quiet px-2 py-1 text-xs"
+                  aria-label={isFullscreen ? "Exit fullscreen chat" : "Open chat fullscreen"}
+                  title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                  aria-pressed={isFullscreen}
+                  onClick={toggleFullscreen}
+                  className={isFullscreen ? activeIconButtonClass : iconButtonClass}
                 >
-                  ↺
+                  <Icon name={isFullscreen ? "fullscreen-exit" : "fullscreen"} size={15} />
                 </button>
-              ) : null}
-              <button
-                type="button"
-                aria-label={minimized ? "Expand chat panel" : "Minimize chat panel"}
-                title={minimized ? "Expand" : "Minimize"}
-                onClick={toggleMinimized}
-                className="eka-button eka-button-secondary px-2.5 py-1.5 text-xs"
-              >
-                {minimized ? "Expand" : "–"}
-              </button>
+                {panelMode === "floating" ? (
+                  <button
+                    type="button"
+                    aria-label={minimized ? "Expand chat panel" : "Minimize chat panel"}
+                    title={minimized ? "Expand" : "Minimize"}
+                    onClick={toggleMinimized}
+                    className={iconButtonClass}
+                  >
+                    <Icon name={minimized ? "chevron-down" : "minus"} size={15} />
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label="Close chat panel"
+                  title="Close"
+                  onClick={closePanel}
+                  className={iconButtonClass}
+                >
+                  <Icon name="x" size={16} />
+                </button>
+              </div>
             </div>
           </fieldset>
 
           {!minimized ? (
-            <div className="flex min-h-0 flex-1 flex-col">
-              <div className="border-b border-line bg-canvas px-3 py-2 font-mono text-[10px] leading-relaxed text-muted">
+            <div
+              className={`flex min-h-0 flex-1 flex-col ${
+                isFullscreen ? "mx-auto w-full max-w-[860px]" : ""
+              }`}
+            >
+              <div className="border-b border-line bg-canvas px-3 py-2 font-mono text-[11px] leading-relaxed text-muted">
                 Approved tools run on this machine with your user permissions.
               </div>
 
@@ -1519,7 +1631,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                   <p className="text-center text-xs text-muted">Loading conversation…</p>
                 ) : null}
                 {!loadingSessions && !loadingSnapshot && snapshot === null ? (
-                  <p className="rounded-sm border border-dashed border-line bg-canvas px-3 py-6 text-center text-xs text-muted">
+                  <p className="rounded-xl border border-dashed border-line bg-canvas px-3 py-6 text-center text-xs text-muted">
                     No chats yet. Send a message to begin.
                   </p>
                 ) : null}
@@ -1527,7 +1639,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                 snapshot.messages.length === 0 &&
                 snapshot.activeTurn === null &&
                 !loadingSnapshot ? (
-                  <p className="rounded-sm border border-dashed border-line bg-canvas px-3 py-6 text-center text-xs text-muted">
+                  <p className="rounded-xl border border-dashed border-line bg-canvas px-3 py-6 text-center text-xs text-muted">
                     Start a new conversation with your local AI agent.
                   </p>
                 ) : null}
@@ -1549,7 +1661,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                           type="button"
                           disabled={activeTurn !== null || sending || creating || mutating}
                           onClick={() => void handleDeleteMessage(message.id)}
-                          className="eka-button eka-button-quiet px-2 py-0.5 text-[10px]"
+                          className="eka-button eka-button-quiet px-2 py-0.5 text-[11px]"
                         >
                           {pendingDeleteMessageId === message.id
                             ? "Confirm delete"
@@ -1581,7 +1693,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                           type="button"
                           disabled={activeTurn !== null || sending || creating || mutating}
                           onClick={() => void handleDeleteMessage(message.id)}
-                          className="eka-button eka-button-quiet px-2 py-0.5 text-[10px]"
+                          className="eka-button eka-button-quiet px-2 py-0.5 text-[11px]"
                         >
                           {pendingDeleteMessageId === message.id
                             ? "Confirm delete"
@@ -1605,13 +1717,13 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                       ) : null}
 
                       {thinking.length > 0 || currentActive ? (
-                        <details className="rounded-sm border border-line bg-canvas/70 px-2.5 py-2">
-                          <summary className="cursor-pointer font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                        <details className="rounded-lg border border-line bg-canvas/70 px-2.5 py-2">
+                          <summary className="cursor-pointer font-mono text-[11px] font-semibold text-muted">
                             Thinking / Activity
                           </summary>
                           <div className="mt-2 space-y-1.5">
                             {currentActive ? (
-                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-accent-strong">
+                              <p className="font-mono text-[11px] text-accent-strong">
                                 {activityLabel(currentActive, snapshot.toolCalls)}
                               </p>
                             ) : null}
@@ -1643,7 +1755,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                             return (
                               <div
                                 key={call.id}
-                                className="rounded-sm border border-line bg-surface p-2.5"
+                                className="rounded-lg border border-line bg-surface p-2.5"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                                   <div className="flex min-w-0 items-center gap-1.5">
@@ -1657,7 +1769,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                                     ) : null}
                                   </div>
                                   <span
-                                    className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] ${toolStatusClass(call)}`}
+                                    className={`inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${toolStatusClass(call)}`}
                                   >
                                     {toolStatusLabel(call)}
                                   </span>
@@ -1712,7 +1824,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                                   </p>
                                 ) : null}
                                 {call.resultText ? (
-                                  <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-sm border border-line bg-canvas px-2 py-1.5 font-mono text-[10px] leading-relaxed text-ink">
+                                  <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line bg-canvas px-2 py-1.5 font-mono text-[11px] leading-relaxed text-ink">
                                     {call.resultText}
                                   </pre>
                                 ) : null}
@@ -1735,7 +1847,9 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
               >
                 <textarea
                   aria-label="Message"
-                  className="eka-textarea min-h-[4.5rem] resize-none text-sm"
+                  className={`eka-textarea resize-none text-sm ${
+                    isLarge || isFullscreen ? "min-h-[5.25rem]" : "min-h-[4.5rem]"
+                  }`}
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={(event) => {
@@ -1752,7 +1866,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                   disabled={creating || sending}
                 />
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+                  <span className="font-mono text-[11px] text-muted">
                     Enter to send · Shift+Enter for newline
                   </span>
                   <div className="flex items-center gap-1.5">

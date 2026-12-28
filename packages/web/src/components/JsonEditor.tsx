@@ -38,10 +38,7 @@ export function JsonEditor({
 
   return (
     <div className="space-y-3">
-      <label
-        htmlFor={textareaId}
-        className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted"
-      >
+      <label htmlFor={textareaId} className="block text-[12px] font-medium text-muted">
         {label}
       </label>
       <textarea
@@ -52,13 +49,13 @@ export function JsonEditor({
         spellCheck={false}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="h-80 w-full resize-y rounded-sm border border-line bg-canvas p-3 font-mono text-xs leading-relaxed text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)] focus-visible:ring-offset-1 disabled:opacity-60"
+        className="eka-textarea h-80 resize-y p-3.5 font-mono text-xs leading-relaxed"
       />
       {error ? (
         <p
           id={errorId}
           role="alert"
-          className="rounded-sm border border-status-danger-border bg-status-danger-bg px-2.5 py-2 text-xs font-medium text-status-danger-text"
+          className="rounded-lg border border-status-danger-border bg-status-danger-bg px-3 py-2 text-xs font-medium text-status-danger-text"
         >
           Invalid JSON: {error}
         </p>

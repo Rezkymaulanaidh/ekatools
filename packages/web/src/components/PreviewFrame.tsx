@@ -28,16 +28,16 @@ export function PreviewFrame({
   const proxySrc = `/preview/${encodeURIComponent(preview.id)}/`;
 
   return (
-    <section className="eka-card p-4">
+    <section className="eka-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-line bg-canvas p-1">
           {(["mobile", "tablet", "desktop"] as const).map((preset) => (
             <button
               key={preset}
               type="button"
               onClick={() => setPresetId(preset)}
               aria-pressed={presetId === preset}
-              className={`eka-button eka-button-quiet ${presetId === preset ? "text-ink" : "text-muted"}`}
+              className="eka-tab min-h-0 border-transparent bg-transparent px-2.5 py-1.5 text-xs capitalize shadow-none"
             >
               {preset}
             </button>
@@ -80,11 +80,9 @@ export function PreviewFrame({
 
       <div
         role="status"
-        className={`mt-3 flex flex-wrap items-center gap-2 rounded-sm border px-3 py-2 ${previewStatusStyle(preview.status)}`}
+        className={`mt-3 flex flex-wrap items-center gap-2 rounded-[10px] border px-3 py-2 text-xs ${previewStatusStyle(preview.status)}`}
       >
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]">
-          {preview.status}
-        </span>
+        <span className="eka-status-badge border-current/25 bg-transparent">{preview.status}</span>
         <span className="font-mono text-[11px]">
           {preview.framework} · port {preview.port}
         </span>
@@ -92,14 +90,14 @@ export function PreviewFrame({
           <button
             type="button"
             onClick={onOpenConsole}
-            className="ml-auto font-mono text-[11px] underline underline-offset-2"
+            className="ml-auto text-[12px] font-medium underline underline-offset-2"
           >
             {consoleEntries.length} console message{consoleEntries.length === 1 ? "" : "s"}
           </button>
         ) : null}
       </div>
 
-      <div className="mt-3 flex justify-center overflow-x-auto rounded-sm border border-line bg-canvas p-2">
+      <div className="mt-3 flex justify-center overflow-x-auto rounded-xl border border-line bg-canvas p-2 sm:p-3">
         <iframe
           key={reloadKey}
           src={proxySrc}
@@ -110,7 +108,7 @@ export function PreviewFrame({
           }
           sandbox="allow-scripts allow-forms"
           referrerPolicy="no-referrer"
-          className="h-[560px] rounded-sm border border-line bg-white"
+          className="h-[520px] rounded-lg border border-line bg-white"
           style={width !== null ? { width } : { width: "100%" }}
         />
       </div>

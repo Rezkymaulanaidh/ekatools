@@ -18,8 +18,10 @@ export function AdapterPicker({ adapters, value, onChange, disabled }: AdapterPi
     return (
       <label
         key={id}
-        className={`flex items-start gap-2 rounded-sm border px-2.5 py-2 ${
-          checked ? "border-accent bg-canvas" : "border-line bg-canvas"
+        className={`flex items-start gap-2.5 rounded-[10px] border px-3 py-2.5 transition-colors duration-150 ${
+          checked
+            ? "border-accent bg-accent-soft/60"
+            : "border-line bg-canvas hover:border-line-strong"
         } ${isEnabled ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}
       >
         <input
@@ -32,10 +34,8 @@ export function AdapterPicker({ adapters, value, onChange, disabled }: AdapterPi
           className="mt-0.5 accent-[var(--eka-accent)]"
         />
         <span className="min-w-0">
-          <span className="block font-mono text-xs font-semibold text-ink">{label}</span>
-          {subtext ? (
-            <span className="mt-0.5 block font-mono text-[10px] text-muted">{subtext}</span>
-          ) : null}
+          <span className="block text-[13px] font-medium text-ink">{label}</span>
+          {subtext ? <span className="mt-0.5 block text-[11px] text-muted">{subtext}</span> : null}
         </span>
       </label>
     );
@@ -44,16 +44,16 @@ export function AdapterPicker({ adapters, value, onChange, disabled }: AdapterPi
   return (
     <fieldset disabled={disabled} className="min-w-0">
       <legend className="eka-kicker">Execution engine</legend>
-      <div className="mt-1 space-y-1.5">
-        {option(BUILTIN_AGENT_ID, "built-in", "policy enforced, any provider", true)}
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {option(BUILTIN_AGENT_ID, "Built-in", "Policy enforced, any provider", true)}
         {available.map((adapter) =>
-          option(adapter.id, formatAdapterLabel(adapter), `binary: ${adapter.binary}`, true),
+          option(adapter.id, formatAdapterLabel(adapter), `Binary: ${adapter.binary}`, true),
         )}
         {unavailable.map((adapter) =>
           option(
             adapter.id,
             formatAdapterLabel(adapter),
-            adapter.installHint ?? `binary not found: ${adapter.binary}`,
+            adapter.installHint ?? `Binary not found: ${adapter.binary}`,
             false,
           ),
         )}

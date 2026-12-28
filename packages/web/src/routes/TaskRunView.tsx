@@ -1,5 +1,6 @@
 import type { RunDto, RunEvent } from "@ekatools/shared";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { Icon } from "../components/Icon";
 import { getSessionToken } from "../lib/api";
 import { useCancelRun, useRun, useRunEvents } from "../lib/queries";
 import {
@@ -68,7 +69,7 @@ function Timeline({ events }: { events: RunEvent[] }) {
         return (
           <li
             key={`${group.kind}-${group.seq}`}
-            className={`rounded-sm border px-2 py-1.5 font-mono text-[11px] leading-relaxed ${
+            className={`rounded-lg border px-2.5 py-2 font-mono text-[11px] leading-relaxed ${
               isTerminal
                 ? runStatusStyle(first.type === "run.finished" ? "succeeded" : "failed")
                 : isError
@@ -79,7 +80,7 @@ function Timeline({ events }: { events: RunEvent[] }) {
             <span className="text-ink">{group.seq}</span> {described.label}
             {described.detail ? <span className="ml-2 break-all">{described.detail}</span> : null}
             {group.events.length > 1 ? (
-              <span className="ml-2 text-[10px] opacity-70">+{group.events.length - 1} more</span>
+              <span className="ml-2 text-[11px] opacity-70">+{group.events.length - 1} more</span>
             ) : null}
           </li>
         );
@@ -98,7 +99,7 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
     return (
       <section className="eka-card mx-auto max-w-2xl p-6">
         <p className="eka-kicker">Session required</p>
-        <h1 className="mt-2 font-display text-2xl font-semibold text-ink">
+        <h1 className="mt-2 font-display text-2xl font-medium text-ink">
           Open this studio via <code>eka open</code>
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -125,24 +126,23 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
           <button
             type="button"
             onClick={() => onNavigate(`/p/${projectId}/tasks/${taskId}`)}
-            className="eka-button eka-button-quiet"
+            className="eka-button eka-button-quiet -ml-2.5"
           >
-            ← Task
+            <Icon name="arrow-left" size={15} />
+            Task
           </button>
-          <p className="eka-kicker mt-2">Agent run</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
+          <p className="eka-kicker mt-3">Agent run</p>
+          <h1 className="mt-1 font-display text-3xl font-medium text-ink">
             {taskId} · {runId}
           </h1>
           {runData ? (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-              <span
-                className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] ${runStatusStyle(runData.status)}`}
-              >
+              <span className={`eka-status-badge ${runStatusStyle(runData.status)}`}>
                 {runStatusLabel(runData.status)}
               </span>
               <span className="font-mono">{runData.agent}</span>
               {runData.agent !== "builtin" ? (
-                <span className="inline-flex items-center rounded-sm border border-status-warn-border bg-status-warn-bg px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-status-warn-text">
+                <span className="eka-status-badge border-status-warn-border bg-status-warn-bg text-status-warn-text">
                   adapter
                 </span>
               ) : null}
@@ -179,7 +179,7 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
         <ErrorBanner error={cancelRun.error} title="Could not cancel run" />
       ) : null}
 
-      <section className="eka-card p-4">
+      <section className="eka-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="eka-kicker">Budget</p>
@@ -202,7 +202,7 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
           aria-valuenow={percent}
           aria-valuemin={0}
           aria-valuemax={100}
-          className="mt-2 h-1.5 w-full overflow-hidden rounded-sm border border-line bg-canvas"
+          className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-canvas"
         >
           <div
             className={`h-full ${percent > 85 ? "bg-[var(--eka-danger)]" : "bg-[var(--eka-accent)]"}`}
@@ -214,11 +214,11 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
       {terminalEvent ? (
         <section
           role="status"
-          className={`rounded-sm border px-3 py-2.5 ${runStatusStyle(
+          className={`rounded-xl border px-3.5 py-2.5 ${runStatusStyle(
             terminalEvent.type === "run.finished" ? "succeeded" : "failed",
           )}`}
         >
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]">
+          <p className="font-mono text-[11px] font-semibold">
             {terminalEvent.type === "run.finished"
               ? "Run finished"
               : terminalEvent.type === "run.failed"
@@ -237,7 +237,7 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
         </section>
       ) : null}
 
-      <section className="eka-card p-4">
+      <section className="eka-card p-5">
         <p className="eka-kicker">Event timeline</p>
         {stream.events.length === 0 && runData?.status === "queued" ? (
           <p className="mt-2 text-sm text-muted">Waiting in queue…</p>

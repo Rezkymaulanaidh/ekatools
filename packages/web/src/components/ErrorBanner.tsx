@@ -1,4 +1,5 @@
 import { ApiError } from "../lib/api";
+import { Icon } from "./Icon";
 
 export interface ErrorBannerProps {
   error: unknown;
@@ -30,31 +31,30 @@ export function ErrorBanner({ error, title = "Request failed" }: ErrorBannerProp
   return (
     <div
       role="alert"
-      className="rounded-sm border border-status-danger-border bg-status-danger-bg px-3.5 py-3 text-status-danger-text"
+      className="rounded-xl border border-status-danger-border bg-status-danger-bg px-4 py-3.5 text-status-danger-text"
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-sm border border-status-danger-border bg-surface font-mono text-xs font-bold text-status-danger-text"
+          className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-status-danger-border bg-surface/70"
         >
-          !
+          <Icon name="alert" size={15} />
         </span>
         <div className="min-w-0">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em]">
-            {title} · {code}
+          <p className="text-[12px] font-medium leading-snug">
+            {title}
+            <span className="ml-2 text-[11px] font-normal opacity-75">{code}</span>
           </p>
           <p className="mt-1 text-sm font-medium leading-snug">{message}</p>
           {remediation ? (
             <p className="mt-1.5 text-sm leading-snug">
-              <span className="font-semibold">Remediation:</span> {remediation}
+              <span className="font-medium">Fix:</span> {remediation}
             </p>
           ) : null}
           {details !== undefined ? (
             <details className="mt-2 text-xs">
-              <summary className="cursor-pointer font-mono text-[10px] font-semibold uppercase tracking-[0.12em]">
-                Details
-              </summary>
-              <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-sm border border-status-danger-border/70 bg-surface/70 p-2 font-mono text-[11px] leading-relaxed">
+              <summary className="cursor-pointer text-[11px] font-medium">Details</summary>
+              <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-status-danger-border/70 bg-surface/70 p-2.5 font-mono text-[11px] leading-relaxed">
                 {formatDetails(details)}
               </pre>
             </details>

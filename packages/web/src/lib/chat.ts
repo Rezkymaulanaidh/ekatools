@@ -30,6 +30,25 @@ export interface ChatStorage {
   setItem(key: string, value: string): void;
 }
 
+export interface ChatPanelRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export function computeLargeChatPanelRect(viewport: ChatViewportSize): ChatPanelRect {
+  const margin = viewport.width < 640 ? 8 : 24;
+  const width = Math.min(880, Math.max(0, viewport.width - margin * 2));
+  const height = Math.min(820, Math.max(0, viewport.height - margin * 2));
+  return {
+    left: Math.max(0, Math.round((viewport.width - width) / 2)),
+    top: Math.max(0, Math.round((viewport.height - height) / 2)),
+    width: Math.min(width, viewport.width),
+    height: Math.min(height, viewport.height),
+  };
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }

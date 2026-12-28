@@ -4,75 +4,91 @@
 
 :root,
 html[data-theme="light"] {
-  --eka-canvas-rgb: 245 241 232;
-  --eka-surface-rgb: 255 253 247;
-  --eka-ink-rgb: 29 38 33;
-  --eka-muted-rgb: 91 102 95;
-  --eka-line-rgb: 216 208 191;
-  --eka-accent-rgb: 31 92 74;
-  --eka-accent-strong-rgb: 23 69 55;
-  --eka-accent-soft-rgb: 227 239 233;
-  --eka-focus-rgb: 154 74 18;
-  --eka-danger-rgb: 127 29 29;
-  --eka-status-ok-bg-rgb: 230 244 234;
-  --eka-status-ok-text-rgb: 20 83 45;
-  --eka-status-ok-border-rgb: 134 199 154;
-  --eka-status-warn-bg-rgb: 253 243 216;
-  --eka-status-warn-text-rgb: 113 63 18;
-  --eka-status-warn-border-rgb: 224 180 92;
-  --eka-status-danger-bg-rgb: 253 232 230;
-  --eka-status-danger-text-rgb: 127 29 29;
-  --eka-status-danger-border-rgb: 229 154 146;
-  --eka-status-info-bg-rgb: 230 240 251;
-  --eka-status-info-text-rgb: 30 58 95;
-  --eka-status-info-border-rgb: 147 184 223;
-  --eka-status-neutral-bg-rgb: 239 237 230;
-  --eka-status-neutral-text-rgb: 63 72 66;
-  --eka-status-neutral-border-rgb: 201 196 184;
-  --eka-status-stale-bg-rgb: 243 232 255;
-  --eka-status-stale-text-rgb: 88 28 135;
-  --eka-status-stale-border-rgb: 196 161 232;
+  --eka-canvas-rgb: 246 244 238;
+  --eka-surface-rgb: 255 254 251;
+  --eka-surface-raised-rgb: 255 255 255;
+  --eka-ink-rgb: 31 37 33;
+  --eka-muted-rgb: 99 106 100;
+  --eka-line-rgb: 226 221 210;
+  --eka-line-strong-rgb: 205 198 184;
+  --eka-accent-rgb: 42 107 86;
+  --eka-accent-strong-rgb: 31 82 65;
+  --eka-accent-soft-rgb: 232 241 236;
+  --eka-on-accent-rgb: 255 254 251;
+  --eka-focus-rgb: 42 107 86;
+  --eka-danger-rgb: 155 45 40;
+  --eka-status-ok-bg-rgb: 235 245 239;
+  --eka-status-ok-text-rgb: 29 94 58;
+  --eka-status-ok-border-rgb: 176 213 190;
+  --eka-status-warn-bg-rgb: 250 243 226;
+  --eka-status-warn-text-rgb: 121 77 24;
+  --eka-status-warn-border-rgb: 226 197 141;
+  --eka-status-danger-bg-rgb: 252 238 236;
+  --eka-status-danger-text-rgb: 143 43 38;
+  --eka-status-danger-border-rgb: 229 178 172;
+  --eka-status-info-bg-rgb: 235 242 247;
+  --eka-status-info-text-rgb: 40 79 112;
+  --eka-status-info-border-rgb: 176 201 222;
+  --eka-status-neutral-bg-rgb: 242 240 234;
+  --eka-status-neutral-text-rgb: 73 79 75;
+  --eka-status-neutral-border-rgb: 211 206 195;
+  --eka-status-stale-bg-rgb: 246 240 227;
+  --eka-status-stale-text-rgb: 108 78 28;
+  --eka-status-stale-border-rgb: 220 198 154;
 
   --eka-canvas: rgb(var(--eka-canvas-rgb));
   --eka-surface: rgb(var(--eka-surface-rgb));
+  --eka-surface-raised: rgb(var(--eka-surface-raised-rgb));
   --eka-ink: rgb(var(--eka-ink-rgb));
   --eka-muted: rgb(var(--eka-muted-rgb));
   --eka-line: rgb(var(--eka-line-rgb));
+  --eka-line-strong: rgb(var(--eka-line-strong-rgb));
   --eka-accent: rgb(var(--eka-accent-rgb));
   --eka-accent-strong: rgb(var(--eka-accent-strong-rgb));
+  --eka-accent-soft: rgb(var(--eka-accent-soft-rgb));
+  --eka-on-accent: rgb(var(--eka-on-accent-rgb));
   --eka-focus: rgb(var(--eka-focus-rgb));
   --eka-danger: rgb(var(--eka-danger-rgb));
+  --eka-shadow-card:
+    0 1px 2px rgb(var(--eka-ink-rgb) / 0.04), 0 16px 40px -28px rgb(var(--eka-ink-rgb) / 0.28);
+  --eka-shadow-overlay: 0 24px 64px -24px rgb(0 0 0 / 0.32), 0 4px 16px -8px rgb(0 0 0 / 0.16);
+  --eka-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html[data-theme="dark"] {
-  --eka-canvas-rgb: 16 22 19;
-  --eka-surface-rgb: 24 33 29;
-  --eka-ink-rgb: 242 238 228;
-  --eka-muted-rgb: 167 177 169;
-  --eka-line-rgb: 51 67 59;
-  --eka-accent-rgb: 95 183 155;
-  --eka-accent-strong-rgb: 47 127 102;
-  --eka-accent-soft-rgb: 32 58 49;
-  --eka-focus-rgb: 240 160 90;
-  --eka-danger-rgb: 243 170 164;
-  --eka-status-ok-bg-rgb: 22 58 39;
-  --eka-status-ok-text-rgb: 167 227 187;
-  --eka-status-ok-border-rgb: 47 122 78;
-  --eka-status-warn-bg-rgb: 60 47 20;
-  --eka-status-warn-text-rgb: 240 209 138;
-  --eka-status-warn-border-rgb: 140 106 47;
-  --eka-status-danger-bg-rgb: 64 31 31;
-  --eka-status-danger-text-rgb: 243 170 164;
-  --eka-status-danger-border-rgb: 154 74 70;
-  --eka-status-info-bg-rgb: 27 47 69;
-  --eka-status-info-text-rgb: 169 201 236;
-  --eka-status-info-border-rgb: 65 116 159;
-  --eka-status-neutral-bg-rgb: 42 50 45;
-  --eka-status-neutral-text-rgb: 201 209 203;
-  --eka-status-neutral-border-rgb: 74 88 80;
-  --eka-status-stale-bg-rgb: 50 33 65;
-  --eka-status-stale-text-rgb: 217 184 244;
-  --eka-status-stale-border-rgb: 114 81 143;
+  --eka-canvas-rgb: 17 21 19;
+  --eka-surface-rgb: 23 29 26;
+  --eka-surface-raised-rgb: 29 36 32;
+  --eka-ink-rgb: 240 238 230;
+  --eka-muted-rgb: 164 175 167;
+  --eka-line-rgb: 48 59 53;
+  --eka-line-strong-rgb: 71 85 76;
+  --eka-accent-rgb: 132 197 171;
+  --eka-accent-strong-rgb: 160 215 193;
+  --eka-accent-soft-rgb: 28 53 44;
+  --eka-on-accent-rgb: 12 20 16;
+  --eka-focus-rgb: 132 197 171;
+  --eka-danger-rgb: 240 170 163;
+  --eka-status-ok-bg-rgb: 24 54 38;
+  --eka-status-ok-text-rgb: 172 226 192;
+  --eka-status-ok-border-rgb: 61 115 83;
+  --eka-status-warn-bg-rgb: 55 44 24;
+  --eka-status-warn-text-rgb: 236 207 145;
+  --eka-status-warn-border-rgb: 115 93 49;
+  --eka-status-danger-bg-rgb: 57 31 30;
+  --eka-status-danger-text-rgb: 242 177 171;
+  --eka-status-danger-border-rgb: 126 67 62;
+  --eka-status-info-bg-rgb: 26 44 61;
+  --eka-status-info-text-rgb: 176 206 235;
+  --eka-status-info-border-rgb: 66 102 135;
+  --eka-status-neutral-bg-rgb: 38 45 41;
+  --eka-status-neutral-text-rgb: 197 205 198;
+  --eka-status-neutral-border-rgb: 72 83 76;
+  --eka-status-stale-bg-rgb: 50 42 27;
+  --eka-status-stale-text-rgb: 226 202 154;
+  --eka-status-stale-border-rgb: 109 91 54;
+  --eka-shadow-card: 0 0 0 1px rgb(255 255 255 / 0.015);
+  --eka-shadow-overlay: 0 32px 80px -24px rgb(0 0 0 / 0.72);
 }
 
 @layer base {
@@ -93,24 +109,15 @@ html[data-theme="dark"] {
     margin: 0;
     min-width: 320px;
     background-color: var(--eka-canvas);
-    background-image:
-      radial-gradient(circle at 12% 4%, rgb(var(--eka-accent-rgb) / 0.12), transparent 34%),
-      radial-gradient(circle at 90% 0%, rgb(var(--eka-focus-rgb) / 0.08), transparent 30%),
-      linear-gradient(rgb(var(--eka-ink-rgb) / 0.032) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(var(--eka-ink-rgb) / 0.032) 1px, transparent 1px);
-    background-size:
-      auto,
-      auto,
-      32px 32px,
-      32px 32px;
     color: var(--eka-ink);
     font-family: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    font-size: 14px;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background: rgb(var(--eka-accent-rgb) / 0.35);
+    background: rgb(var(--eka-accent-rgb) / 0.24);
     color: var(--eka-ink);
   }
 
@@ -121,7 +128,8 @@ html[data-theme="dark"] {
 
   button:disabled,
   textarea:disabled,
-  input:disabled {
+  input:disabled,
+  select:disabled {
     cursor: not-allowed;
   }
 
@@ -129,37 +137,67 @@ html[data-theme="dark"] {
   pre {
     font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
+
+  h1,
+  h2 {
+    font-weight: 500;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
 }
 
 @layer components {
+  /* Compatible radius floor for legacy `rounded-sm` usages. */
+  .rounded-sm {
+    border-radius: 8px;
+  }
+
   .eka-card {
     border: 1px solid var(--eka-line);
-    border-radius: 0.125rem;
+    border-radius: 14px;
     background-color: var(--eka-surface);
-    box-shadow:
-      0 1px 0 rgba(0, 0, 0, 0.08),
-      0 8px 24px -18px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--eka-shadow-card);
+  }
+
+  .eka-card-quiet {
+    border: 1px solid var(--eka-line);
+    border-radius: 14px;
+    background-color: transparent;
+  }
+
+  .eka-grid-surface {
+    background-color: var(--eka-surface);
+    background-image:
+      linear-gradient(rgb(var(--eka-ink-rgb) / 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--eka-ink-rgb) / 0.045) 1px, transparent 1px);
+    background-size: 24px 24px;
+    background-position: center;
   }
 
   .eka-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.375rem;
+    gap: 6px;
+    min-height: 36px;
     border-width: 1px;
-    border-radius: 0.125rem;
-    padding: 0.5rem 0.75rem;
-    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11px;
-    font-weight: 600;
+    border-radius: 10px;
+    padding: 7px 14px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
     line-height: 1.25;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
     transition:
-      background-color 140ms ease,
-      border-color 140ms ease,
-      color 140ms ease,
-      transform 140ms ease;
+      background-color 160ms var(--eka-ease),
+      border-color 160ms var(--eka-ease),
+      color 160ms var(--eka-ease),
+      opacity 160ms var(--eka-ease),
+      transform 120ms var(--eka-ease);
   }
 
   .eka-button:hover:not(:disabled) {
@@ -167,72 +205,107 @@ html[data-theme="dark"] {
   }
 
   .eka-button:active:not(:disabled) {
-    transform: translateY(0);
+    transform: scale(0.98);
   }
 
   .eka-button:disabled {
-    opacity: 0.55;
+    opacity: 0.5;
   }
 
   .eka-button-primary {
     border-color: var(--eka-accent);
     background-color: var(--eka-accent);
-    color: var(--eka-surface);
+    color: var(--eka-on-accent);
   }
 
   .eka-button-primary:hover:not(:disabled) {
-    background-color: var(--eka-accent-strong);
     border-color: var(--eka-accent-strong);
+    background-color: var(--eka-accent-strong);
   }
 
-  html[data-theme="dark"] .eka-button-primary:hover:not(:disabled) {
-    color: var(--eka-ink);
-  }
-
-  .eka-button-secondary {
+  .eka-button-secondary,
+  .eka-button--secondary {
     border-color: var(--eka-line);
     background-color: var(--eka-surface);
     color: var(--eka-ink);
   }
 
-  .eka-button-secondary:hover:not(:disabled) {
-    border-color: var(--eka-accent);
-    color: var(--eka-accent);
+  .eka-button-secondary:hover:not(:disabled),
+  .eka-button--secondary:hover:not(:disabled) {
+    border-color: var(--eka-line-strong);
+    background-color: var(--eka-canvas);
   }
 
-  .eka-button-quiet {
+  .eka-button-quiet,
+  .eka-button--quiet {
     border-color: transparent;
     background-color: transparent;
-    padding: 0.375rem 0.5rem;
+    padding: 6px 10px;
     color: var(--eka-muted);
   }
 
-  .eka-button-quiet:hover:not(:disabled) {
-    border-color: var(--eka-line);
-    background-color: var(--eka-canvas);
+  .eka-button-quiet:hover:not(:disabled),
+  .eka-button--quiet:hover:not(:disabled) {
+    background-color: rgb(var(--eka-ink-rgb) / 0.05);
     color: var(--eka-ink);
   }
 
+  .eka-button--primary {
+    border-color: var(--eka-accent);
+    background-color: var(--eka-accent);
+    color: var(--eka-on-accent);
+  }
+
+  .eka-button-icon {
+    min-height: 36px;
+    width: 36px;
+    padding: 0;
+  }
+
   .eka-kicker {
-    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    color: var(--eka-muted);
+  }
+
+  .eka-kicker::before {
+    content: "";
+    width: 12px;
+    height: 1.5px;
+    border-radius: 999px;
+    background-color: var(--eka-accent);
+  }
+
+  .eka-label {
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
     color: var(--eka-muted);
   }
 
   .eka-chip {
     display: inline-flex;
     align-items: center;
+    gap: 5px;
     border: 1px solid var(--eka-line);
-    border-radius: 0.125rem;
+    border-radius: 7px;
     background-color: var(--eka-canvas);
-    padding: 0.125rem 0.375rem;
-    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 10px;
-    line-height: 1rem;
+    padding: 2px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: 0;
+    text-transform: none;
     color: var(--eka-muted);
+    white-space: nowrap;
   }
 
   .eka-input,
@@ -240,13 +313,30 @@ html[data-theme="dark"] {
   .eka-textarea {
     display: block;
     width: 100%;
+    min-height: 38px;
     border: 1px solid var(--eka-line);
-    border-radius: 0.125rem;
-    background-color: var(--eka-canvas);
-    padding: 0.375rem 0.5rem;
-    font-size: 0.8125rem;
-    line-height: 1.4;
+    border-radius: 10px;
+    background-color: var(--eka-surface);
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.45;
     color: var(--eka-ink);
+    transition:
+      border-color 160ms var(--eka-ease),
+      box-shadow 160ms var(--eka-ease),
+      background-color 160ms var(--eka-ease);
+  }
+
+  .eka-input::placeholder,
+  .eka-textarea::placeholder {
+    color: rgb(var(--eka-muted-rgb) / 0.8);
+  }
+
+  .eka-input:hover,
+  .eka-select:hover,
+  .eka-textarea:hover {
+    border-color: var(--eka-line-strong);
   }
 
   .eka-input:focus,
@@ -254,36 +344,166 @@ html[data-theme="dark"] {
   .eka-textarea:focus {
     border-color: var(--eka-accent);
     outline: none;
-    box-shadow: 0 0 0 2px var(--eka-focus);
+    box-shadow: 0 0 0 3px rgb(var(--eka-focus-rgb) / 0.18);
   }
 
   .eka-textarea {
-    min-height: 5.5rem;
+    min-height: 6rem;
     resize: vertical;
   }
 
   .eka-panel-rule {
     height: 1px;
-    background-image: repeating-linear-gradient(
-      90deg,
-      rgb(var(--eka-line-rgb)) 0 1px,
-      transparent 1px 8px
-    );
+    background-color: var(--eka-line);
   }
 
   .eka-reveal {
-    animation: eka-rise 320ms ease-out both;
+    animation: eka-rise 420ms var(--eka-ease) both;
+  }
+
+  .eka-stagger > * {
+    animation: eka-rise 420ms var(--eka-ease) both;
+  }
+
+  .eka-stagger > *:nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .eka-stagger > *:nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .eka-stagger > *:nth-child(4) {
+    animation-delay: 135ms;
+  }
+  .eka-stagger > *:nth-child(5) {
+    animation-delay: 180ms;
+  }
+  .eka-stagger > *:nth-child(n + 6) {
+    animation-delay: 225ms;
+  }
+
+  .eka-drawer {
+    animation: eka-slide-in 240ms var(--eka-ease) both;
+  }
+
+  .eka-fade {
+    animation: eka-fade-in 180ms var(--eka-ease) both;
+  }
+
+  .eka-live-dot {
+    animation: eka-breathe 2.4s ease-in-out infinite;
+  }
+
+  .eka-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--eka-muted);
+    transition:
+      background-color 160ms var(--eka-ease),
+      color 160ms var(--eka-ease);
+  }
+
+  .eka-nav-item:hover {
+    background-color: rgb(var(--eka-ink-rgb) / 0.045);
+    color: var(--eka-ink);
+  }
+
+  .eka-nav-item[aria-current="page"] {
+    background-color: var(--eka-accent-soft);
+    color: var(--eka-accent-strong);
+  }
+
+  html[data-theme="dark"] .eka-nav-item[aria-current="page"] {
+    color: var(--eka-ink);
+  }
+
+  .eka-tab {
+    border: 1px solid var(--eka-line);
+    border-radius: 9px;
+    background-color: transparent;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--eka-muted);
+    transition:
+      background-color 160ms var(--eka-ease),
+      border-color 160ms var(--eka-ease),
+      color 160ms var(--eka-ease);
+  }
+
+  .eka-tab:hover {
+    color: var(--eka-ink);
+    background-color: rgb(var(--eka-ink-rgb) / 0.04);
+  }
+
+  .eka-tab[aria-selected="true"],
+  .eka-tab[aria-pressed="true"] {
+    border-color: var(--eka-line-strong);
+    background-color: var(--eka-surface);
+    color: var(--eka-ink);
+    box-shadow: 0 1px 2px rgb(var(--eka-ink-rgb) / 0.05);
+  }
+
+  .eka-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid;
+    border-radius: 7px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.45;
+    text-transform: capitalize;
+    white-space: nowrap;
   }
 }
 
 @keyframes eka-rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes eka-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes eka-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes eka-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
   }
 }
 

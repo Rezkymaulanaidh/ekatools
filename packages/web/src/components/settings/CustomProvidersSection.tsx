@@ -146,9 +146,9 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
             </p>
           </div>
           <label className="block">
-            <span className="eka-kicker block pb-1">Protocol</span>
+            <span className="eka-label block pb-1">Protocol</span>
             <select
-              className="eka-input"
+              className="eka-select"
               value={form.protocol ?? "openai-compatible"}
               onChange={(event) =>
                 updateField("protocol", event.target.value as CustomProviderProtocol)
@@ -167,7 +167,7 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="eka-kicker block pb-1">Id</span>
+              <span className="eka-label block pb-1">Id</span>
               <input
                 className="eka-input font-mono"
                 value={form.id}
@@ -180,7 +180,7 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
               ) : null}
             </label>
             <label className="block">
-              <span className="eka-kicker block pb-1">Display name</span>
+              <span className="eka-label block pb-1">Display name</span>
               <input
                 className="eka-input"
                 value={form.label}
@@ -195,7 +195,7 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
             </label>
           </div>
           <label className="block">
-            <span className="eka-kicker block pb-1">Base URL</span>
+            <span className="eka-label block pb-1">Base URL</span>
             <input
               className="eka-input font-mono"
               value={form.baseUrl}
@@ -210,7 +210,7 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="eka-kicker block pb-1">Env key name</span>
+              <span className="eka-label block pb-1">Env key name</span>
               <input
                 className="eka-input font-mono"
                 value={form.envKey}
@@ -224,7 +224,7 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
               ) : null}
             </label>
             <label className="block">
-              <span className="eka-kicker block pb-1">Default models</span>
+              <span className="eka-label block pb-1">Default models</span>
               <input
                 className="eka-input font-mono"
                 value={form.defaultModels}
@@ -248,13 +248,13 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
             <span>Require an API key for this provider.</span>
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="eka-button eka-button--primary" disabled={busy}>
+            <button type="submit" className="eka-button eka-button-primary" disabled={busy}>
               {editingId ? "Update provider" : "Add provider"}
             </button>
             {editingId ? (
               <button
                 type="button"
-                className="eka-button eka-button--secondary"
+                className="eka-button eka-button-secondary"
                 disabled={busy}
                 onClick={resetForm}
               >
@@ -272,7 +272,7 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
 
         <div className="space-y-3">
           {customProviders.length === 0 ? (
-            <div className="rounded-sm border border-dashed border-line bg-canvas p-4 text-xs leading-relaxed text-muted">
+            <div className="rounded-2xl border border-dashed border-line bg-canvas p-5 text-xs leading-relaxed text-muted">
               No custom providers yet. Add one with the form, then paste its API key here like any
               other provider.
             </div>
@@ -286,7 +286,7 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
                   <>
                     <button
                       type="button"
-                      className="eka-button eka-button--secondary"
+                      className="eka-button eka-button-secondary"
                       disabled={busy}
                       onClick={() => startEdit(provider)}
                     >
@@ -294,7 +294,7 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
                     </button>
                     <button
                       type="button"
-                      className="eka-button eka-button--quiet"
+                      className="eka-button eka-button-quiet"
                       disabled={busy}
                       onClick={() => void remove(provider)}
                     >

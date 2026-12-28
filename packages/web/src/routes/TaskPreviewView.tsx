@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { Icon } from "../components/Icon";
 import { PreviewFrame } from "../components/PreviewFrame";
 import { getSessionToken } from "../lib/api";
 import { type ConsoleEntry, groupConsoleErrors } from "../lib/preview";
@@ -101,7 +102,7 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
     return (
       <section className="eka-card mx-auto max-w-2xl p-6">
         <p className="eka-kicker">Session required</p>
-        <h1 className="mt-2 font-display text-2xl font-semibold text-ink">
+        <h1 className="mt-2 font-display text-2xl font-medium text-ink">
           Open this studio via <code>eka open</code>
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -122,21 +123,21 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
           <button
             type="button"
             onClick={() => onNavigate(`/p/${projectId}/tasks/${taskId}`)}
-            className="eka-button eka-button-quiet"
+            className="eka-button eka-button-quiet -ml-2.5"
           >
-            ← Task
+            <Icon name="arrow-left" size={15} />
+            Task
           </button>
-          <p className="eka-kicker mt-2">Live preview</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">
-            {taskId}
-          </h1>
+          <p className="eka-kicker mt-3">Live preview</p>
+          <h1 className="mt-1 font-display text-3xl font-medium text-ink">{taskId}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <fieldset className="m-0 inline-flex min-w-0 gap-1 rounded-xl border border-line bg-surface p-1">
+          <legend className="sr-only">Preview source</legend>
           <button
             type="button"
             onClick={() => selectSource("base")}
             aria-pressed={isBase}
-            className={`eka-button ${isBase ? "eka-button-primary" : "eka-button-quiet"}`}
+            className="eka-tab border-transparent bg-transparent px-3 py-1.5 shadow-none"
           >
             Base branch
           </button>
@@ -144,11 +145,11 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
             type="button"
             onClick={() => selectSource("task")}
             aria-pressed={!isBase}
-            className={`eka-button ${isBase ? "eka-button-quiet" : "eka-button-primary"}`}
+            className="eka-tab border-transparent bg-transparent px-3 py-1.5 shadow-none"
           >
             Task worktree
           </button>
-        </div>
+        </fieldset>
       </header>
 
       {previews.error ? (
@@ -161,9 +162,9 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
       ) : null}
 
       {preview === undefined ? (
-        <section className="eka-card p-5">
+        <section className="eka-card eka-grid-surface p-5">
           <p className="eka-kicker">No preview yet</p>
-          <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+          <h2 className="mt-1 font-display text-xl font-medium text-ink">
             {isBase
               ? "Start a preview from the base branch"
               : "Start a preview from the task worktree"}
@@ -195,7 +196,7 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
       )}
 
       {blankPage ? (
-        <section className="eka-card p-4">
+        <section className="eka-card p-5">
           <p className="eka-kicker">Blank page?</p>
           <p className="mt-1 text-sm text-muted">
             The preview is ready but no console messages were captured. Open the browser console in
@@ -205,7 +206,7 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
       ) : null}
 
       {showConsole ? (
-        <section className="eka-card p-4">
+        <section className="eka-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="eka-kicker">Console errors</p>
             <div className="flex gap-2">
@@ -230,9 +231,9 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
               {visibleGroups.map((group) => (
                 <li
                   key={group.file ?? "(unfiled)"}
-                  className="rounded-sm border border-line bg-canvas p-2"
+                  className="rounded-lg border border-line bg-canvas p-2.5"
                 >
-                  <p className="break-all font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                  <p className="break-all font-mono text-[11px] font-medium text-muted">
                     {group.file ?? "unfiled"} · {group.entries.length}
                   </p>
                   <ul className="mt-1 space-y-1">
