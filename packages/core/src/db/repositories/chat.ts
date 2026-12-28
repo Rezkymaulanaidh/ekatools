@@ -12,7 +12,7 @@ import {
   type ChatUsage,
   newId,
 } from "@ekatools/shared";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import type { Database } from "../schema";
 
 function parseUsage(raw: string | null): ChatUsage | null {
@@ -289,7 +289,7 @@ export async function listChatMessages(
     .selectAll()
     .where("sessionId", "=", sessionId)
     .orderBy("createdAt", "asc")
-    .orderBy("id", "asc")
+    .orderBy(sql`rowid`, "asc")
     .execute();
   return rows.map(toMessage);
 }
@@ -385,7 +385,7 @@ export async function listChatToolCalls(
     .selectAll()
     .where("sessionId", "=", sessionId)
     .orderBy("createdAt", "asc")
-    .orderBy("id", "asc")
+    .orderBy(sql`rowid`, "asc")
     .execute();
   return rows.map(toToolCall);
 }

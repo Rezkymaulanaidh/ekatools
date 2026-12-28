@@ -331,4 +331,100 @@ describe("chat repository", () => {
     expect(await getChatSession(handle.db, session.id)).toBeUndefined();
     expect(await deleteChatSession(handle.db, session.id)).toBe(false);
   });
+
+  it("preserves insertion order for messages and tool calls with identical timestamps", async () => {
+    const handle = openFresh();
+    const session = await createChatSession(handle.db, {
+      projectId: null,
+      title: "Tied timestamps",
+      now: "2026-01-01T00:00:00.000Z",
+    });
+    const timestamp = "2026-01-01T00:00:01.000Z";
+
+    await handle.db
+      .insertInto("chatMessages")
+      .values([
+        {
+          id: "chm_z",
+          sessionId: session.id,
+          role: "user",
+          content: "first",
+          thinking: null,
+          status: "complete",
+          usageJson: null,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+        {
+          id: "chm_a",
+          sessionId: session.id,
+          role: "assistant",
+          content: "second",
+          thinking: null,
+          status: "complete",
+          usageJson: null,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+      ])
+      .execute();
+    expect((await listChatMessages(handle.db, session.id)).map((message) => message.id)).toEqual([
+      "chm_z",
+      "chm_a",
+    ]);
+
+    await handle.db
+      .insertInto("chatToolCalls")
+      .values([
+        {
+          id: "cht_z",
+          sessionId: session.id,
+          messageId: "chm_z",
+          toolName: "read_file",
+          inputJson: '{"path":"a.txt"}',
+          scope: "inside_project",
+          riskWarning: null,
+          decision: "pending",
+          status: "pending",
+          resultText: null,
+          errorText: null,
+          createdAt: timestamp,
+          decidedAt: null,
+          finishedAt: null,
+        },
+        {
+          id: "cht_a",
+          sessionId: session.id,
+          messageId: "chm_z",
+          toolName: "read_file",
+          inputJson: '{"path":"b.txt"}',
+          scope: "inside_project",
+          riskWarning: null,
+          decision: "pending",
+          status: "pending",
+          resultText: null,
+          errorText: null,
+          createdAt: timestamp,
+          decidedAt: null,
+          finishedAt: null,
+        },
+      ])
+      .execute();
+    expect((await listChatToolCalls(handle.db, session.id)).map((call) => call.id)).toEqual([
+      "cht_z",
+      "cht_a",
+    ]);
+
+    const bundle = await exportChatSession(handle.db, session.id);
+    expect(bundle?.messages.map((message) => message.content)).toEqual(["first", "second"]);
+    if (!bundle) throw new Error("expected export bundle");
+    const imported = await importChatSession(handle.db, bundle, {
+      projectId: null,
+      now: "2026-01-02T00:00:00.000Z",
+    });
+    expect(
+      (await listChatMessages(handle.db, imported.id)).map((message) => message.content),
+    ).toEqual(["first", "second"]);
+    expect(await listChatToolCalls(handle.db, imported.id)).toHaveLength(2);
+  });
 });
