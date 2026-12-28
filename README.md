@@ -290,9 +290,9 @@ Releases are tag-driven and automatic:
 
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
-# 2. Commit, then tag and push (example: next version v0.4.2)
-git tag v0.4.2
-git push origin v0.4.2
+# 2. Commit, then tag and push (example: next version v0.4.3)
+git tag v0.4.3
+git push origin v0.4.3
 ```
 
 The tag must equal `v` plus the root `package.json` version. `0.x` tags are

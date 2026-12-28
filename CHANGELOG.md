@@ -3,7 +3,7 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
-## 0.4.2 — 2026-12-28 (unreleased)
+## 0.4.2 — 2026-12-28
 
 No new runtime dependencies. Adds provider protocol/endpoint controls, project
 and chat lifecycle management, local-only analytics, and theming.
@@ -51,7 +51,24 @@ and chat lifecycle management, local-only analytics, and theming.
 
 - Schema migrations v7 (project archive), v8 (chat archive), and v9 (local
   analytics events).
-- Version bumped to `0.4.2`; documentation and release checklist updated.
+- Version bumped to `0.4.2` and published as a prerelease; documentation and
+  release checklist updated.
+- Footer copy now says **Local-only analytics** to match the opt-out local
+  analytics panel.
+
+### Fixed
+
+- Built-in provider overrides no longer shadow environment variables such as
+  `OPENAI_BASE_URL`; environment variables keep highest priority and connection
+  tests probe the effective URL.
+- Backup restore validates archive entries, target emptiness/location, and
+  registered project ids before extraction; dismissing the confirmation dialog
+  now aborts the restore.
+- Chat archive and deletion actions are guarded while an agent turn is active
+  so running sessions cannot be corrupted mid-turn.
+- Local analytics kill switch stops new event writes, and payloads remain
+  bounded to whitelisted scalar fields without prompts, paths, keys, or file
+  contents.
 
 ## 0.4.1 — 2026-12-28
 
