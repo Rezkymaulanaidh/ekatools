@@ -1,4 +1,15 @@
-import { createChatSession, getChatSession, listChatSessions } from "@ekatools/core";
+import {
+  archiveChatSession,
+  createChatSession,
+  deleteChatMessage,
+  deleteChatSession,
+  exportChatSession,
+  getChatSession,
+  importChatSession,
+  listChatSessions,
+  recordAnalyticsEvent,
+  restoreChatSession,
+} from "@ekatools/core";
 import {
   type ChatActiveTurnDto,
   type ChatDecisionResponse,
@@ -8,6 +19,7 @@ import {
   chatToolDecisionRequestSchema,
   createChatSessionRequestSchema,
   EkaError,
+  importChatSessionRequestSchema,
   sendChatMessageRequestSchema,
 } from "@ekatools/shared";
 import type { Hono } from "hono";
@@ -40,6 +52,13 @@ async function requireChatSession(
   return session;
 }
 
+function assertSessionIdle(registry: ChatRegistry, sessionId: string): void {
+  if (!registry.isActive(sessionId)) return;
+  throw new EkaError("CONFLICT_CHAT_TURN_ACTIVE", "Chat session has an active turn", {
+    remediation: "Wait for the turn to finish or cancel it before changing the chat.",
+  });
+}
+
 function isDeltaEvent(
   event: ChatEvent,
 ): event is Extract<ChatEvent, { type: "thinking.delta" | "text.delta" }> {
@@ -55,8 +74,24 @@ export function registerChatRoutes(app: Hono, ctx: RouteContext, registry: ChatR
       const project = await requireProjectById(ctx, rawProjectId);
       projectId = project.id;
     }
-    const sessions = await listChatSessions(ctx.db, projectId);
+    const archived = c.req.query("archived") === "true";
+    const sessions = await listChatSessions(ctx.db, projectId, { archived });
     return c.json({ sessions });
+  });
+
+  app.post("/api/chat/sessions/import", async (c) => {
+    await registry.ready;
+    const body = await parseJsonBody(c, importChatSessionRequestSchema);
+    let projectId: string | null = null;
+    if (body.projectId !== undefined) {
+      const project = await requireProjectById(ctx, body.projectId);
+      projectId = project.id;
+    }
+    const session = await importChatSession(ctx.db, body.bundle, {
+      projectId,
+      now: nowIso(ctx),
+    });
+    return c.json({ session }, 201);
   });
 
   app.post("/api/chat/sessions", async (c) => {
@@ -72,6 +107,7 @@ export function registerChatRoutes(app: Hono, ctx: RouteContext, registry: ChatR
       title: body.title ?? "New chat",
       now: nowIso(ctx),
     });
+    await recordAnalyticsEvent(ctx.db, "chat_session_created");
     return c.json({ session }, 201);
   });
 
@@ -80,6 +116,64 @@ export function registerChatRoutes(app: Hono, ctx: RouteContext, registry: ChatR
     const session = await requireChatSession(ctx, registry, c.req.param("id"));
     const snapshot = await registry.snapshot(session);
     return c.json(snapshot);
+  });
+
+  app.post("/api/chat/sessions/:id/archive", async (c) => {
+    await registry.ready;
+    const session = await requireChatSession(ctx, registry, c.req.param("id"));
+    assertSessionIdle(registry, session.id);
+    const archived = await archiveChatSession(ctx.db, session.id, nowIso(ctx));
+    if (!archived) {
+      throw new EkaError("NOT_FOUND", `Chat session ${session.id} not found`);
+    }
+    await recordAnalyticsEvent(ctx.db, "chat_session_archived");
+    return c.json({ session: archived });
+  });
+
+  app.post("/api/chat/sessions/:id/restore", async (c) => {
+    await registry.ready;
+    const session = await requireChatSession(ctx, registry, c.req.param("id"));
+    assertSessionIdle(registry, session.id);
+    const restored = await restoreChatSession(ctx.db, session.id, nowIso(ctx));
+    if (!restored) {
+      throw new EkaError("NOT_FOUND", `Chat session ${session.id} not found`);
+    }
+    await recordAnalyticsEvent(ctx.db, "chat_session_restored");
+    return c.json({ session: restored });
+  });
+
+  app.delete("/api/chat/sessions/:id", async (c) => {
+    await registry.ready;
+    const session = await requireChatSession(ctx, registry, c.req.param("id"));
+    assertSessionIdle(registry, session.id);
+    const deleted = await deleteChatSession(ctx.db, session.id);
+    if (!deleted) {
+      throw new EkaError("NOT_FOUND", `Chat session ${session.id} not found`);
+    }
+    await recordAnalyticsEvent(ctx.db, "chat_session_deleted");
+    return c.json({ deleted: true });
+  });
+
+  app.delete("/api/chat/sessions/:id/messages/:messageId", async (c) => {
+    await registry.ready;
+    const session = await requireChatSession(ctx, registry, c.req.param("id"));
+    assertSessionIdle(registry, session.id);
+    const deleted = await deleteChatMessage(ctx.db, session.id, c.req.param("messageId"));
+    if (!deleted) {
+      throw new EkaError("NOT_FOUND", "Chat message not found");
+    }
+    await recordAnalyticsEvent(ctx.db, "chat_message_deleted");
+    return c.json({ deleted: true });
+  });
+
+  app.get("/api/chat/sessions/:id/export", async (c) => {
+    await registry.ready;
+    const session = await requireChatSession(ctx, registry, c.req.param("id"));
+    const bundle = await exportChatSession(ctx.db, session.id);
+    if (!bundle) {
+      throw new EkaError("NOT_FOUND", `Chat session ${session.id} not found`);
+    }
+    return c.json(bundle);
   });
 
   app.post("/api/chat/sessions/:id/messages", async (c) => {

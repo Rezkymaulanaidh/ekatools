@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EkaError } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
+import { addCustomProvider, setBuiltinProviderOverride } from "../../src/config/custom-providers";
 import { createLlmClient, parseModelString, redactSecret } from "../../src/llm/providers";
 
 const dirs: string[] = [];
@@ -133,6 +134,103 @@ describe("createLlmClient", () => {
       });
       expect(typeof client.generateText).toBe("function");
     }
+  });
+
+  it("uses persisted built-in base URL overrides and lets env override them", async () => {
+    const dir = tempDir();
+    const home = tempDir();
+    const requests: string[] = [];
+    const fakeFetch = (async (input: RequestInfo | URL) => {
+      requests.push(
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url,
+      );
+      return new Response(
+        JSON.stringify({
+          id: "msg_1",
+          type: "message",
+          role: "assistant",
+          model: "claude-proxy",
+          content: [{ type: "text", text: "ok" }],
+          stop_reason: "end_turn",
+          stop_sequence: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    setBuiltinProviderOverride(home, "anthropic", {
+      baseUrl: "https://proxy.anthropic.test/v1",
+      defaultModels: ["claude-proxy"],
+    });
+    const client = createLlmClient({
+      model: "anthropic/claude-proxy",
+      projectRoot: dir,
+      env: { ANTHROPIC_API_KEY: "ant-test-0123456789" },
+      homeDir: home,
+      fetch: fakeFetch,
+    });
+    const result = await client.generateText({ system: "sys", prompt: "hello" });
+    expect(result.text).toBe("ok");
+    expect(requests[0]).toBe("https://proxy.anthropic.test/v1/messages");
+
+    const envClient = createLlmClient({
+      model: "anthropic/claude-proxy",
+      projectRoot: dir,
+      env: {
+        ANTHROPIC_API_KEY: "ant-test-0123456789",
+        ANTHROPIC_BASE_URL: "https://env.anthropic.test/v1",
+      },
+      homeDir: home,
+      fetch: fakeFetch,
+    });
+    await envClient.generateText({ system: "sys", prompt: "hello" });
+    expect(requests[1]).toBe("https://env.anthropic.test/v1/messages");
+  });
+
+  it("routes Anthropic-protocol custom providers through the Anthropic SDK", async () => {
+    const dir = tempDir();
+    const home = tempDir();
+    addCustomProvider(home, {
+      id: "claude-proxy",
+      label: "Claude Proxy",
+      baseUrl: "https://claude.example.test/v1",
+      envKey: "CLAUDE_PROXY_API_KEY",
+      keyRequired: true,
+      defaultModels: ["claude-custom"],
+      protocol: "anthropic",
+    });
+    let capturedUrl = "";
+    let capturedHeaders: Headers | undefined;
+    const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      capturedUrl =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      capturedHeaders = new Headers(init?.headers);
+      return new Response(
+        JSON.stringify({
+          id: "msg_1",
+          type: "message",
+          role: "assistant",
+          model: "claude-custom",
+          content: [{ type: "text", text: "ok" }],
+          stop_reason: "end_turn",
+          stop_sequence: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+    const client = createLlmClient({
+      model: "claude-proxy/claude-custom",
+      projectRoot: dir,
+      env: { CLAUDE_PROXY_API_KEY: "ant-test-0123456789" },
+      homeDir: home,
+      fetch: fakeFetch,
+    });
+    const result = await client.generateText({ system: "sys", prompt: "hello" });
+    expect(result.text).toBe("ok");
+    expect(capturedUrl).toBe("https://claude.example.test/v1/messages");
+    expect(capturedHeaders?.get("x-api-key")).toBe("ant-test-0123456789");
   });
 
   it("redacts secrets from messages", () => {

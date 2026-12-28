@@ -2,6 +2,7 @@ import type {
   ChatActiveTurnDto,
   ChatEvent,
   ChatMessageDto,
+  ChatSessionDto,
   ChatSnapshot,
   ChatToolCallDto,
 } from "@ekatools/shared";
@@ -101,6 +102,15 @@ export function saveChatMinimized(storage: ChatStorage, minimized: boolean): voi
 
 export function chatScopeKey(projectId: string | null): string {
   return projectId === null ? "workspace" : `project:${projectId}`;
+}
+
+export function chatExportFilename(session: Pick<ChatSessionDto, "id" | "title">): string {
+  const slug = session.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return `ekatools-chat-${slug.length > 0 ? slug : session.id}.json`;
 }
 
 function isStreamingAssistant(message: ChatMessageDto): boolean {

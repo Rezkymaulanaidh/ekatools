@@ -110,12 +110,15 @@ export function modelOptionsFromProviders(
   return options;
 }
 
+export type CustomProviderProtocol = "openai-compatible" | "anthropic";
+
 export interface CustomProviderForm {
   id: string;
   label: string;
   baseUrl: string;
   envKey: string;
   defaultModels: string;
+  protocol?: CustomProviderProtocol;
 }
 
 export interface CustomProviderFormErrors {
@@ -124,6 +127,7 @@ export interface CustomProviderFormErrors {
   baseUrl?: string;
   envKey?: string;
   defaultModels?: string;
+  protocol?: string;
 }
 
 const PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -188,5 +192,16 @@ export function validateCustomProviderForm(form: CustomProviderForm): CustomProv
   if (parseCustomModels(form.defaultModels).length === 0) {
     errors.defaultModels = "Add at least one model name.";
   }
+  if (
+    form.protocol !== undefined &&
+    form.protocol !== "openai-compatible" &&
+    form.protocol !== "anthropic"
+  ) {
+    errors.protocol = "Choose a supported provider protocol.";
+  }
   return errors;
+}
+
+export function providerProtocolLabel(protocol: CustomProviderProtocol): string {
+  return protocol === "anthropic" ? "Anthropic" : "OpenAI-compatible";
 }

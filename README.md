@@ -9,31 +9,37 @@
 versioned plan (PRD, stack decision, task graph), executes each task with an
 agent in an isolated git worktree, and walks you through diff review, live
 preview, and deploy. Everything is stored under `.ekatools/` in your project:
-there is no account, no telemetry, and no cloud component. The only network
-calls are the model and deploy providers you configure with your own keys.
+there is no account, no telemetry, and no cloud component. Optional local-only
+analytics stay in your local SQLite database and never leave the machine. The
+only network calls are the model and deploy providers you configure with your
+own keys.
 
 ```text
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.4.1` beta (prerelease): built-in agent
+The full loop is implemented in the `0.4.2` beta (prerelease): built-in agent
 and external adapters, per-hunk approval, optional GitHub pull requests,
 loopback-only studio UI, previews, opt-in desktop notifications, deploys to
 Vercel, Netlify, and Cloudflare Pages with provider API rollback, a floating web
-AI agent chat, versioned project templates, a multi-project workspace with
-project switching and safe workspace removal, **continuous mode** (durable
-server-side queue, pause/resume/stop, restart recovery, and guarded opt-in
-auto-approval), and an opt-in **Docker sandbox** for task commands and external
-adapters. See [docs/continuous.md](docs/continuous.md) and
-[docs/sandbox.md](docs/sandbox.md). `0.4.1` is a security hardening release for
-agent policy, path boundaries, secret redaction, preview proxy isolation, and
-preview authorization.
+AI agent chat with session archive/export/import and message deletion,
+versioned project templates, a multi-project workspace with project switching,
+archive/restore, safe workspace removal, and local tar.gz backup/recovery,
+**continuous mode** (durable server-side queue, pause/resume/stop, restart
+recovery, and guarded opt-in auto-approval), an opt-in **Docker sandbox** for
+task commands and external adapters, custom OpenAI-compatible and
+Anthropic-protocol providers with editable built-in endpoints, Light/Dark theme,
+and local-only analytics with local JSON/CSV export. See
+[docs/continuous.md](docs/continuous.md) and [docs/sandbox.md](docs/sandbox.md).
+`0.4.2` builds on the `0.4.1` security hardening release for agent policy, path
+boundaries, secret redaction, preview proxy isolation, and preview
+authorization.
 
 ## Why ekatools
 
 - **Bring your own key or local model.** Use OpenAI, Anthropic, Google,
-  OpenRouter, Groq, Mistral, Ollama, or any custom OpenAI-compatible endpoint;
-  keys stay on your machine.
+  OpenRouter, Groq, Mistral, Ollama, or any custom OpenAI-compatible or
+  Anthropic-protocol endpoint; keys stay on your machine.
 - **Isolated by default.** Each task runs in its own git worktree and branch,
   so experiments stay off your working tree until you approve them.
 - **You stay in control.** Review diffs per hunk, choose merge strategies, and
@@ -50,8 +56,9 @@ Run `eka open` and open the studio, then choose **Settings** (or open
 `/settings` directly). The control panel is written for first-time users:
 
 - Add, replace, remove, and test API keys for built-in providers.
-- Add custom OpenAI-compatible providers (saved to
-  `~/.config/ekatools/providers.json`).
+- Add custom OpenAI-compatible or Anthropic-protocol providers, and override or
+  reset built-in provider base URLs/default models (saved to
+  `~/.config/ekatools/providers.json`; environment URLs still take priority).
 - Choose planner/executor models, default and fallback agents, and context policy.
 - Edit project name, base branch, output language, budget limits, safety policy
   lists, preview command/port, deploy target, opt-in desktop notifications, and
@@ -62,7 +69,12 @@ Run `eka open` and open the studio, then choose **Settings** (or open
   recovery) — see [docs/chat.md](docs/chat.md).
 - Switch between registered projects from the header, create projects from
   versioned templates or presets (`next-saas`, `hono-api`, `vite-spa`,
-  `astro-site`), and remove a project from the workspace without deleting files.
+  `astro-site`, `fullstack-vite-hono`, `fullstack-next-sqlite`, `bun-cli`),
+  archive/restore projects, create local backups and restore them into a new or
+  empty workspace folder, and delete a project from the workspace without
+  touching its files.
+- Toggle Light/Dark theme, and inspect local-only analytics in **Settings**
+  (default on, optional, disableable; JSON/CSV export stays local).
 
 Every change is written to disk immediately (text fields debounce for half a
 second): project settings go to `.ekatools/project.json`, provider keys go to
@@ -143,7 +155,7 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 
 In an interactive terminal it asks which channel to use:
 
-1. **Pre-release** (default) — newest published beta, currently `v0.4.1`.
+1. **Pre-release** (default) — newest published beta, currently `v0.4.2`.
 2. **Release** — newest stable release; gives a clear error until one exists.
 
 For scripts, pick a channel explicitly. The same script handles install,
@@ -153,7 +165,7 @@ update/upgrade, and downgrade:
 # Install (defaults to pre-release when stdin is not interactive)
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel pre-release
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel release
-curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.4.1
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.4.2
 
 # Update or upgrade (alias) to the latest build on a channel
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
@@ -181,13 +193,13 @@ bash install.sh update --channel pre-release
 ### Download a prebuilt release binary manually
 
 No Bun install is needed for the standalone binary either. Grab the build for
-your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.1)
-(0.4.1 is a prerelease, so `/releases/latest` will 404), verify it against
+your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.2)
+(0.4.2 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.1/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.1/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.2/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.2/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -240,7 +252,8 @@ See [docs/quickstart.md](docs/quickstart.md) for a step-by-step walkthrough.
 | Deploy | Vercel, Netlify, and Cloudflare Pages with preflight checks, encrypted env vars, streamed logs, history, and provider API rollback. |
 | Notifications | Opt-in, best-effort desktop notifications when a run finishes awaiting review, fails, or is cancelled. |
 | Chat | Floating web AI agent chat with project/workspace history, streaming text and honest thinking/activity, six tools with explicit per-call approval, policy hard-deny floor, cancellation, recovery, and secret redaction; not a sandbox. |
-| Templates and workspace | Four versioned project templates seeded with stack/tasks presets; multi-project workspace registry, header switcher, CLI `eka projects`, and safe removal that keeps files. |
+| Templates and workspace | Seven versioned project templates seeded with stack/tasks presets; multi-project workspace registry, header switcher, CLI `eka projects`, archive/restore, safe removal that keeps files, and local `tar.gz` backup/recovery. |
+| Local analytics and theme | Optional local-only SQLite analytics with dashboard and JSON/CSV export (no network telemetry), plus a persisted Light/Dark theme toggle. |
 | Studio | Local web UI on `127.0.0.1` with a Bearer-token + CSRF protected API and SSE event streams. |
 | Maintenance | Event retention and log pruning, SQLite vacuum/export, and doctor checks with remediation hints. |
 
@@ -359,7 +372,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for what comes after `0.4.1`. The product plan lives
+[ROADMAP.md](ROADMAP.md) for what comes after `0.4.2`. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation

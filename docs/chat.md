@@ -26,6 +26,14 @@ Chat history is scoped:
 **New chat** creates a session titled `New chat` (up to 80 characters when
 titled explicitly). Sessions are listed newest-first.
 
+Sessions can be archived and restored from the archived chats row; **Export**
+downloads a JSON bundle (session metadata, messages, and tool calls) and
+**Import** accepts a bundle into the current scope with remapped ids. Streaming
+messages are imported as errors and pending tool calls as cancelled. A single
+session or an individual message can be deleted with a two-click confirmation;
+destructive chat actions are refused while a turn is active
+(`CONFLICT_CHAT_TURN_ACTIVE`).
+
 ## Model and provider requirements
 
 Chat uses the project's executor model configuration. If no model/provider is
@@ -101,7 +109,8 @@ messages and active turns are recovered deterministically: unfinished streaming
 messages are marked interrupted/error (as appropriate), pending decisions stay
 actionable only if still valid, and stale calls return
 `CONFLICT_CHAT_TOOL_CALL` once resolved or after restart when they can no
-longer be decided.
+longer be decided. Archive, delete, and import actions return
+`CONFLICT_CHAT_TURN_ACTIVE` while a turn is active.
 
 ## Audit behavior
 

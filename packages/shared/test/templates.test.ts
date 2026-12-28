@@ -6,8 +6,16 @@ import {
 } from "../src/templates";
 
 describe("project template metadata", () => {
-  it("exposes the four stable template ids in order", () => {
-    expect(PROJECT_TEMPLATE_IDS).toEqual(["next-saas", "hono-api", "vite-spa", "astro-site"]);
+  it("exposes the stable template ids in order", () => {
+    expect(PROJECT_TEMPLATE_IDS).toEqual([
+      "next-saas",
+      "hono-api",
+      "vite-spa",
+      "astro-site",
+      "fullstack-vite-hono",
+      "fullstack-next-sqlite",
+      "bun-cli",
+    ]);
     expect(projectTemplateSummaries.map((summary) => summary.id)).toEqual(PROJECT_TEMPLATE_IDS);
   });
 

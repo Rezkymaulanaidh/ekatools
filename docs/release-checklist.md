@@ -1,9 +1,38 @@
-# Release checklist (0.4.1 prerelease; 0.4.0 and 0.3.1 prerelease history)
+# Release checklist (0.4.2 local gates; 0.4.1, 0.4.0, and 0.3.1 prerelease history)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
+
+**Status (2026-12-28 UTC):** `0.4.2` implements Anthropic-protocol custom
+providers, editable built-in provider endpoints/models, project
+archive/restore/delete/backup/recovery, chat session/message archive/delete and
+JSON export/import, local-only analytics with local JSON/CSV export, a persisted
+Light/Dark theme, a disabled `Custom UI (soon)` navigation item, and three new
+project templates. Version is bumped to `0.4.2` and all local gates pass. It is
+**not tagged, pushed, or published** until the user explicitly asks.
+
+## 0.4.2 (unreleased) — automated gates
+
+| Check | Evidence | Status |
+|---|---|---|
+| Lint (Biome) | `bun run lint` | PASS (2026-12-28, 0.4.2): 394 files checked, 0 errors, 17 pre-existing warnings |
+| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-28, 0.4.2) |
+| Test suite | `bun --bun vitest run --coverage`; `bun run test:e2e` | PASS (2026-12-28, 0.4.2): 140 files passed / 1 skipped (141 total), 1275 tests passed / 2 skipped; `test:e2e` 1 file / 1 test. Coverage: lines 90.73%, statements 88.32%, functions 88.50%, branches 74.11%. Default run needs no Docker, network, or live providers |
+| Build (web + binary) | `bun run build` | PASS (2026-12-28, 0.4.2): local `dist/eka` 160.45 MB with embedded web UI (`Binary version: 0.4.2`, asset `/assets/index-apdZrkNR.js`, stylesheet `/assets/index-DfwboDUR.css`) |
+| Performance budgets | `bun run bench` | PASS (2026-12-28, 0.4.2): CLI cold start 130.9 ms <= 150 ms, server healthy 214.5 ms <= 800 ms, event throughput 939 events/s >= 500, idle RSS 73 MB <= 120 MB (advisory) |
+| Installer script | `bash -n install.sh scripts/smoke-binary.sh`; `scripts/install.test.ts` in full suite | PASS for shell syntax and offline installer tests; live install of 0.4.2 **PENDING** (release not published) |
+| Embedded web UI | `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-28, 0.4.2): local standalone binary reports `0.4.2` and serves `/` plus `/assets/index-apdZrkNR.js` from embedded `packages/web/dist` |
+| Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-28, 0.4.2): 43 commands in 15 files |
+| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2026-12-28): all `0.4.2` |
+| Provider protocol and endpoint overrides | `bun --bun vitest run packages/core/test/config/custom-providers.test.ts packages/core/test/llm/providers.test.ts packages/server/test/providers.test.ts packages/web/test/settings.test.ts` (included in full run) | PASS at test level: custom `anthropic` protocol persistence/routing to `/messages`, built-in base URL/default-model overrides in `providers.json`, env base URL priority, reset/effective URL probes, provider UI helpers |
+| Project archive, delete, and backup/recovery | `bun --bun vitest run packages/core/test/projects/backups.test.ts packages/server/test/projects.test.ts packages/web/test/projects.test.ts` (included in full run) | PASS at test level: archive visibility/restore, registry-only delete preserving files, tar.gz exclusions/manifest, unsafe tar entry rejection, non-empty/registered target rejection, backup restore/UI helpers |
+| Chat lifecycle and export/import | `bun --bun vitest run packages/core/test/chat packages/server/test/chat.test.ts packages/shared/test/chat.test.ts packages/web/test/chat.test.ts` (included in full run) | PASS at test level: archive/restore, two-click delete helpers, message delete, active-turn `CONFLICT_CHAT_TURN_ACTIVE`, JSON export/import id remapping and state normalization, migrations v7/v8 |
+| Local-only analytics | `bun --bun vitest run packages/core/test/analytics packages/server/test/analytics.test.ts packages/shared/test/analytics.test.ts packages/web/test/analytics.test.ts` (included in full run) | PASS at test level: default-on setting, kill switch, whitelisted schemas, bounded payloads, overview aggregates, local JSON/CSV export with attachment headers, clear events, migration v9, dashboard helpers |
+| Templates, theme, and migrations | `bun --bun vitest run packages/shared/test/templates.test.ts packages/core/test/projects/templates.test.ts packages/web/test/theme.test.ts packages/core/test/db` (included in full run) | PASS at test level: 7 template ids including 3 new scaffolds/stack/tasks/detection with no paid-service keywords; theme persistence/toggle/SSR-safe application; v1/v5→v9 migrations and rollback |
+| Release binaries | `.github/workflows/release.yml` | **PENDING**: tag/push/publish intentionally not performed until the user explicitly asks |
+| AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING**: manual UI trigger only |
 
 **Status (2026-12-27 UTC):** `0.4.1` is a security hardening prerelease
 addressing all 17 `ai-scan/*` code-scanning findings reported against `0.4.0`.

@@ -5,12 +5,14 @@ import type {
   ChatEvent,
   ChatMessageDto,
   ChatSessionDto,
+  ChatSessionExportBundle,
   ChatSessionsResponse,
   ChatSnapshot,
   ChatToolCallDto,
   SendChatMessageResponse,
 } from "@ekatools/shared";
 import {
+  type ChangeEvent,
   type KeyboardEvent,
   type PointerEvent,
   useCallback,
@@ -25,6 +27,7 @@ import {
   type ChatPanelPosition,
   type ChatStorage,
   type ChatViewportSize,
+  chatExportFilename,
   chatScopeKey,
   clampChatPanelPosition,
   formatChatToolTarget,
@@ -220,6 +223,16 @@ function isSettingsAuthError(error: UiError): boolean {
   return error.code === "AUTH_NO_MODEL_CONFIGURED" || error.code === "AUTH_MISSING_KEY";
 }
 
+function downloadChatBundle(filename: string, bundle: ChatSessionExportBundle): void {
+  const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState<boolean>(() => {
@@ -240,9 +253,14 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
   });
   const [dragging, setDragging] = useState(false);
   const [sessions, setSessions] = useState<ChatSessionDto[]>([]);
+  const [archivedSessions, setArchivedSessions] = useState<ChatSessionDto[]>([]);
+  const [archivedSelection, setArchivedSelection] = useState("");
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<ChatSnapshot | null>(null);
   const [draft, setDraft] = useState("");
+  const [mutating, setMutating] = useState(false);
+  const [pendingDeleteSessionId, setPendingDeleteSessionId] = useState<string | null>(null);
+  const [pendingDeleteMessageId, setPendingDeleteMessageId] = useState<string | null>(null);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [loadingSnapshot, setLoadingSnapshot] = useState(false);
   const [sending, setSending] = useState(false);
@@ -263,6 +281,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
   const creatingRef = useRef(false);
   const cancellingRef = useRef(false);
   const decidingRef = useRef<string | null>(null);
+  const mutatingRef = useRef(false);
   const dragRef = useRef<DragState | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sessionsAbortRef = useRef<AbortController | null>(null);
@@ -308,11 +327,21 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
       try {
         const query =
           projectAtStart === null ? "" : `?projectId=${encodeURIComponent(projectAtStart)}`;
-        const response = await apiFetch<ChatSessionsResponse>(`/chat/sessions${query}`, {
-          ...(signal ? { signal } : {}),
-        });
+        const archivedQuery =
+          projectAtStart === null
+            ? "?archived=true"
+            : `?projectId=${encodeURIComponent(projectAtStart)}&archived=true`;
+        const [response, archivedResponse] = await Promise.all([
+          apiFetch<ChatSessionsResponse>(`/chat/sessions${query}`, {
+            ...(signal ? { signal } : {}),
+          }),
+          apiFetch<ChatSessionsResponse>(`/chat/sessions${archivedQuery}`, {
+            ...(signal ? { signal } : {}),
+          }),
+        ]);
         if (signal?.aborted || scopeRef.current !== scopeAtStart) return;
         setSessions(sortSessions(response.sessions));
+        setArchivedSessions(sortSessions(archivedResponse.sessions));
       } catch {
         // Background refresh failures leave the current session list untouched.
       }
@@ -336,7 +365,13 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     creatingRef.current = false;
     cancellingRef.current = false;
     decidingRef.current = null;
+    mutatingRef.current = false;
     setSessions([]);
+    setArchivedSessions([]);
+    setArchivedSelection("");
+    setPendingDeleteSessionId(null);
+    setPendingDeleteMessageId(null);
+    setMutating(false);
     setSnapshot(null);
     setCurrentSessionId(null);
     setDraft("");
@@ -356,12 +391,22 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     void (async () => {
       try {
         const query = projectId === null ? "" : `?projectId=${encodeURIComponent(projectId)}`;
-        const response = await apiFetch<ChatSessionsResponse>(`/chat/sessions${query}`, {
-          signal: controller.signal,
-        });
+        const archivedQuery =
+          projectId === null
+            ? "?archived=true"
+            : `?projectId=${encodeURIComponent(projectId)}&archived=true`;
+        const [response, archivedResponse] = await Promise.all([
+          apiFetch<ChatSessionsResponse>(`/chat/sessions${query}`, {
+            signal: controller.signal,
+          }),
+          apiFetch<ChatSessionsResponse>(`/chat/sessions${archivedQuery}`, {
+            signal: controller.signal,
+          }),
+        ]);
         if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
         const sorted = sortSessions(response.sessions);
         setSessions(sorted);
+        setArchivedSessions(sortSessions(archivedResponse.sessions));
         const first = sorted[0]?.id ?? null;
         currentSessionIdRef.current = first;
         setCurrentSessionId(first);
@@ -619,6 +664,9 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     setSnapshot(null);
     setError(null);
     setDraft("");
+    setPendingDeleteSessionId(null);
+    setPendingDeleteMessageId(null);
+    setArchivedSelection("");
     setCurrentSessionId(id);
   };
 
@@ -751,6 +799,306 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
         sendAbortRef.current = null;
         creatingRef.current = false;
         if (scopeRef.current === scopeAtStart) setCreating(false);
+      }
+    }
+  };
+
+  const handleDeleteSession = async (id: string) => {
+    if (id.length === 0 || sendingRef.current || creatingRef.current || mutatingRef.current) {
+      return;
+    }
+    if (pendingDeleteSessionId !== id) {
+      setPendingDeleteSessionId(id);
+      setPendingDeleteMessageId(null);
+      return;
+    }
+    const scopeAtStart = scopeRef.current;
+    const controller = new AbortController();
+    actionAbortRef.current = controller;
+    mutatingRef.current = true;
+    setMutating(true);
+    setError(null);
+    try {
+      await apiFetch<{ deleted: boolean }>(`/chat/sessions/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
+      const remaining = sessions.filter((session) => session.id !== id);
+      setSessions(remaining);
+      setArchivedSessions((previous) => previous.filter((session) => session.id !== id));
+      if (currentSessionIdRef.current === id) {
+        snapshotAbortRef.current?.abort();
+        streamAbortRef.current?.abort();
+        const nextId = remaining[0]?.id ?? null;
+        currentSessionIdRef.current = nextId;
+        setCurrentSessionId(nextId);
+        setSnapshot(null);
+        setDraft("");
+      }
+      setPendingDeleteSessionId(null);
+      setPendingDeleteMessageId(null);
+      setArchivedSelection((selected) => (selected === id ? "" : selected));
+    } catch (caught) {
+      if (isAbortError(caught) || controller.signal.aborted || scopeRef.current !== scopeAtStart) {
+        return;
+      }
+      setPendingDeleteSessionId(null);
+      setError(toUiError(caught));
+    } finally {
+      if (actionAbortRef.current === controller) {
+        actionAbortRef.current = null;
+        mutatingRef.current = false;
+        if (scopeRef.current === scopeAtStart) setMutating(false);
+      }
+    }
+  };
+
+  const handleArchiveSession = async () => {
+    const id = currentSessionIdRef.current;
+    if (
+      id === null ||
+      activeTurn !== null ||
+      sendingRef.current ||
+      creatingRef.current ||
+      mutatingRef.current
+    ) {
+      return;
+    }
+    const scopeAtStart = scopeRef.current;
+    const controller = new AbortController();
+    actionAbortRef.current = controller;
+    mutatingRef.current = true;
+    setMutating(true);
+    setError(null);
+    try {
+      const archived = await apiFetch<{ session: ChatSessionDto }>(
+        `/chat/sessions/${encodeURIComponent(id)}/archive`,
+        { method: "POST", body: {}, signal: controller.signal },
+      );
+      if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
+      const remaining = sessions.filter((session) => session.id !== id);
+      setSessions(remaining);
+      setArchivedSessions((previous) =>
+        sortSessions([
+          archived.session,
+          ...previous.filter((session) => session.id !== archived.session.id),
+        ]),
+      );
+      snapshotAbortRef.current?.abort();
+      streamAbortRef.current?.abort();
+      const nextId = remaining[0]?.id ?? null;
+      currentSessionIdRef.current = nextId;
+      setCurrentSessionId(nextId);
+      setSnapshot(null);
+      setDraft("");
+      setPendingDeleteSessionId(null);
+      setPendingDeleteMessageId(null);
+      setArchivedSelection("");
+    } catch (caught) {
+      if (isAbortError(caught) || controller.signal.aborted || scopeRef.current !== scopeAtStart) {
+        return;
+      }
+      setError(toUiError(caught));
+    } finally {
+      if (actionAbortRef.current === controller) {
+        actionAbortRef.current = null;
+        mutatingRef.current = false;
+        if (scopeRef.current === scopeAtStart) setMutating(false);
+      }
+    }
+  };
+
+  const handleRestoreSession = async () => {
+    const id = archivedSelection;
+    if (id.length === 0 || sendingRef.current || creatingRef.current || mutatingRef.current) {
+      return;
+    }
+    const scopeAtStart = scopeRef.current;
+    const controller = new AbortController();
+    actionAbortRef.current = controller;
+    mutatingRef.current = true;
+    setMutating(true);
+    setError(null);
+    try {
+      const restored = await apiFetch<{ session: ChatSessionDto }>(
+        `/chat/sessions/${encodeURIComponent(id)}/restore`,
+        { method: "POST", body: {}, signal: controller.signal },
+      );
+      if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
+      snapshotAbortRef.current?.abort();
+      streamAbortRef.current?.abort();
+      setArchivedSessions((previous) => previous.filter((session) => session.id !== id));
+      setSessions((previous) =>
+        sortSessions([
+          restored.session,
+          ...previous.filter((session) => session.id !== restored.session.id),
+        ]),
+      );
+      currentSessionIdRef.current = restored.session.id;
+      setCurrentSessionId(restored.session.id);
+      setSnapshot(null);
+      setDraft("");
+      setArchivedSelection("");
+      setPendingDeleteSessionId(null);
+      setPendingDeleteMessageId(null);
+    } catch (caught) {
+      if (isAbortError(caught) || controller.signal.aborted || scopeRef.current !== scopeAtStart) {
+        return;
+      }
+      setError(toUiError(caught));
+    } finally {
+      if (actionAbortRef.current === controller) {
+        actionAbortRef.current = null;
+        mutatingRef.current = false;
+        if (scopeRef.current === scopeAtStart) setMutating(false);
+      }
+    }
+  };
+
+  const handleDeleteMessage = async (messageId: string) => {
+    const sessionId = currentSessionIdRef.current;
+    if (
+      sessionId === null ||
+      activeTurn !== null ||
+      sendingRef.current ||
+      creatingRef.current ||
+      mutatingRef.current
+    ) {
+      return;
+    }
+    if (pendingDeleteMessageId !== messageId) {
+      setPendingDeleteMessageId(messageId);
+      setPendingDeleteSessionId(null);
+      return;
+    }
+    const scopeAtStart = scopeRef.current;
+    const controller = new AbortController();
+    actionAbortRef.current = controller;
+    mutatingRef.current = true;
+    setMutating(true);
+    setError(null);
+    try {
+      await apiFetch<{ deleted: boolean }>(
+        `/chat/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}`,
+        { method: "DELETE", signal: controller.signal },
+      );
+      if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
+      setSnapshot((previous) =>
+        previous && previous.session.id === sessionId
+          ? {
+              ...previous,
+              messages: previous.messages.filter((message) => message.id !== messageId),
+              toolCalls: previous.toolCalls.filter((call) => call.messageId !== messageId),
+            }
+          : previous,
+      );
+      setPendingDeleteMessageId(null);
+    } catch (caught) {
+      if (isAbortError(caught) || controller.signal.aborted || scopeRef.current !== scopeAtStart) {
+        return;
+      }
+      setPendingDeleteMessageId(null);
+      setError(toUiError(caught));
+    } finally {
+      if (actionAbortRef.current === controller) {
+        actionAbortRef.current = null;
+        mutatingRef.current = false;
+        if (scopeRef.current === scopeAtStart) setMutating(false);
+      }
+    }
+  };
+
+  const handleExportSession = async () => {
+    const id = currentSessionIdRef.current;
+    if (id === null || sendingRef.current || creatingRef.current || mutatingRef.current) {
+      return;
+    }
+    const session =
+      snapshot?.session.id === id ? snapshot.session : sessions.find((item) => item.id === id);
+    if (!session) return;
+    const scopeAtStart = scopeRef.current;
+    const controller = new AbortController();
+    actionAbortRef.current = controller;
+    mutatingRef.current = true;
+    setMutating(true);
+    setError(null);
+    try {
+      const bundle = await apiFetch<ChatSessionExportBundle>(
+        `/chat/sessions/${encodeURIComponent(id)}/export`,
+        { signal: controller.signal },
+      );
+      if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
+      downloadChatBundle(chatExportFilename(session), bundle);
+    } catch (caught) {
+      if (isAbortError(caught) || controller.signal.aborted || scopeRef.current !== scopeAtStart) {
+        return;
+      }
+      setError(toUiError(caught));
+    } finally {
+      if (actionAbortRef.current === controller) {
+        actionAbortRef.current = null;
+        mutatingRef.current = false;
+        if (scopeRef.current === scopeAtStart) setMutating(false);
+      }
+    }
+  };
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (sendingRef.current || creatingRef.current || mutatingRef.current) return;
+    const scopeAtStart = scopeRef.current;
+    const projectAtStart = projectId;
+    const controller = new AbortController();
+    actionAbortRef.current = controller;
+    mutatingRef.current = true;
+    setMutating(true);
+    setError(null);
+    try {
+      const text = await file.text();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        setError({ message: "Import file is not valid JSON." });
+        return;
+      }
+      const imported = await apiFetch<{ session: ChatSessionDto }>("/chat/sessions/import", {
+        method: "POST",
+        body: {
+          ...(projectAtStart !== null ? { projectId: projectAtStart } : {}),
+          bundle: parsed,
+        },
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
+      snapshotAbortRef.current?.abort();
+      streamAbortRef.current?.abort();
+      currentSessionIdRef.current = imported.session.id;
+      setCurrentSessionId(imported.session.id);
+      setSessions((previous) =>
+        sortSessions([
+          imported.session,
+          ...previous.filter((session) => session.id !== imported.session.id),
+        ]),
+      );
+      setSnapshot(null);
+      setDraft("");
+      setArchivedSelection("");
+      setPendingDeleteSessionId(null);
+      setPendingDeleteMessageId(null);
+    } catch (caught) {
+      if (isAbortError(caught) || controller.signal.aborted || scopeRef.current !== scopeAtStart) {
+        return;
+      }
+      setError(toUiError(caught));
+    } finally {
+      if (actionAbortRef.current === controller) {
+        actionAbortRef.current = null;
+        mutatingRef.current = false;
+        if (scopeRef.current === scopeAtStart) setMutating(false);
       }
     }
   };
@@ -943,7 +1291,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
         aria-label="AI agent chat"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-full border border-accent-strong bg-accent px-4 py-3 text-sm font-semibold text-ink shadow-[3px_3px_0_0_#d8d0bf] transition-colors hover:bg-accent/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--eka-focus)]"
+        className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-full border border-accent-strong bg-accent px-4 py-3 text-sm font-semibold text-ink shadow-[3px_3px_0_0_var(--eka-line)] transition-colors hover:bg-accent/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--eka-focus)]"
       >
         <span
           aria-hidden="true"
@@ -1046,6 +1394,99 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                 </button>
               </div>
 
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2">
+                <button
+                  type="button"
+                  disabled={
+                    currentSessionId === null ||
+                    activeTurn !== null ||
+                    sending ||
+                    creating ||
+                    mutating
+                  }
+                  onClick={() => void handleArchiveSession()}
+                  className="eka-button eka-button-secondary px-2.5 py-1.5 text-xs"
+                >
+                  Archive
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    currentSessionId === null ||
+                    activeTurn !== null ||
+                    sending ||
+                    creating ||
+                    mutating
+                  }
+                  onClick={() =>
+                    currentSessionId !== null
+                      ? void handleDeleteSession(currentSessionId)
+                      : undefined
+                  }
+                  className="eka-button eka-button-secondary px-2.5 py-1.5 text-xs"
+                >
+                  {pendingDeleteSessionId === currentSessionId ? "Confirm delete" : "Delete chat"}
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    currentSessionId === null || sending || creating || mutating || loadingSnapshot
+                  }
+                  onClick={() => void handleExportSession()}
+                  className="eka-button eka-button-secondary px-2.5 py-1.5 text-xs"
+                >
+                  Export
+                </button>
+                <label className="eka-button eka-button-secondary cursor-pointer px-2.5 py-1.5 text-xs">
+                  Import
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    onChange={(event) => void handleImportFile(event)}
+                  />
+                </label>
+              </div>
+
+              {archivedSessions.length > 0 ? (
+                <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+                  <select
+                    aria-label="Archived chats"
+                    className="eka-select min-w-0 flex-1 text-xs"
+                    value={archivedSelection}
+                    disabled={mutating || sending || creating}
+                    onChange={(event) => setArchivedSelection(event.target.value)}
+                  >
+                    <option value="">Archived chats ({archivedSessions.length})</option>
+                    {archivedSessions.map((session) => (
+                      <option key={session.id} value={session.id}>
+                        {session.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!archivedSelection || mutating || sending || creating}
+                    onClick={() => void handleRestoreSession()}
+                    className="eka-button eka-button-secondary px-2.5 py-1.5 text-xs"
+                  >
+                    Restore
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!archivedSelection || mutating || sending || creating}
+                    onClick={() =>
+                      archivedSelection.length > 0
+                        ? void handleDeleteSession(archivedSelection)
+                        : undefined
+                    }
+                    className="eka-button eka-button-secondary px-2.5 py-1.5 text-xs"
+                  >
+                    {pendingDeleteSessionId === archivedSelection ? "Confirm delete" : "Delete"}
+                  </button>
+                </div>
+              ) : null}
+
               {error ? (
                 <div
                   role="alert"
@@ -1100,10 +1541,20 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
 
                   if (message.role === "user") {
                     return (
-                      <div key={message.id} className="flex justify-end">
+                      <div key={message.id} className="flex flex-col items-end gap-1">
                         <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-ink px-3 py-2 text-sm leading-relaxed text-canvas">
                           {message.content}
                         </div>
+                        <button
+                          type="button"
+                          disabled={activeTurn !== null || sending || creating || mutating}
+                          onClick={() => void handleDeleteMessage(message.id)}
+                          className="eka-button eka-button-quiet px-2 py-0.5 text-[10px]"
+                        >
+                          {pendingDeleteMessageId === message.id
+                            ? "Confirm delete"
+                            : "Delete message"}
+                        </button>
                       </div>
                     );
                   }
@@ -1125,6 +1576,18 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
 
                   return (
                     <article key={message.id} className="space-y-2">
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          disabled={activeTurn !== null || sending || creating || mutating}
+                          onClick={() => void handleDeleteMessage(message.id)}
+                          className="eka-button eka-button-quiet px-2 py-0.5 text-[10px]"
+                        >
+                          {pendingDeleteMessageId === message.id
+                            ? "Confirm delete"
+                            : "Delete message"}
+                        </button>
+                      </div>
                       {content.length > 0 ? (
                         <div
                           className={`whitespace-pre-wrap break-words rounded-xl rounded-bl-sm border px-3 py-2 text-sm leading-relaxed ${bubbleClass}`}

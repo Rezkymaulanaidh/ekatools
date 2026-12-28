@@ -737,11 +737,708 @@ Local Astro static site starter with a base layout and content home page.
   },
 };
 
+const fullstackViteHono: ProjectTemplateDefinition = {
+  summary: summaryFor("fullstack-vite-hono"),
+  scaffoldFiles: [
+    {
+      path: "package.json",
+      content: `${JSON.stringify(
+        {
+          name: "fullstack-vite-hono-app",
+          private: true,
+          type: "module",
+          scripts: {
+            "dev:web": "vite --config client/vite.config.ts",
+            "dev:api": "bun --watch server/src/index.ts",
+            "build:web": "vite build --config client/vite.config.ts",
+            start: "bun server/src/index.ts",
+            test: "bun test",
+          },
+          dependencies: {
+            hono: "^4.7.0",
+            react: "^19.0.0",
+            "react-dom": "^19.0.0",
+          },
+          devDependencies: {
+            "@types/bun": "^1.2.0",
+            "@types/react": "^19.0.0",
+            "@types/react-dom": "^19.0.0",
+            "@vitejs/plugin-react": "^4.3.0",
+            typescript: "^5.7.0",
+            vite: "^6.0.0",
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    },
+    {
+      path: "tsconfig.json",
+      content: `${JSON.stringify(
+        {
+          compilerOptions: {
+            target: "ES2022",
+            lib: ["dom", "dom.iterable", "esnext"],
+            strict: true,
+            jsx: "react-jsx",
+            module: "ESNext",
+            moduleResolution: "Bundler",
+            noEmit: true,
+            skipLibCheck: true,
+            types: ["bun"],
+          },
+          include: ["client/src", "server/src", "test"],
+        },
+        null,
+        2,
+      )}\n`,
+    },
+    {
+      path: "client/vite.config.ts",
+      content: `import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  root: "client",
+  plugins: [react()],
+  server: {
+    proxy: { "/api": "http://localhost:8787" },
+  },
+});
+`,
+    },
+    {
+      path: "client/index.html",
+      content: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Full-stack Vite + Hono Starter</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+`,
+    },
+    {
+      path: "client/src/main.tsx",
+      content: `import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { App } from "./App";
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
+`,
+    },
+    {
+      path: "client/src/App.tsx",
+      content: `import { useEffect, useState } from "react";
+
+interface Item {
+  id: number;
+  name: string;
+}
+
+export function App() {
+  const [items, setItems] = useState<Item[]>([]);
+  const [draft, setDraft] = useState("");
+
+  useEffect(() => {
+    void fetch("/api/items")
+      .then((response) => response.json() as Promise<{ items: Item[] }>)
+      .then((data) => setItems(data.items))
+      .catch(() => undefined);
+  }, []);
+
+  const addItem = async () => {
+    const value = draft.trim();
+    if (!value) return;
+    const response = await fetch("/api/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: value }),
+    });
+    if (!response.ok) return;
+    const data = (await response.json()) as { item: Item };
+    setItems((current) => [...current, data.item]);
+    setDraft("");
+  };
+
+  return (
+    <main style={{ maxWidth: 640, margin: "4rem auto", fontFamily: "sans-serif" }}>
+      <h1>Full-stack Vite + Hono Starter</h1>
+      <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="New item" />
+      <button type="button" onClick={() => void addItem()}>Add</button>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>{item.name}</li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+`,
+    },
+    {
+      path: "server/src/db.ts",
+      content: `import { Database } from "bun:sqlite";
+
+export const db = new Database("items.db");
+db.run("CREATE TABLE IF NOT EXISTS items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)");
+
+export interface ItemRow {
+  id: number;
+  name: string;
+}
+
+export function listItems(): ItemRow[] {
+  return db.query("SELECT id, name FROM items ORDER BY id").all() as ItemRow[];
+}
+
+export function addItem(name: string): ItemRow {
+  return db
+    .query("INSERT INTO items (name) VALUES (?) RETURNING id, name")
+    .get(name) as ItemRow;
+}
+`,
+    },
+    {
+      path: "server/src/index.ts",
+      content: `import { Hono } from "hono";
+import { addItem, listItems } from "./db";
+
+const app = new Hono();
+
+app.get("/api/health", (c) => c.json({ ok: true }));
+app.get("/api/items", (c) => c.json({ items: listItems() }));
+app.post("/api/items", async (c) => {
+  const body = await c.req.json<{ name?: unknown }>();
+  if (typeof body.name !== "string" || body.name.trim().length === 0) {
+    return c.json({ error: "name is required" }, 400);
+  }
+  return c.json({ item: addItem(body.name.trim()) }, 201);
+});
+
+export default {
+  port: Number(process.env.PORT ?? 8787),
+  fetch: app.fetch,
+};
+`,
+    },
+    {
+      path: "README.md",
+      content: `# Full-stack Vite + Hono Starter
+
+React and Vite frontend with a Bun and Hono JSON API backed by local SQLite.
+
+## Commands
+
+- \`bun install\`
+- \`bun run dev:api\`
+- \`bun run dev:web\`
+- \`bun run test\`
+`,
+    },
+  ],
+  stack: {
+    version: 1,
+    primary: {
+      runtime: "Bun (API) and Node.js 22 (Vite tooling)",
+      framework: "Vite 6 and Hono 4",
+      ui: "React 19",
+      db: "bun:sqlite local file",
+      deploy: "Self-hosted Bun API plus static Vite build",
+    },
+    rationale: [
+      { choice: "Vite + React", why: "Fast client development with a small static build." },
+      { choice: "Hono + bun:sqlite", why: "Lightweight API and built-in local database driver." },
+    ],
+    alternatives: [
+      { choice: "Next.js", why_not: "This starter keeps the client and API processes separate." },
+    ],
+    risks: [
+      "The web dev server proxies /api to the API port; adjust the target when ports change.",
+    ],
+    install: ["bun install"],
+  },
+  tasks: {
+    version: 1,
+    tasks: [
+      {
+        id: "T-01",
+        title: "Add item update and delete endpoints",
+        description: "Expose PATCH and DELETE handlers for items in the Hono API.",
+        dependsOn: [],
+        requirementIds: ["R-01"],
+        acceptance: ["Items can be edited and removed, and missing ids return 404"],
+        filesHint: ["server/src/index.ts", "server/src/db.ts"],
+        priority: 1,
+        estimateRuns: 1,
+      },
+      {
+        id: "T-02",
+        title: "Wire loading and error states in the client",
+        description: "Show loading, empty, and API failure states in the React item list.",
+        dependsOn: [],
+        requirementIds: ["R-02"],
+        acceptance: ["The client shows clear loading, empty, and error feedback"],
+        filesHint: ["client/src/App.tsx"],
+        priority: 2,
+        estimateRuns: 1,
+      },
+      {
+        id: "T-03",
+        title: "Add API route tests",
+        description: "Test health and item endpoint behavior against the Hono app fetch handler.",
+        dependsOn: ["T-01"],
+        requirementIds: ["R-03"],
+        acceptance: ["bun run test passes tests for item create, list, and validation"],
+        filesHint: ["test/api.test.ts"],
+        priority: 2,
+        estimateRuns: 2,
+      },
+      {
+        id: "T-04",
+        title: "Add production build notes",
+        description: "Document building the client and serving it alongside the API process.",
+        dependsOn: ["T-02"],
+        requirementIds: ["R-04"],
+        acceptance: ["README documents build and start commands for both processes"],
+        filesHint: ["README.md"],
+        priority: 3,
+        estimateRuns: 1,
+      },
+    ],
+  },
+};
+
+const fullstackNextSqlite: ProjectTemplateDefinition = {
+  summary: summaryFor("fullstack-next-sqlite"),
+  scaffoldFiles: [
+    {
+      path: "package.json",
+      content: `${JSON.stringify(
+        {
+          name: "fullstack-next-sqlite-app",
+          private: true,
+          scripts: {
+            dev: "next dev",
+            build: "next build",
+            start: "next start",
+            test: "bun test",
+          },
+          dependencies: {
+            "better-sqlite3": "^11.0.0",
+            next: "^15.0.0",
+            react: "^19.0.0",
+            "react-dom": "^19.0.0",
+          },
+          devDependencies: {
+            "@types/better-sqlite3": "^7.6.0",
+            "@types/node": "^22.0.0",
+            "@types/react": "^19.0.0",
+            typescript: "^5.7.0",
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    },
+    {
+      path: "tsconfig.json",
+      content: `${JSON.stringify(
+        {
+          compilerOptions: {
+            target: "ES2022",
+            lib: ["dom", "dom.iterable", "esnext"],
+            strict: true,
+            noEmit: true,
+            esModuleInterop: true,
+            module: "esnext",
+            moduleResolution: "bundler",
+            resolveJsonModule: true,
+            isolatedModules: true,
+            jsx: "preserve",
+            incremental: true,
+            plugins: [{ name: "next" }],
+            paths: { "@/*": ["./*"] },
+          },
+          include: ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+          exclude: ["node_modules"],
+        },
+        null,
+        2,
+      )}\n`,
+    },
+    {
+      path: "next.config.ts",
+      content: `import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {};
+
+export default nextConfig;
+`,
+    },
+    {
+      path: "lib/db.ts",
+      content: `import Database from "better-sqlite3";
+
+export const db = new Database("notes.db");
+db.pragma("journal_mode = WAL");
+db.exec(
+  "CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, created_at TEXT NOT NULL)",
+);
+
+export interface NoteRow {
+  id: number;
+  title: string;
+  created_at: string;
+}
+`,
+    },
+    {
+      path: "app/layout.tsx",
+      content: `import type { ReactNode } from "react";
+
+export const metadata = {
+  title: "Next + SQLite Starter",
+  description: "Local notes starter",
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
+`,
+    },
+    {
+      path: "app/page.tsx",
+      content: `async function getNotes() {
+  const response = await fetch("http://localhost:3000/api/notes", { cache: "no-store" });
+  if (!response.ok) return [];
+  const data = (await response.json()) as { notes: Array<{ id: number; title: string }> };
+  return data.notes;
+}
+
+export default async function HomePage() {
+  const notes = await getNotes();
+  return (
+    <main style={{ maxWidth: 720, margin: "4rem auto", fontFamily: "sans-serif" }}>
+      <h1>Next + SQLite Starter</h1>
+      <ul>
+        {notes.map((note) => (
+          <li key={note.id}>{note.title}</li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+`,
+    },
+    {
+      path: "app/api/notes/route.ts",
+      content: `import { db, type NoteRow } from "@/lib/db";
+
+export async function GET() {
+  const notes = db.query("SELECT id, title, created_at FROM notes ORDER BY id DESC").all() as NoteRow[];
+  return Response.json({ notes });
+}
+
+export async function POST(request: Request) {
+  const body = (await request.json()) as { title?: unknown };
+  if (typeof body.title !== "string" || body.title.trim().length === 0) {
+    return Response.json({ error: "title is required" }, { status: 400 });
+  }
+  const createdAt = new Date().toISOString();
+  const result = db
+    .query("INSERT INTO notes (title, created_at) VALUES (?, ?) RETURNING id, title, created_at")
+    .get(body.title.trim(), createdAt) as NoteRow;
+  return Response.json({ note: result }, { status: 201 });
+}
+`,
+    },
+    {
+      path: "README.md",
+      content: `# Full-stack Next.js + SQLite Starter
+
+Next.js App Router application with route handlers and a local SQLite data layer.
+
+## Commands
+
+- \`npm install\`
+- \`npm run dev\`
+- \`npm run build\`
+- \`npm run test\`
+`,
+    },
+  ],
+  stack: {
+    version: 1,
+    primary: {
+      runtime: "Node.js 22",
+      framework: "Next.js 15 (App Router)",
+      ui: "React 19",
+      db: "SQLite local file via better-sqlite3",
+      deploy: "Self-hosted Node server or container",
+    },
+    rationale: [
+      {
+        choice: "Next.js App Router",
+        why: "Server components and API route handlers share one codebase.",
+      },
+      { choice: "better-sqlite3", why: "Synchronous local file persistence with a simple API." },
+    ],
+    alternatives: [
+      { choice: "Vite + Hono", why_not: "This starter favors co-located server routes and pages." },
+    ],
+    risks: ["The SQLite file must live on writable persistent storage in production."],
+    install: ["npm install"],
+  },
+  tasks: {
+    version: 1,
+    tasks: [
+      {
+        id: "T-01",
+        title: "Add a note creation form",
+        description:
+          "Create a client form that posts a title to /api/notes and refreshes the list.",
+        dependsOn: [],
+        requirementIds: ["R-01"],
+        acceptance: ["Submitting a title adds a note and shows validation feedback"],
+        filesHint: ["app/page.tsx", "app/notes-form.tsx"],
+        priority: 1,
+        estimateRuns: 1,
+      },
+      {
+        id: "T-02",
+        title: "Add note deletion",
+        description: "Add a DELETE route for notes and wire a remove button in the list.",
+        dependsOn: ["T-01"],
+        requirementIds: ["R-02"],
+        acceptance: ["Notes can be deleted and missing ids return 404"],
+        filesHint: ["app/api/notes/[id]/route.ts", "app/page.tsx"],
+        priority: 2,
+        estimateRuns: 1,
+      },
+      {
+        id: "T-03",
+        title: "Add route handler tests",
+        description: "Cover notes GET, POST, and validation behavior with local tests.",
+        dependsOn: [],
+        requirementIds: ["R-03"],
+        acceptance: ["bun run test passes tests for note list and create handlers"],
+        filesHint: ["test/notes.test.ts"],
+        priority: 2,
+        estimateRuns: 2,
+      },
+      {
+        id: "T-04",
+        title: "Add database health check",
+        description: "Expose /api/health with a SQLite connectivity check and app version.",
+        dependsOn: ["T-03"],
+        requirementIds: ["R-04"],
+        acceptance: ["GET /api/health returns ok, version, and database status"],
+        filesHint: ["app/api/health/route.ts"],
+        priority: 3,
+        estimateRuns: 1,
+      },
+    ],
+  },
+};
+
+const bunCli: ProjectTemplateDefinition = {
+  summary: summaryFor("bun-cli"),
+  scaffoldFiles: [
+    {
+      path: "package.json",
+      content: `${JSON.stringify(
+        {
+          name: "bun-cli-app",
+          version: "0.1.0",
+          private: true,
+          type: "module",
+          bin: { "bun-cli-app": "src/index.ts" },
+          scripts: {
+            dev: "bun --watch src/index.ts",
+            start: "bun src/index.ts",
+            test: "bun test",
+            typecheck: "tsc --noEmit",
+          },
+          devDependencies: {
+            "@types/bun": "^1.2.0",
+            typescript: "^5.7.0",
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    },
+    {
+      path: "tsconfig.json",
+      content: `${JSON.stringify(
+        {
+          compilerOptions: {
+            target: "ESNext",
+            module: "ESNext",
+            moduleResolution: "Bundler",
+            strict: true,
+            noEmit: true,
+            skipLibCheck: true,
+            types: ["bun"],
+          },
+          include: ["src/**/*.ts", "test/**/*.ts"],
+        },
+        null,
+        2,
+      )}\n`,
+    },
+    {
+      path: "src/commands.ts",
+      content: `export interface CliResult {
+  exitCode: number;
+  output: string;
+}
+
+export function greet(name: string): CliResult {
+  const trimmed = name.trim();
+  if (trimmed.length === 0) {
+    return { exitCode: 1, output: "error: name is required" };
+  }
+  return { exitCode: 0, output: \`Hello, \${trimmed}!\` };
+}
+
+export function help(): CliResult {
+  return {
+    exitCode: 0,
+    output: "Usage: bun-cli-app <greet|help> [name]",
+  };
+}
+`,
+    },
+    {
+      path: "src/index.ts",
+      content: `#!/usr/bin/env bun
+import { greet, help } from "./commands";
+
+const [command = "help", ...args] = process.argv.slice(2);
+const result = command === "greet" ? greet(args.join(" ")) : help();
+if (result.exitCode !== 0) {
+  console.error(result.output);
+} else {
+  console.log(result.output);
+}
+process.exit(result.exitCode);
+`,
+    },
+    {
+      path: "test/commands.test.ts",
+      content: `import { describe, expect, it } from "bun:test";
+import { greet, help } from "../src/commands";
+
+describe("cli commands", () => {
+  it("greets a provided name", () => {
+    expect(greet("Ada")).toEqual({ exitCode: 0, output: "Hello, Ada!" });
+  });
+
+  it("rejects an empty name", () => {
+    expect(greet("   ").exitCode).toBe(1);
+  });
+
+  it("prints help", () => {
+    expect(help().output).toContain("Usage:");
+  });
+});
+`,
+    },
+    {
+      path: "README.md",
+      content: `# Bun CLI Starter
+
+Small TypeScript command-line starter for Bun with argument parsing and tests.
+
+## Commands
+
+- \`bun install\`
+- \`bun run start greet Ada\`
+- \`bun run test\`
+- \`bun run typecheck\`
+`,
+    },
+  ],
+  stack: {
+    version: 1,
+    primary: {
+      runtime: "Bun",
+      framework: "None (plain TypeScript CLI)",
+      ui: "Terminal output",
+      db: "None by default; add bun:sqlite when needed",
+      deploy: "Local binary or global Bun bin link",
+    },
+    rationale: [
+      { choice: "Bun", why: "Built-in TypeScript execution, test runner, and packaging." },
+      { choice: "Single entrypoint", why: "Keeps CLI startup simple and easy to reason about." },
+    ],
+    alternatives: [{ choice: "Node.js + tsx", why_not: "Adds tooling that Bun already provides." }],
+    risks: ["Keep exit codes predictable so scripts and CI can detect failures."],
+    install: ["bun install"],
+  },
+  tasks: {
+    version: 1,
+    tasks: [
+      {
+        id: "T-01",
+        title: "Add a list command with JSON output",
+        description: "Add a command that reads a local JSON file and prints formatted output.",
+        dependsOn: [],
+        requirementIds: ["R-01"],
+        acceptance: ["Running the list command prints stored entries and supports --json"],
+        filesHint: ["src/commands.ts", "src/index.ts"],
+        priority: 1,
+        estimateRuns: 1,
+      },
+      {
+        id: "T-02",
+        title: "Add command flag parsing",
+        description: "Parse simple --flag and positional arguments with clear validation errors.",
+        dependsOn: [],
+        requirementIds: ["R-02"],
+        acceptance: ["Unknown flags return a non-zero exit code with usage guidance"],
+        filesHint: ["src/args.ts", "src/index.ts"],
+        priority: 2,
+        estimateRuns: 1,
+      },
+      {
+        id: "T-03",
+        title: "Expand CLI tests",
+        description: "Cover help, argument validation, and command output with Bun tests.",
+        dependsOn: ["T-01", "T-02"],
+        requirementIds: ["R-03"],
+        acceptance: ["bun run test passes tests for each command and error path"],
+        filesHint: ["test/commands.test.ts"],
+        priority: 3,
+        estimateRuns: 2,
+      },
+    ],
+  },
+};
+
 export const projectTemplateCatalog = {
   "next-saas": nextSaas,
   "hono-api": honoApi,
   "vite-spa": viteSpa,
   "astro-site": astroSite,
+  "fullstack-vite-hono": fullstackViteHono,
+  "fullstack-next-sqlite": fullstackNextSqlite,
+  "bun-cli": bunCli,
 } satisfies Record<ProjectTemplateId, ProjectTemplateDefinition>;
 
 function validateScaffoldPath(rootPath: string, path: string): string {

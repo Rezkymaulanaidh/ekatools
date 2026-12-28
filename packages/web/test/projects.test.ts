@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import {
+  archiveProjectConfirmationMessage,
+  backupRestoreConfirmationMessage,
+  formatBackupSize,
+} from "../src/lib/projects";
 import { createProjectPayload, projectRemovalConfirmationMessage } from "../src/lib/queries";
 
 describe("createProjectPayload", () => {
@@ -24,5 +29,24 @@ describe("createProjectPayload", () => {
     expect(message).toContain("Demo");
     expect(message).toContain("/tmp/demo");
     expect(message).toContain("kept");
+  });
+
+  it("formats backup sizes for the recovery panel", () => {
+    expect(formatBackupSize(0)).toBe("0 B");
+    expect(formatBackupSize(512)).toBe("512 B");
+    expect(formatBackupSize(1536)).toBe("1.5 KB");
+    expect(formatBackupSize(10 * 1024 * 1024)).toBe("10.0 MB");
+    expect(formatBackupSize(Number.NaN)).toBe("0 B");
+  });
+
+  it("confirms archiving and backup restore with clear recovery wording", () => {
+    const archive = archiveProjectConfirmationMessage("Demo");
+    expect(archive).toContain('Archive "Demo"');
+    expect(archive).toContain("restore");
+    const defaultRestore = backupRestoreConfirmationMessage("Demo");
+    expect(defaultRestore).toContain("original project folder");
+    const targetRestore = backupRestoreConfirmationMessage("Demo", " restored/demo ");
+    expect(targetRestore).toContain("restored/demo");
+    expect(targetRestore).toContain("never overwritten");
   });
 });

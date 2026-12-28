@@ -1,5 +1,13 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { recordAnalyticsEvent } from "../lib/analytics";
 import { useProjects } from "../lib/queries";
+import {
+  applyTheme,
+  getStoredTheme,
+  setStoredTheme,
+  type ThemeMode,
+  toggleTheme,
+} from "../lib/theme";
 import { ContinuousControls } from "./ContinuousControls";
 import { ChatWidget } from "./chat/ChatWidget";
 
@@ -19,14 +27,27 @@ export function Layout({
   onProjectSelect,
 }: LayoutProps) {
   const projects = useProjects();
+  const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
   const projectList = projects.data?.projects ?? [];
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const switchTheme = () => {
+    const next = toggleTheme(theme);
+    setTheme(next);
+    applyTheme(next);
+    setStoredTheme(next);
+    recordAnalyticsEvent("theme_change", { theme: next });
+  };
   const selectedProject =
     projectId !== null ? projectList.find((project) => project.id === projectId) : undefined;
   const brand = (
     <>
       <span
         aria-hidden="true"
-        className="grid h-10 w-10 place-items-center rounded-sm border border-accent-strong bg-accent font-display text-2xl font-semibold leading-none text-surface shadow-[3px_3px_0_0_#d8d0bf]"
+        className="grid h-10 w-10 place-items-center rounded-sm border border-accent-strong bg-accent font-display text-2xl font-semibold leading-none text-surface shadow-[3px_3px_0_0_var(--eka-line)]"
       >
         e
       </span>
@@ -85,6 +106,16 @@ export function Layout({
                 compact
               />
             ) : null}
+            <button
+              type="button"
+              onClick={switchTheme}
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              aria-pressed={theme === "dark"}
+              title="Switch Light/Dark theme"
+              className="eka-button eka-button-secondary"
+            >
+              {theme === "dark" ? "Light mode" : "Dark mode"}
+            </button>
             {onSettings ? (
               <button
                 type="button"
@@ -110,7 +141,7 @@ export function Layout({
 
       <footer className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 pb-8 font-mono text-[10px] uppercase tracking-[0.16em] text-muted sm:px-6 lg:px-8">
         <span>ekatools / local studio</span>
-        <span>Artifacts live under .ekatools/ · No telemetry</span>
+        <span>Artifacts live under .ekatools/ · Local-only analytics</span>
       </footer>
       <ChatWidget projectId={projectId ?? null} onOpenSettings={onSettings} />
     </div>

@@ -1,9 +1,12 @@
 import type {
+  AnalyticsOverview,
+  AnalyticsSettings,
   ApproveTaskRequest,
   ApproveTaskResponse,
   ArtifactDto,
   ArtifactVersionMeta,
   AuditEventDto,
+  BuiltinProviderOverrideRequest,
   ContinuousActionResponse,
   CustomProviderInput,
   DeploymentDto,
@@ -432,6 +435,33 @@ export function useDeleteCustomProviderMutation() {
   });
 }
 
+export function useUpdateBuiltinProviderConfigMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: { providerId: string; input: BuiltinProviderOverrideRequest }) =>
+      apiFetch<ProviderMutationResponse>(
+        `/providers/${encodeURIComponent(variables.providerId)}/config`,
+        { method: "PUT", body: variables.input },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["providers"] });
+    },
+  });
+}
+
+export function useResetBuiltinProviderConfigMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (providerId: string) =>
+      apiFetch<ProviderMutationResponse>(`/providers/${encodeURIComponent(providerId)}/config`, {
+        method: "DELETE",
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["providers"] });
+    },
+  });
+}
+
 export function useTestProviderMutation(projectId?: string | null) {
   return useMutation({
     mutationFn: (providerId: string) =>
@@ -463,6 +493,147 @@ export function useRemoveProjectMutation() {
         predicate: (query) => query.queryKey.some((part) => part === projectId),
       });
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+}
+
+export function useArchivedProjects() {
+  const enabled = getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["projects", "archived"],
+    queryFn: () => apiFetch<ProjectsResponse>("/projects?archived=true"),
+    enabled,
+  });
+}
+
+export function useArchiveProjectMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (projectId: string) =>
+      apiFetch<{ project: ProjectDto }>(`/projects/${encodeURIComponent(projectId)}/archive`, {
+        method: "POST",
+        body: {},
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        queryClient.invalidateQueries({ queryKey: ["project"] }),
+      ]);
+    },
+  });
+}
+
+export function useRestoreProjectMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (projectId: string) =>
+      apiFetch<{ project: ProjectDto }>(`/projects/${encodeURIComponent(projectId)}/restore`, {
+        method: "POST",
+        body: {},
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        queryClient.invalidateQueries({ queryKey: ["project"] }),
+      ]);
+    },
+  });
+}
+
+export interface ProjectBackupInfo {
+  id: string;
+  projectId: string;
+  projectName: string;
+  createdAt: string;
+  archivePath: string;
+  sizeBytes: number;
+}
+
+export interface ProjectBackupsResponse {
+  backups: ProjectBackupInfo[];
+}
+
+export interface RestoreProjectBackupResponse {
+  project: ProjectDto;
+  targetPath: string;
+}
+
+export function useProjectBackups(projectId: string | null | undefined) {
+  const id = projectId ?? "";
+  const enabled = getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["backups", id || "all"],
+    queryFn: () =>
+      apiFetch<ProjectBackupsResponse>(
+        id ? `/backups?projectId=${encodeURIComponent(id)}` : "/backups",
+      ),
+    enabled,
+  });
+}
+
+export function useCreateBackupMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (projectId: string) =>
+      apiFetch<{ backup: ProjectBackupInfo }>(`/projects/${encodeURIComponent(projectId)}/backup`, {
+        method: "POST",
+        body: {},
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["backups"] });
+    },
+  });
+}
+
+export function useRestoreBackupMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: { backupId: string; targetPath?: string }) =>
+      apiFetch<RestoreProjectBackupResponse>(
+        `/backups/${encodeURIComponent(variables.backupId)}/restore`,
+        {
+          method: "POST",
+          body: variables.targetPath ? { targetPath: variables.targetPath } : {},
+        },
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        queryClient.invalidateQueries({ queryKey: ["backups"] }),
+      ]);
+    },
+  });
+}
+
+export function useAnalyticsOverview() {
+  const enabled = getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["analytics", "overview"],
+    queryFn: () => apiFetch<AnalyticsOverview>("/analytics/overview"),
+    enabled,
+  });
+}
+
+export function useSetAnalyticsEnabledMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) =>
+      apiFetch<AnalyticsSettings>("/analytics/settings", {
+        method: "PUT",
+        body: { enabled },
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["analytics"] });
+    },
+  });
+}
+
+export function useClearAnalyticsEventsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<{ deleted: number }>("/analytics/events", { method: "DELETE" }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["analytics"] });
     },
   });
 }

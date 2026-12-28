@@ -24,6 +24,7 @@ interface RawProjectRow {
   modelDefault: string | null;
   budgetTokens: number;
   autoApprove: number;
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -47,7 +48,8 @@ function loadProjectRow(raw: SqliteDatabase, rootPath: string): ProjectRow | und
       `SELECT id, name, root_path AS rootPath, base_branch AS baseBranch,
               output_language AS outputLanguage, agent_default AS agentDefault,
               model_default AS modelDefault, budget_tokens AS budgetTokens,
-              auto_approve AS autoApprove, created_at AS createdAt, updated_at AS updatedAt
+              auto_approve AS autoApprove, archived_at AS archivedAt,
+              created_at AS createdAt, updated_at AS updatedAt
        FROM projects WHERE root_path = ?`,
     )
     .get(rootPath) as RawProjectRow | null;
@@ -62,6 +64,7 @@ function loadProjectRow(raw: SqliteDatabase, rootPath: string): ProjectRow | und
     modelDefault: row.modelDefault,
     budgetTokens: Number(row.budgetTokens),
     autoApprove: Boolean(row.autoApprove),
+    archivedAt: row.archivedAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

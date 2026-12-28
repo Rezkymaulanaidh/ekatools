@@ -1,4 +1,5 @@
 import { ErrorBanner } from "../components/ErrorBanner";
+import { AnalyticsSection } from "../components/settings/AnalyticsSection";
 import { CustomProvidersSection } from "../components/settings/CustomProvidersSection";
 import { ProjectSettingsForm } from "../components/settings/ProjectSettingsForm";
 import { ProviderCard } from "../components/settings/ProviderCard";
@@ -87,6 +88,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           ["start", "Start here"],
           ["providers", "AI providers"],
           ["custom-providers", "Custom providers"],
+          ["analytics", "Local analytics"],
           ["models-agent", "Models & agent"],
           ["project", "Project"],
           ["budget", "Budget"],
@@ -214,6 +216,8 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           </section>
 
           <CustomProvidersSection providers={providers} projectId={selected?.id ?? null} />
+
+          <AnalyticsSection />
 
           {selected && configQuery.isLoading ? (
             <p className="text-sm text-muted">Loading project settings…</p>

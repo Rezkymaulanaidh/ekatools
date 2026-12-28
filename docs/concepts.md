@@ -23,7 +23,7 @@ The SQLite database contains `projects`, `artifacts`, `artifact_versions`, `task
 `task_dependencies`, `runs`, `run_events`, `tool_calls`, `file_changes`,
 `approvals`, `previews`, `deployments`, `env_vars`, `agent_profiles`,
 `audit_events`, `settings`, `chat_sessions`, `chat_messages` (with `usage_json`),
-and `chat_tool_calls` (with `risk_warning`).
+`chat_tool_calls` (with `risk_warning`), and `analytics_events`.
 
 All state is local. Nothing is sent anywhere except the model requests you configure (BYOK).
 
@@ -41,11 +41,29 @@ removes only the registry/state rows after confirmation; project files and local
 state are left intact. `eka projects add` / `remove --yes` provide the same
 registry operations from the CLI.
 
-Project templates are versioned presets with four ids: `next-saas`,
-`hono-api`, `vite-spa`, and `astro-site`. Selecting one during `eka init` or
+Projects can also be archived, which hides them from the active list while
+keeping files, chats, and database rows intact; **Archived projects** offers
+**Restore**. Local backups are `tar.gz` archives under
+`<workspace>/.ekatools/backups/` with an `.ekatools-backup-manifest.json`
+manifest. Backups exclude `.git`, `node_modules`, `dist`, `.env.local`,
+worktrees, previews, backups, and export output. Restore rejects absolute,
+traversal, and link entries in the archive, requires a new or empty target
+inside the workspace, refuses already-registered project ids, and registers the
+restored project in the active list.
+
+Project templates are versioned presets with seven ids: `next-saas`,
+`hono-api`, `vite-spa`, `astro-site`, `fullstack-vite-hono`,
+`fullstack-next-sqlite`, and `bun-cli`. Selecting one during `eka init` or
 project creation validates the id before writing files, scaffolds minimal local
 files, and seeds schema-valid stack and task preset artifacts/tasks for the new
 project only. Scaffolding never overwrites existing files.
+
+Local-only analytics are optional and enabled by default. Events are stored in
+the workspace SQLite `analytics_events` table, can be viewed in Settings as
+totals, a daily chart, and event-type breakdown, exported locally as JSON or
+CSV, cleared, or disabled completely. Only whitelisted event types and bounded
+scalar payloads are recorded (no prompts, paths, keys, or file contents), and
+nothing is uploaded.
 
 ## Artifacts and versions
 

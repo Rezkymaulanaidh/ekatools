@@ -187,7 +187,18 @@ before a fix is available.
 - **Loopback-only server.** The studio must be accessed from the same
   machine. Do not tunnel or forward it without adding your own auth.
 - **No telemetry.** Nothing is sent anywhere by ekatools; all network access
-  goes to the LLM provider and deploy provider the user configures.
+  goes to the LLM provider and deploy provider the user configures. Optional
+  local-only analytics are stored in the local SQLite database, can be disabled
+  completely, and export only to local files (JSON/CSV). Recorded payloads are
+  limited to whitelisted event types and bounded scalar fields; no prompts,
+  file paths, API keys, or file contents are recorded.
+- **Backups and archives.** Project backups are local `tar.gz` files produced
+  by the system `tar` binary under `<workspace>/.ekatools/backups/`. They exclude
+  `.git`, `node_modules`, `dist`, `.env.local`, worktrees, previews, backups,
+  and export output. Restore validates archive entries before extraction,
+  rejects absolute/`..`/link entries, requires a new or empty target inside the
+  workspace, refuses registered project ids, and never overwrites existing
+  files.
 - **Secrets are redacted, not encrypted, in events.** The local SQLite store
   holds redacted output; a user who can read the DB file is already on the
   machine and could read the secrets elsewhere anyway.

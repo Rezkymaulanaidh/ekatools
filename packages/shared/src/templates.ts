@@ -1,4 +1,12 @@
-export const PROJECT_TEMPLATE_IDS = ["next-saas", "hono-api", "vite-spa", "astro-site"] as const;
+export const PROJECT_TEMPLATE_IDS = [
+  "next-saas",
+  "hono-api",
+  "vite-spa",
+  "astro-site",
+  "fullstack-vite-hono",
+  "fullstack-next-sqlite",
+  "bun-cli",
+] as const;
 
 export type ProjectTemplateId = (typeof PROJECT_TEMPLATE_IDS)[number];
 
@@ -44,6 +52,32 @@ export const projectTemplateSummaries: readonly ProjectTemplateSummary[] = [
     version: 1,
     framework: "astro",
     idea: "A content-focused static website with fast pages and a reusable base layout.",
+  },
+  {
+    id: "fullstack-vite-hono",
+    name: "Full-stack Vite + Hono starter",
+    description:
+      "React and Vite frontend paired with a Bun and Hono JSON API backed by local SQLite.",
+    version: 1,
+    framework: "vite",
+    idea: "A full-stack local-first item manager with a React client and a Hono API.",
+  },
+  {
+    id: "fullstack-next-sqlite",
+    name: "Full-stack Next.js + SQLite starter",
+    description:
+      "Next.js App Router application with route handlers and a local SQLite data layer.",
+    version: 1,
+    framework: "next",
+    idea: "A full-stack notes app with server routes and durable local SQLite persistence.",
+  },
+  {
+    id: "bun-cli",
+    name: "Bun CLI starter",
+    description: "TypeScript command-line starter for Bun with argument parsing and tests.",
+    version: 1,
+    framework: "unknown",
+    idea: "A small local command-line tool with subcommands, help output, and Bun tests.",
   },
 ];
 

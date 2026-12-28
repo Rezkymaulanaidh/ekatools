@@ -3,6 +3,7 @@ import {
   type ChatMessageRole,
   type ChatMessageStatus,
   type ChatSessionDto,
+  type ChatSessionExportBundle,
   type ChatToolCallDto,
   type ChatToolDecision,
   type ChatToolName,
@@ -45,6 +46,7 @@ function toSession(row: {
   id: string;
   projectId: string | null;
   title: string;
+  archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }): ChatSessionDto {
@@ -52,6 +54,7 @@ function toSession(row: {
     id: row.id,
     projectId: row.projectId,
     title: row.title,
+    archivedAt: row.archivedAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -127,24 +130,70 @@ export async function createChatSession(
       id,
       projectId: input.projectId,
       title: input.title,
+      archivedAt: null,
       createdAt: now,
       updatedAt: now,
     })
     .execute();
-  return { id, projectId: input.projectId, title: input.title, createdAt: now, updatedAt: now };
+  return {
+    id,
+    projectId: input.projectId,
+    title: input.title,
+    archivedAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 export async function listChatSessions(
   db: Kysely<Database>,
   projectId: string | null,
+  opts: { archived?: boolean } = {},
 ): Promise<ChatSessionDto[]> {
   let query = db.selectFrom("chatSessions").selectAll();
   query =
     projectId === null
       ? query.where("projectId", "is", null)
       : query.where("projectId", "=", projectId);
+  query =
+    opts.archived === true
+      ? query.where("archivedAt", "is not", null)
+      : query.where("archivedAt", "is", null);
   const rows = await query.orderBy("updatedAt", "desc").orderBy("createdAt", "desc").execute();
   return rows.map(toSession);
+}
+
+export async function archiveChatSession(
+  db: Kysely<Database>,
+  id: string,
+  now: string = new Date().toISOString(),
+): Promise<ChatSessionDto | undefined> {
+  const row = await db
+    .updateTable("chatSessions")
+    .set({ archivedAt: now, updatedAt: now })
+    .where("id", "=", id)
+    .returningAll()
+    .executeTakeFirst();
+  return row ? toSession(row) : undefined;
+}
+
+export async function restoreChatSession(
+  db: Kysely<Database>,
+  id: string,
+  now: string = new Date().toISOString(),
+): Promise<ChatSessionDto | undefined> {
+  const row = await db
+    .updateTable("chatSessions")
+    .set({ archivedAt: null, updatedAt: now })
+    .where("id", "=", id)
+    .returningAll()
+    .executeTakeFirst();
+  return row ? toSession(row) : undefined;
+}
+
+export async function deleteChatSession(db: Kysely<Database>, id: string): Promise<boolean> {
+  const result = await db.deleteFrom("chatSessions").where("id", "=", id).executeTakeFirst();
+  return Number(result.numDeletedRows) > 0;
 }
 
 export async function getChatSession(
@@ -339,6 +388,120 @@ export async function listChatToolCalls(
     .orderBy("id", "asc")
     .execute();
   return rows.map(toToolCall);
+}
+
+export async function deleteChatMessage(
+  db: Kysely<Database>,
+  sessionId: string,
+  messageId: string,
+): Promise<boolean> {
+  const existing = await db
+    .selectFrom("chatMessages")
+    .select("id")
+    .where("id", "=", messageId)
+    .where("sessionId", "=", sessionId)
+    .executeTakeFirst();
+  if (!existing) return false;
+  await db.deleteFrom("chatMessages").where("id", "=", messageId).execute();
+  await db
+    .updateTable("chatSessions")
+    .set({ updatedAt: new Date().toISOString() })
+    .where("id", "=", sessionId)
+    .execute();
+  return true;
+}
+
+export async function exportChatSession(
+  db: Kysely<Database>,
+  sessionId: string,
+): Promise<ChatSessionExportBundle | undefined> {
+  const session = await getChatSession(db, sessionId);
+  if (!session) return undefined;
+  const messages = await listChatMessages(db, sessionId);
+  const toolCalls = await listChatToolCalls(db, sessionId);
+  return {
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    session: {
+      title: session.title,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    },
+    messages,
+    toolCalls,
+  };
+}
+
+export async function importChatSession(
+  db: Kysely<Database>,
+  bundle: ChatSessionExportBundle,
+  input: { projectId: string | null; now?: string },
+): Promise<ChatSessionDto> {
+  const now = input.now ?? new Date().toISOString();
+  const sessionId = newId("chs");
+  const sessionRow = {
+    id: sessionId,
+    projectId: input.projectId,
+    title: bundle.session.title,
+    archivedAt: null,
+    createdAt: safeIso(bundle.session.createdAt, now),
+    updatedAt: now,
+  };
+  await db.insertInto("chatSessions").values(sessionRow).execute();
+
+  const messageIds = new Map<string, string>();
+  for (const message of bundle.messages) {
+    if (messageIds.has(message.id)) continue;
+    const id = newId("chm");
+    messageIds.set(message.id, id);
+    await db
+      .insertInto("chatMessages")
+      .values({
+        id,
+        sessionId,
+        role: message.role,
+        content: message.content,
+        thinking: message.thinking,
+        status: message.status === "streaming" ? "error" : message.status,
+        usageJson: serializeUsage(message.usage),
+        createdAt: safeIso(message.createdAt, now),
+        updatedAt: now,
+      })
+      .execute();
+  }
+
+  for (const call of bundle.toolCalls) {
+    const messageId = messageIds.get(call.messageId);
+    if (!messageId) continue;
+    const status =
+      call.status === "pending" || call.status === "running" ? "cancelled" : call.status;
+    await db
+      .insertInto("chatToolCalls")
+      .values({
+        id: newId("cht"),
+        sessionId,
+        messageId,
+        toolName: call.toolName,
+        inputJson: JSON.stringify(call.input),
+        scope: call.scope,
+        riskWarning: call.riskWarning,
+        decision: call.decision,
+        status,
+        resultText: call.resultText,
+        errorText: call.errorText,
+        createdAt: safeIso(call.createdAt, now),
+        decidedAt: call.decidedAt === null ? null : safeIso(call.decidedAt, now),
+        finishedAt: call.finishedAt === null ? null : safeIso(call.finishedAt, now),
+      })
+      .execute();
+  }
+
+  return toSession(sessionRow);
+}
+
+function safeIso(value: string, fallback: string): string {
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? fallback : new Date(parsed).toISOString();
 }
 
 export async function recoverInterruptedChatState(

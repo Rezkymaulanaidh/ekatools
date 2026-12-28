@@ -302,6 +302,25 @@ CREATE TABLE continuous_state (
 );
 `;
 
+const projectArchiveSql = `
+ALTER TABLE projects ADD COLUMN archived_at TEXT;
+`;
+
+const chatArchiveSql = `
+ALTER TABLE chat_sessions ADD COLUMN archived_at TEXT;
+`;
+
+const analyticsSql = `
+CREATE TABLE analytics_events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  type       TEXT NOT NULL,
+  payload    TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX idx_analytics_events_created ON analytics_events(created_at);
+CREATE INDEX idx_analytics_events_type ON analytics_events(type);
+`;
+
 export const migrations: Migration[] = [
   { version: 1, name: "init", sql: initSql },
   { version: 2, name: "workspace_audit", sql: workspaceAuditSql },
@@ -309,6 +328,9 @@ export const migrations: Migration[] = [
   { version: 4, name: "runs_retention", sql: runsRetentionSql },
   { version: 5, name: "chat", sql: chatSql },
   { version: 6, name: "runs_queue_and_continuous_state", sql: runsQueueAndContinuousStateSql },
+  { version: 7, name: "project_archive", sql: projectArchiveSql },
+  { version: 8, name: "chat_archive", sql: chatArchiveSql },
+  { version: 9, name: "local_analytics", sql: analyticsSql },
 ];
 
 function readSchemaVersion(raw: SqliteDatabase): number {

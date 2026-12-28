@@ -3,6 +3,56 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.4.2 — 2026-12-28 (unreleased)
+
+No new runtime dependencies. Adds provider protocol/endpoint controls, project
+and chat lifecycle management, local-only analytics, and theming.
+
+### Added
+
+- **Custom provider protocols.** Custom providers can use
+  `openai-compatible` (default) or `anthropic`. Anthropic-protocol custom
+  providers call `<baseUrl>/messages` with `x-api-key` and
+  `anthropic-version` headers instead of OpenAI-compatible `/models`.
+- **Editable built-in provider endpoints and models.** Settings can override the
+  base URL and default models for built-in providers, persisted in
+  `~/.config/ekatools/providers.json` (mode `0600`). Environment variables such
+  as `OPENAI_BASE_URL` remain highest priority; reset-to-default and connection
+  tests use the effective URL.
+- **Project archive, restore, and backups.** Archived projects are hidden from
+  the active list while files, chats, and data are kept and restorable. Delete
+  removes only the workspace registration; source files stay untouched. Local
+  `tar.gz` backups under `<workspace>/.ekatools/backups/` carry a manifest and
+  exclude `.git`, `node_modules`, `dist`, `.env.local`, worktrees, previews,
+  backups, and export output. Restore validates archive entry names (rejecting
+  absolute paths, `..`, and links), requires a new/empty target inside the
+  workspace, refuses registered project ids, and records the restored project
+  as active.
+- **Chat session and message management.** Sessions can be archived, restored,
+  deleted, and exported/imported as JSON bundles that preserve messages and tool
+  calls while remapping ids. Individual messages can be deleted. Session and
+  message deletion use two-click confirmation and are blocked while a turn is
+  active (`CONFLICT_CHAT_TURN_ACTIVE`).
+- **Local-only analytics.** Optional, enabled by default, stored only in local
+  SQLite (`analytics_events`, migration v9). The Settings dashboard shows totals,
+  daily activity, and event-type breakdown; events can be exported locally as
+  JSON or CSV for evidence/self-diagnosis, cleared, or disabled completely. No
+  telemetry or uploads are sent anywhere. Payloads are whitelisted event types
+  with bounded scalar fields only (no prompts, paths, keys, or file contents).
+- **Light/Dark theme.** Header toggle persists the preference in browser storage
+  (`eka_theme`), applies `data-theme` before render, and uses RGB CSS-variable
+  palettes for all Tailwind opacity modifiers and status colors.
+- **Disabled Custom UI (soon) item** in project navigation.
+- **Three project templates:** `fullstack-vite-hono`,
+  `fullstack-next-sqlite`, and `bun-cli`, each with runnable local scaffolds,
+  schema-valid stack decisions, and 3–4 preset tasks.
+
+### Changed
+
+- Schema migrations v7 (project archive), v8 (chat archive), and v9 (local
+  analytics events).
+- Version bumped to `0.4.2`; documentation and release checklist updated.
+
 ## 0.4.1 — 2026-12-28
 
 Security hardening prerelease addressing all 17 `ai-scan/*` code-scanning

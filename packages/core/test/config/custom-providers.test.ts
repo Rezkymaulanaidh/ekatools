@@ -1,14 +1,16 @@
-import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defaultProjectConfig } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   addCustomProvider,
+  clearBuiltinProviderOverride,
   customProvidersPath,
   getProviderSpec,
   getProviderSpecs,
   readCustomProviders,
   removeCustomProvider,
+  setBuiltinProviderOverride,
   updateCustomProvider,
 } from "../../src/config/custom-providers";
 import { listProviderKeyStatus, setProviderKey } from "../../src/config/secrets";
@@ -84,6 +86,66 @@ describe("custom providers", () => {
     writeFileSync(file, "{nope", "utf8");
     expect(readCustomProviders(home)).toEqual([]);
     expect(Object.keys(getProviderSpecs(home))).toHaveLength(7);
+  });
+
+  it("supports the Anthropic protocol for custom providers", () => {
+    const home = tempDir();
+    const added = addCustomProvider(home, {
+      ...acme,
+      id: "claude-proxy",
+      envKey: "CLAUDE_PROXY_API_KEY",
+      protocol: "anthropic",
+    });
+    expect(added.protocol).toBe("anthropic");
+    expect(getProviderSpec("claude-proxy", home)).toMatchObject({
+      protocol: "anthropic",
+      custom: true,
+    });
+    const stored = JSON.parse(readFileSync(customProvidersPath(home), "utf8")) as {
+      providers: Array<{ id: string; protocol?: string }>;
+    };
+    expect(stored.providers[0]?.protocol).toBe("anthropic");
+    expect(() =>
+      addCustomProvider(home, { ...acme, id: "bad-protocol", protocol: "grpc" as never }),
+    ).toThrow(/provider details|protocol/i);
+  });
+
+  it("persists built-in base URL and model overrides with reset support", () => {
+    const home = tempDir();
+    const defaultOpenAI = getProviderSpec("openai", home);
+    const override = setBuiltinProviderOverride(home, "openai", {
+      baseUrl: "https://proxy.example.test/v1/",
+      defaultModels: ["gpt-proxy"],
+    });
+    expect(override).toMatchObject({
+      id: "openai",
+      defaultBaseUrl: "https://proxy.example.test/v1",
+      defaultModels: ["gpt-proxy"],
+      overridden: true,
+    });
+    expect(getProviderSpecs(home).openai).toMatchObject({ overridden: true });
+    const stored = JSON.parse(readFileSync(customProvidersPath(home), "utf8")) as {
+      overrides?: Record<string, { baseUrl?: string; defaultModels?: string[] }>;
+    };
+    expect(stored.overrides?.openai).toEqual({
+      baseUrl: "https://proxy.example.test/v1",
+      defaultModels: ["gpt-proxy"],
+    });
+
+    addCustomProvider(home, acme);
+    expect(getProviderSpecs(home).openai).toMatchObject({ overridden: true });
+    expect(getProviderSpecs(home).acme).toBeDefined();
+
+    const cleared = clearBuiltinProviderOverride(home, "openai");
+    expect(cleared.defaultBaseUrl).toBe(defaultOpenAI?.defaultBaseUrl);
+    expect(cleared.defaultModels).toEqual(defaultOpenAI?.defaultModels);
+    expect(cleared.overridden).toBeUndefined();
+    expect(() =>
+      setBuiltinProviderOverride(home, "acme" as never, { baseUrl: "https://x.test" }),
+    ).toThrow(/built-in/i);
+    expect(() => setBuiltinProviderOverride(home, "openai", { baseUrl: "not-a-url" })).toThrow(
+      /valid URL/i,
+    );
   });
 
   it("merges custom providers into specs, statuses, and model parsing", () => {

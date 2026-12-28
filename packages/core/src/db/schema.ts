@@ -11,6 +11,7 @@ export interface ProjectsTable {
   modelDefault: string | null;
   budgetTokens: Generated<number>;
   autoApprove: Generated<number>;
+  archivedAt: string | null;
   createdAt: Generated<string>;
   updatedAt: Generated<string>;
 }
@@ -214,6 +215,7 @@ export interface ChatSessionsTable {
   id: string;
   projectId: string | null;
   title: string;
+  archivedAt: string | null;
   createdAt: Generated<string>;
   updatedAt: Generated<string>;
 }
@@ -228,6 +230,13 @@ export interface ChatMessagesTable {
   usageJson: string | null;
   createdAt: Generated<string>;
   updatedAt: Generated<string>;
+}
+
+export interface AnalyticsEventsTable {
+  id: Generated<number>;
+  type: string;
+  payload: string;
+  createdAt: Generated<string>;
 }
 
 export interface ChatToolCallsTable {
@@ -269,4 +278,5 @@ export interface Database {
   chatSessions: ChatSessionsTable;
   chatMessages: ChatMessagesTable;
   chatToolCalls: ChatToolCallsTable;
+  analyticsEvents: AnalyticsEventsTable;
 }

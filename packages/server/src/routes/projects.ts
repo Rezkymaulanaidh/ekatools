@@ -1,8 +1,15 @@
 import {
+  archiveProject,
+  createProjectBackup,
+  listArchivedProjects,
+  listProjectBackups,
   listProjects,
   readProjectConfig,
+  recordAnalyticsEvent,
   registerWorkspaceProject,
   removeProjectFromWorkspace,
+  restoreProject,
+  restoreProjectBackup,
   updateProject,
   writeProjectJsonAtomic,
 } from "@ekatools/core";
@@ -11,6 +18,7 @@ import {
   EkaError,
   patchProjectRequestSchema,
   projectConfigSchema,
+  restoreProjectBackupRequestSchema,
 } from "@ekatools/shared";
 import type { Hono } from "hono";
 import { validationError } from "../middleware/errors";
@@ -19,7 +27,8 @@ import { formatZodIssues, parseJsonBody, requireProjectById } from "./helpers";
 
 export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
   app.get("/api/projects", async (c) => {
-    const projects = await listProjects(ctx.db);
+    const archived = c.req.query("archived") === "true";
+    const projects = archived ? await listArchivedProjects(ctx.db) : await listProjects(ctx.db);
     return c.json({ projects });
   });
 
@@ -32,6 +41,9 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
       ...(body.idea !== undefined ? { idea: body.idea } : {}),
       ...(body.outputLanguage !== undefined ? { outputLanguage: body.outputLanguage } : {}),
       ...(body.template !== undefined ? { template: body.template } : {}),
+    });
+    await recordAnalyticsEvent(ctx.db, "project_created", {
+      template: body.template ?? "blank",
     });
     return c.json(
       {
@@ -53,7 +65,57 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
   app.delete("/api/projects/:id", async (c) => {
     const project = await requireProjectById(ctx, c.req.param("id"));
     await removeProjectFromWorkspace(ctx.db, project.id);
+    await recordAnalyticsEvent(ctx.db, "project_deleted");
     return c.body(null, 204);
+  });
+
+  app.post("/api/projects/:id/archive", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    const archived = await archiveProject(ctx.db, project.id);
+    if (!archived) {
+      throw new EkaError("NOT_FOUND", `Project ${project.id} not found`);
+    }
+    await recordAnalyticsEvent(ctx.db, "project_archived");
+    return c.json({ project: archived });
+  });
+
+  app.post("/api/projects/:id/restore", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    const restored = await restoreProject(ctx.db, project.id);
+    if (!restored) {
+      throw new EkaError("NOT_FOUND", `Project ${project.id} not found`);
+    }
+    await recordAnalyticsEvent(ctx.db, "project_restored");
+    return c.json({ project: restored });
+  });
+
+  app.post("/api/projects/:id/backup", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    const backup = await createProjectBackup({
+      workspaceRoot: ctx.projectRoot,
+      project,
+    });
+    await recordAnalyticsEvent(ctx.db, "backup_created");
+    return c.json({ backup }, 201);
+  });
+
+  app.get("/api/backups", async (c) => {
+    const projectId = c.req.query("projectId");
+    const backups = await listProjectBackups(ctx.projectRoot);
+    return c.json({
+      backups: projectId ? backups.filter((backup) => backup.projectId === projectId) : backups,
+    });
+  });
+
+  app.post("/api/backups/:id/restore", async (c) => {
+    const body = await parseJsonBody(c, restoreProjectBackupRequestSchema, { allowEmpty: true });
+    const restored = await restoreProjectBackup({
+      workspaceRoot: ctx.projectRoot,
+      backupId: c.req.param("id"),
+      ...(body.targetPath !== undefined ? { targetPath: body.targetPath } : {}),
+    });
+    await recordAnalyticsEvent(ctx.db, "backup_restored");
+    return c.json(restored, 201);
   });
 
   app.patch("/api/projects/:id", async (c) => {

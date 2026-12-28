@@ -77,13 +77,18 @@ Response: `{status, name, version, schemaVersion}`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/projects` | List projects |
+| GET | `/api/projects` | List active projects; `?archived=true` lists archived projects |
 | POST | `/api/projects` | Create/register a project (`{name, path?, idea?, outputLanguage?, template?}`) |
 | GET | `/api/projects/:id` | Project detail with config |
 | PATCH | `/api/projects/:id` | Update name, base branch, output language, model |
 | DELETE | `/api/projects/:id` | Remove the project from the registry (`204`); files on disk are kept |
+| POST | `/api/projects/:id/archive` | Hide a project from the active list while keeping files and data (`{project}`) |
+| POST | `/api/projects/:id/restore` | Restore an archived project to the active list (`{project}`) |
+| POST | `/api/projects/:id/backup` | Create a local `tar.gz` backup (`201 {backup}`) |
+| GET | `/api/backups?projectId=` | List local backups, optionally filtered by project id |
+| POST | `/api/backups/:id/restore` | Restore a local backup into the original or a new/empty workspace folder (`{targetPath?}` → `201 {project, targetPath}`) |
 
-`POST /api/projects` returns `201` with `{project, detection, config}` (and `template` metadata when a template id is supplied). `path` is resolved relative to the workspace root. Optional `template` is one of `next-saas`, `hono-api`, `vite-spa`, or `astro-site`; validation happens before any filesystem writes. `DELETE /api/projects/:id` removes the project from the workspace registry only; project files and local state remain on disk.
+`POST /api/projects` returns `201` with `{project, detection, config}` (and `template` metadata when a template id is supplied). `path` is resolved relative to the workspace root. Optional `template` is one of `next-saas`, `hono-api`, `vite-spa`, `astro-site`, `fullstack-vite-hono`, `fullstack-next-sqlite`, or `bun-cli`; validation happens before any filesystem writes. `DELETE /api/projects/:id` removes the project from the workspace registry only; project files and local state remain on disk. Backups live under `<workspace>/.ekatools/backups/` and exclude `.git`, `node_modules`, `dist`, `.env.local`, worktrees, previews, backups, and export output. Restore rejects unsafe archive entries, non-empty targets, and registered project ids.
 
 ### Planning
 
@@ -187,14 +192,20 @@ All five endpoints require the normal bearer token and CSRF for `POST`, and retu
 | PUT | `/api/providers/:id/key` | Save an API key in the project `.ekatools/.env.local` (`{key}`) |
 | DELETE | `/api/providers/:id/key` | Remove the project-scoped API key |
 | POST | `/api/providers/:id/test` | Validate credentials with the cheapest provider call (optional `?projectId=`) |
-| POST | `/api/providers/custom` | Add a custom OpenAI-compatible provider (`~/.config/ekatools/providers.json`) |
+| POST | `/api/providers/custom` | Add a custom provider with `protocol: "openai-compatible"` (default) or `"anthropic"` (`~/.config/ekatools/providers.json`) |
 | PUT | `/api/providers/custom/:id` | Update a custom provider |
 | DELETE | `/api/providers/custom/:id` | Delete a custom provider (saved env key remains) |
+| PUT | `/api/providers/:id/config` | Override a built-in provider's base URL and/or default models (`{baseUrl?, defaultModels?}`) |
+| DELETE | `/api/providers/:id/config` | Reset a built-in provider's override to its built-in defaults |
 
 Provider responses never contain plaintext keys; only masked values and the
-key source (`env`, `project`, `user`, or `missing`) are returned. Custom
-providers accept an OpenAI-compatible base URL; connection tests request
-`<baseUrl>/models` with a Bearer token when one is configured.
+key source (`env`, `project`, `user`, or `missing`) are returned, along with
+`protocol` and `overridden` flags. OpenAI-compatible providers and connection
+tests request `<baseUrl>/models` with a Bearer token when one is configured.
+Anthropic-protocol custom providers call `<baseUrl>/messages` with `x-api-key`
+and `anthropic-version`. Built-in overrides apply only when the matching
+environment variable (for example `OPENAI_BASE_URL`) is not set; reset and
+connection tests use the effective URL.
 
 The project config includes `notifications: {desktop: boolean}` (default `false`). `PUT /api/config` and `PUT /api/projects/:id/config` accept `notifications: {desktop?: boolean}` and merge it with the current value. When enabled, supported desktop environments (Linux `notify-send`, macOS `osascript`) receive best-effort notifications when a run finishes and awaits review, fails, or is cancelled; unsupported or missing notification binaries are skipped silently.
 
@@ -204,11 +215,17 @@ The project config also includes `continuous: {enabled, autoApprove}` (both defa
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/chat/sessions?projectId=` | List sessions; absent or empty `projectId` lists workspace sessions (projectId `null`), a project id lists only that project's sessions |
+| GET | `/api/chat/sessions?projectId=&archived=` | List active sessions; `archived=true` lists archived sessions; absent or empty `projectId` lists workspace sessions (projectId `null`), a project id lists only that project's sessions |
 | POST | `/api/chat/sessions` | Create a session (`{projectId?, title?}`; empty body allowed); returns `201 {session}` |
+| POST | `/api/chat/sessions/import` | Import a JSON chat export bundle into the current scope with remapped ids (`201 {session}`) |
 | GET | `/api/chat/sessions/:id` | Snapshot `{session, messages, toolCalls, activeTurn}` |
 | POST | `/api/chat/sessions/:id/messages` | Send a user message (`{content}`); returns `202 {userMessage, assistantMessage, activeTurn}` |
 | POST | `/api/chat/sessions/:id/tool-calls/:toolCallId/decision` | Approve or deny a pending tool call (`{decision: "approve"|"deny"}`); returns `{toolCallId, decision}` |
+| POST | `/api/chat/sessions/:id/archive` | Archive a session (`{session}`) |
+| POST | `/api/chat/sessions/:id/restore` | Restore an archived session (`{session}`) |
+| DELETE | `/api/chat/sessions/:id` | Delete a session and its messages/tool calls (`204`) |
+| DELETE | `/api/chat/sessions/:id/messages/:messageId` | Delete one message (`204`) |
+| GET | `/api/chat/sessions/:id/export` | Download a JSON export bundle for the session |
 | POST | `/api/chat/sessions/:id/cancel` | Cancel the active turn and running command; returns `{cancelled}` |
 | GET | `/api/chat/sessions/:id/events` | SSE stream: first a `snapshot` frame, then live chat events (heartbeat comments every 15 s) |
 
@@ -221,8 +238,11 @@ fails before creating messages with `401 AUTH_NO_MODEL_CONFIGURED` or
 `409 CONFLICT_CHAT_TURN_ACTIVE`; deciding an already-resolved tool call returns
 `409 CONFLICT_CHAT_TOOL_CALL`.
 
-All chat routes require the normal bearer token; mutating routes (`POST`) also
-require the CSRF header and cookie. The SSE endpoint uses authenticated `fetch`
+All chat routes require the normal bearer token; mutating routes (`POST`,
+`DELETE`) also require the CSRF header and cookie. Archive, restore, delete,
+message delete, and import actions return `409 CONFLICT_CHAT_TURN_ACTIVE` while
+a turn is active. Import maps streaming messages to error state and pending tool
+calls to cancelled. The SSE endpoint uses authenticated `fetch`
 with `Authorization: Bearer <token>` (EventSource cannot set headers), parses
 frames manually, and clients should reconnect if the stream ends while the
 panel is open. Chat event frames have `event: <type>` and JSON `data` with
@@ -236,6 +256,22 @@ panel is open. Chat event frames have `event: <type>` and JSON `data` with
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/api/export` | Export the plan (`{format, outDir?, dryRun?, projectId?}`) |
+
+### Local analytics
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/analytics/overview` | Totals, daily activity, event-type counts, and recent events |
+| GET | `/api/analytics/settings` | Read `{enabled}` (defaults to `true`) |
+| PUT | `/api/analytics/settings` | Enable or disable collection (`{enabled}`) |
+| POST | `/api/analytics/events` | Record a whitelisted UI event (`{type, payload?}`); returns `201 {recorded}` |
+| DELETE | `/api/analytics/events` | Clear stored analytics events (`{deleted}`) |
+| GET | `/api/analytics/export?format=json\|csv` | Download a local analytics report as an attachment (`no-store`) |
+
+Analytics events live only in the workspace SQLite database. Payloads are
+whitelisted event types with bounded scalar fields (no prompts, paths, keys, or
+file contents). Disabling analytics stops new event writes. Exports are local
+file downloads; nothing is uploaded or sent to a telemetry service.
 
 ### Graphs
 

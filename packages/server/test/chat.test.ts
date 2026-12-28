@@ -16,6 +16,7 @@ import type {
   ChatCancelResponse,
   ChatDecisionResponse,
   ChatEvent,
+  ChatMessageDto,
   ChatSessionDto,
   ChatSessionsResponse,
   ChatSnapshot,
@@ -908,6 +909,121 @@ describe("chat API", () => {
       expect(existsSync(join(dir, "stale.txt"))).toBe(false);
     } finally {
       restarted.close();
+    }
+  });
+
+  it("archives, restores, exports, imports, and deletes chat sessions and messages", async () => {
+    const app = await createTestApp({ init: false, env: CHAT_ENV });
+    try {
+      const session = await createSession(app);
+      const db = app.handle.db;
+      const user = await createChatMessage(db, {
+        sessionId: session.id,
+        role: "user",
+        content: "hello",
+      });
+      const assistant = await createChatMessage(db, {
+        sessionId: session.id,
+        role: "assistant",
+        content: "hi",
+        status: "complete",
+      });
+
+      const exported = await jsonRequest(app.app, `/api/chat/sessions/${session.id}/export`);
+      expect(exported.status).toBe(200);
+      const bundle = (await exported.json()) as Record<string, unknown> & {
+        messages: ChatMessageDto[];
+      };
+      expect(bundle.messages.map((message) => message.content)).toEqual(["hello", "hi"]);
+
+      const imported = await jsonRequest(app.app, "/api/chat/sessions/import", {
+        method: "POST",
+        body: { bundle },
+      });
+      expect(imported.status).toBe(201);
+      const importedBody = (await imported.json()) as { session: ChatSessionDto };
+      expect(importedBody.session.id).not.toBe(session.id);
+      const importedSnapshot = await getSnapshot(app, importedBody.session.id);
+      expect(importedSnapshot.messages.map((message) => message.content)).toEqual(["hello", "hi"]);
+
+      const deletedMessage = await jsonRequest(
+        app.app,
+        `/api/chat/sessions/${session.id}/messages/${assistant.id}`,
+        { method: "DELETE" },
+      );
+      expect(deletedMessage.status).toBe(200);
+      expect(await deletedMessage.json()).toEqual({ deleted: true });
+      expect((await getSnapshot(app, session.id)).messages.map((message) => message.id)).toEqual([
+        user.id,
+      ]);
+
+      const archived = await jsonRequest(app.app, `/api/chat/sessions/${session.id}/archive`, {
+        method: "POST",
+        body: {},
+      });
+      expect(archived.status).toBe(200);
+      const active = await jsonRequest(app.app, "/api/chat/sessions");
+      expect(
+        ((await active.json()) as ChatSessionsResponse).sessions.map((item) => item.id),
+      ).not.toContain(session.id);
+      const archivedList = await jsonRequest(app.app, "/api/chat/sessions?archived=true");
+      expect(
+        ((await archivedList.json()) as ChatSessionsResponse).sessions.map((item) => item.id),
+      ).toContain(session.id);
+
+      const restored = await jsonRequest(app.app, `/api/chat/sessions/${session.id}/restore`, {
+        method: "POST",
+        body: {},
+      });
+      expect(restored.status).toBe(200);
+      const activeAgain = await jsonRequest(app.app, "/api/chat/sessions");
+      expect(
+        ((await activeAgain.json()) as ChatSessionsResponse).sessions.map((item) => item.id),
+      ).toContain(session.id);
+
+      const removed = await jsonRequest(app.app, `/api/chat/sessions/${session.id}`, {
+        method: "DELETE",
+      });
+      expect(removed.status).toBe(200);
+      expect(await removed.json()).toEqual({ deleted: true });
+      expect((await jsonRequest(app.app, `/api/chat/sessions/${session.id}`)).status).toBe(404);
+    } finally {
+      app.close();
+    }
+  });
+
+  it("rejects chat deletion and archive while a turn is active", async () => {
+    const app = await createTestApp({
+      init: false,
+      env: CHAT_ENV,
+      llmFactory: hangingFactory(),
+    });
+    try {
+      const session = await createSession(app);
+      const started = await jsonRequest(app.app, `/api/chat/sessions/${session.id}/messages`, {
+        method: "POST",
+        body: { content: "hold on" },
+      });
+      expect(started.status).toBe(202);
+
+      const archive = await jsonRequest(app.app, `/api/chat/sessions/${session.id}/archive`, {
+        method: "POST",
+        body: {},
+      });
+      expect(archive.status).toBe(409);
+      expect((await readError(archive)).error.code).toBe("CONFLICT_CHAT_TURN_ACTIVE");
+      const remove = await jsonRequest(app.app, `/api/chat/sessions/${session.id}`, {
+        method: "DELETE",
+      });
+      expect(remove.status).toBe(409);
+      expect((await readError(remove)).error.code).toBe("CONFLICT_CHAT_TURN_ACTIVE");
+
+      await jsonRequest(app.app, `/api/chat/sessions/${session.id}/cancel`, {
+        method: "POST",
+        body: {},
+      });
+    } finally {
+      app.close();
     }
   });
 });

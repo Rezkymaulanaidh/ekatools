@@ -8,8 +8,10 @@ import {
 import {
   type CustomProviderForm,
   type CustomProviderFormErrors,
+  type CustomProviderProtocol,
   formatModelList,
   parseCustomModels,
+  providerProtocolLabel,
   validateCustomProviderForm,
 } from "../../lib/settings";
 import { ErrorBanner } from "../ErrorBanner";
@@ -26,6 +28,7 @@ const EMPTY_FORM: CustomProviderForm = {
   baseUrl: "",
   envKey: "",
   defaultModels: "",
+  protocol: "openai-compatible",
 };
 
 export function CustomProvidersSection({ providers, projectId }: CustomProvidersSectionProps) {
@@ -61,6 +64,7 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
       baseUrl: provider.baseUrl ?? "",
       envKey: provider.envKey,
       defaultModels: formatModelList(provider.defaultModels),
+      protocol: provider.protocol,
     });
     setKeyRequired(provider.keyRequired);
     setFormErrors({});
@@ -84,6 +88,7 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
       envKey: form.envKey.trim(),
       keyRequired,
       defaultModels: parseCustomModels(form.defaultModels),
+      protocol: form.protocol ?? "openai-compatible",
     };
 
     try {
@@ -118,7 +123,9 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="eka-kicker">Custom providers</p>
-          <h2 className="mt-1 font-display text-2xl text-ink">Connect any OpenAI-compatible API</h2>
+          <h2 className="mt-1 font-display text-2xl text-ink">
+            Connect an OpenAI-compatible or Anthropic API
+          </h2>
         </div>
       </div>
 
@@ -133,10 +140,31 @@ export function CustomProvidersSection({ providers, projectId }: CustomProviders
               {editingId ? "Edit custom provider" : "Add custom provider"}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Works with services that expose an OpenAI-compatible <code>/models</code> endpoint.
-              Settings are saved to ~/.config/ekatools/providers.json.
+              Choose OpenAI-compatible for services exposing <code>/models</code>, or Anthropic for
+              services exposing the Messages API. Settings are saved to
+              ~/.config/ekatools/providers.json.
             </p>
           </div>
+          <label className="block">
+            <span className="eka-kicker block pb-1">Protocol</span>
+            <select
+              className="eka-input"
+              value={form.protocol ?? "openai-compatible"}
+              onChange={(event) =>
+                updateField("protocol", event.target.value as CustomProviderProtocol)
+              }
+            >
+              <option value="openai-compatible">
+                {providerProtocolLabel("openai-compatible")}
+              </option>
+              <option value="anthropic">{providerProtocolLabel("anthropic")}</option>
+            </select>
+            {formErrors.protocol ? (
+              <span className="mt-1 block text-xs text-status-danger-text">
+                {formErrors.protocol}
+              </span>
+            ) : null}
+          </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="eka-kicker block pb-1">Id</span>

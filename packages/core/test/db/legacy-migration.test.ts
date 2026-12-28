@@ -91,6 +91,7 @@ describe("legacy migrations from 0.0.x dev builds", () => {
     expect(deployment).toEqual({ id: "dpl_1", status: "ready" });
 
     expect(columnNames(handle, "audit_events")).toContain("id");
+    expect(columnNames(handle, "projects")).toContain("archived_at");
     expect(
       handle.raw
         .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'audit_events'")

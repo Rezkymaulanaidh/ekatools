@@ -360,6 +360,126 @@ describe("provider routes", () => {
     }
   });
 
+  it("supports custom Anthropic protocol probes and built-in endpoint overrides", async () => {
+    const requests: CapturedRequest[] = [];
+    const fetchImpl = stubFetch(requests, (url) => {
+      if (url.endsWith("/messages")) {
+        return new Response(JSON.stringify({ content: [{ type: "text", text: "pong" }] }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    });
+    const { app, close } = await createTestApp({ env: {}, fetchImpl });
+    try {
+      const created = await jsonRequest(app, "/api/providers/custom", {
+        method: "POST",
+        body: {
+          id: "claude-proxy",
+          label: "Claude Proxy",
+          baseUrl: "https://claude.example.test/v1",
+          envKey: "CLAUDE_PROXY_API_KEY",
+          keyRequired: true,
+          defaultModels: ["claude-proxy-1"],
+          protocol: "anthropic",
+        },
+      });
+      expect(created.status).toBe(201);
+      const createdBody = (await created.json()) as { provider: ProviderInfo };
+      expect(createdBody.provider).toMatchObject({
+        id: "claude-proxy",
+        protocol: "anthropic",
+        baseUrl: "https://claude.example.test/v1",
+      });
+      await jsonRequest(app, "/api/providers/claude-proxy/key", {
+        method: "PUT",
+        body: { key: OPENAI_KEY },
+      });
+      const testedCustom = await jsonRequest(app, "/api/providers/claude-proxy/test", {
+        method: "POST",
+        body: {},
+      });
+      expect(testedCustom.status).toBe(200);
+      expect(requests[0]?.url).toBe("https://claude.example.test/v1/messages");
+      expect(requests[0]?.init?.method).toBe("POST");
+      expect(new Headers(requests[0]?.init?.headers).get("x-api-key")).toBe(OPENAI_KEY);
+
+      const override = await jsonRequest(app, "/api/providers/openai/config", {
+        method: "PUT",
+        body: {
+          baseUrl: "https://proxy.openai.test/v1",
+          defaultModels: ["gpt-proxy"],
+        },
+      });
+      expect(override.status).toBe(200);
+      const overrideBody = (await override.json()) as { provider: ProviderInfo };
+      expect(overrideBody.provider).toMatchObject({
+        id: "openai",
+        protocol: "openai-compatible",
+        overridden: true,
+        baseUrl: "https://proxy.openai.test/v1",
+        defaultModels: ["gpt-proxy"],
+      });
+      await jsonRequest(app, "/api/providers/openai/key", {
+        method: "PUT",
+        body: { key: OPENAI_KEY },
+      });
+      const testedOverride = await jsonRequest(app, "/api/providers/openai/test", {
+        method: "POST",
+        body: {},
+      });
+      expect(testedOverride.status).toBe(200);
+      expect(requests[1]?.url).toBe("https://proxy.openai.test/v1/models");
+
+      const reset = await jsonRequest(app, "/api/providers/openai/config", {
+        method: "DELETE",
+      });
+      expect(reset.status).toBe(200);
+      const resetBody = (await reset.json()) as { provider: ProviderInfo };
+      expect(resetBody.provider).toMatchObject({
+        id: "openai",
+        overridden: false,
+        baseUrl: "https://api.openai.com/v1",
+        defaultModels: ["gpt-4.1"],
+      });
+
+      const invalid = await jsonRequest(app, "/api/providers/claude-proxy/config", {
+        method: "PUT",
+        body: { baseUrl: "https://not-builtin.example.test" },
+      });
+      expect(invalid.status).toBe(400);
+    } finally {
+      close();
+    }
+
+    const envRequests: CapturedRequest[] = [];
+    const envFetch = stubFetch(
+      envRequests,
+      () => new Response(JSON.stringify({ data: [] }), { status: 200 }),
+    );
+    const envApp = await createTestApp({
+      env: {
+        OPENAI_API_KEY: OPENAI_KEY,
+        OPENAI_BASE_URL: "https://env.openai.test/v1",
+      },
+      fetchImpl: envFetch,
+    });
+    try {
+      await jsonRequest(envApp.app, "/api/providers/openai/config", {
+        method: "PUT",
+        body: { baseUrl: "https://proxy.openai.test/v1" },
+      });
+      const tested = await jsonRequest(envApp.app, "/api/providers/openai/test", {
+        method: "POST",
+        body: {},
+      });
+      expect(tested.status).toBe(200);
+      expect(envRequests[0]?.url).toBe("https://env.openai.test/v1/models");
+    } finally {
+      envApp.close();
+    }
+  });
+
   it("rejects invalid custom provider details", async () => {
     const { app, close } = await createTestApp({ env: {} });
     try {

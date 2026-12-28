@@ -1,4 +1,4 @@
-import { exportPlan } from "@ekatools/core";
+import { exportPlan, recordAnalyticsEvent } from "@ekatools/core";
 import { exportRequestSchema } from "@ekatools/shared";
 import type { Hono } from "hono";
 import type { RouteContext } from "./context";
@@ -21,6 +21,9 @@ export function registerExportRoutes(app: Hono, ctx: RouteContext): void {
       homeDir: ctx.homeDir,
       now: new Date(ctx.now()),
     });
+    if (body.dryRun !== true) {
+      await recordAnalyticsEvent(ctx.db, "export_created", { format: body.format });
+    }
     return c.json(result);
   });
 }

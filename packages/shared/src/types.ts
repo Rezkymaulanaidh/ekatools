@@ -8,6 +8,7 @@ export interface ProjectDto {
   modelDefault: string | null;
   budgetTokens: number;
   autoApprove: boolean;
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -148,10 +149,14 @@ export interface ExportResult {
   dryRun: boolean;
 }
 
+export type ProviderProtocol = "openai-compatible" | "anthropic";
+
 export interface ProviderInfo {
   id: string;
   label: string;
   custom: boolean;
+  protocol: ProviderProtocol;
+  overridden: boolean;
   envKey: string;
   keyRequired: boolean;
   baseUrl: string | null;

@@ -11,6 +11,7 @@ import {
   CHAT_MINIMIZED_STORAGE_KEY,
   CHAT_POSITION_STORAGE_KEY,
   type ChatStorage,
+  chatExportFilename,
   chatScopeKey,
   clampChatPanelPosition,
   formatChatToolTarget,
@@ -41,6 +42,7 @@ function session(overrides: Partial<ChatSessionDto> = {}): ChatSessionDto {
     id: "chs_test",
     projectId: "prj_test",
     title: "Chat",
+    archivedAt: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -108,6 +110,15 @@ function snapshot(overrides: Partial<ChatSnapshot> = {}): ChatSnapshot {
     ...overrides,
   };
 }
+
+describe("chatExportFilename", () => {
+  it("builds a safe filename from the session title or id", () => {
+    expect(chatExportFilename({ id: "chs_1", title: "Fix API / UI!" })).toBe(
+      "ekatools-chat-fix-api-ui.json",
+    );
+    expect(chatExportFilename({ id: "chs_1", title: "!!!" })).toBe("ekatools-chat-chs_1.json");
+  });
+});
 
 describe("chat panel position helpers", () => {
   const panel = { width: 320, height: 480 };

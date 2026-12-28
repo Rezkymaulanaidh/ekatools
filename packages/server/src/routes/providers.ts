@@ -1,5 +1,7 @@
 import {
   addCustomProvider,
+  type BuiltinProviderId,
+  clearBuiltinProviderOverride,
   getProviderSpec,
   getProviderSpecs,
   listProviderKeyStatus,
@@ -9,10 +11,12 @@ import {
   removeCustomProvider,
   removeProviderKey,
   resolveApiKey,
+  setBuiltinProviderOverride,
   setProviderKey,
   updateCustomProvider,
 } from "@ekatools/core";
 import {
+  builtinProviderOverrideSchema,
   customProviderInputSchema,
   EkaError,
   type ProviderInfo,
@@ -45,7 +49,7 @@ function buildProviderProbe(
     return { url: `${ollamaBase}/api/tags`, method: "GET", headers: {} };
   }
 
-  if (provider.id === "anthropic") {
+  if (provider.id === "anthropic" || provider.protocol === "anthropic") {
     return {
       url: `${base}/messages`,
       method: "POST",
@@ -88,6 +92,8 @@ function toProviderInfo(
     masked: status.masked,
     defaultModels: spec.defaultModels,
     custom: spec.custom === true,
+    protocol: spec.protocol ?? (spec.id === "anthropic" ? "anthropic" : "openai-compatible"),
+    overridden: spec.overridden === true,
     keyRequired: spec.keyRequired,
     baseUrl: spec.custom ? (spec.baseUrl ?? null) : (spec.defaultBaseUrl ?? null),
     validatePath: spec.validatePath,
@@ -155,6 +161,29 @@ export function registerProviderRoutes(app: Hono, ctx: RouteContext): void {
       removed: true,
       providers: listProviders(ctx, await resolveProjectRoot(c, ctx)),
     });
+  });
+
+  app.put("/api/providers/:id/config", async (c) => {
+    const id = c.req.param("id");
+    const body = await parseJsonBody(c, builtinProviderOverrideSchema);
+    setBuiltinProviderOverride(ctx.homeDir, id as BuiltinProviderId, body);
+    const providers = listProviders(ctx, await resolveProjectRoot(c, ctx));
+    const provider = providers.find((item) => item.id === id);
+    if (!provider) {
+      throw new EkaError("NOT_FOUND", `Unknown provider "${id}"`);
+    }
+    return c.json({ provider, providers });
+  });
+
+  app.delete("/api/providers/:id/config", async (c) => {
+    const id = c.req.param("id");
+    clearBuiltinProviderOverride(ctx.homeDir, id as BuiltinProviderId);
+    const providers = listProviders(ctx, await resolveProjectRoot(c, ctx));
+    const provider = providers.find((item) => item.id === id);
+    if (!provider) {
+      throw new EkaError("NOT_FOUND", `Unknown provider "${id}"`);
+    }
+    return c.json({ provider, providers });
   });
 
   app.put("/api/providers/:id/key", async (c) => {

@@ -2,10 +2,17 @@ import type { ProviderInfo } from "@ekatools/shared";
 import { type ReactNode, useState } from "react";
 import {
   useRemoveProviderKeyMutation,
+  useResetBuiltinProviderConfigMutation,
   useSetProviderKeyMutation,
   useTestProviderMutation,
+  useUpdateBuiltinProviderConfigMutation,
 } from "../../lib/queries";
-import { providerSourceLabel } from "../../lib/settings";
+import {
+  formatModelList,
+  parseCustomModels,
+  providerProtocolLabel,
+  providerSourceLabel,
+} from "../../lib/settings";
 import { ErrorBanner } from "../ErrorBanner";
 
 export interface ProviderCardProps {
@@ -18,12 +25,66 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
   const [key, setKey] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [editingConfig, setEditingConfig] = useState(false);
+  const [baseUrl, setBaseUrl] = useState(provider.baseUrl ?? "");
+  const [models, setModels] = useState(formatModelList(provider.defaultModels));
   const setKeyMutation = useSetProviderKeyMutation(projectId);
   const removeKeyMutation = useRemoveProviderKeyMutation(projectId);
   const testMutation = useTestProviderMutation(projectId);
+  const updateConfigMutation = useUpdateBuiltinProviderConfigMutation();
+  const resetConfigMutation = useResetBuiltinProviderConfigMutation();
 
-  const busy = setKeyMutation.isPending || removeKeyMutation.isPending || testMutation.isPending;
+  const busy =
+    setKeyMutation.isPending ||
+    removeKeyMutation.isPending ||
+    testMutation.isPending ||
+    updateConfigMutation.isPending ||
+    resetConfigMutation.isPending;
   const keyRequired = provider.keyRequired;
+
+  const startConfigEdit = () => {
+    setBaseUrl(provider.baseUrl ?? "");
+    setModels(formatModelList(provider.defaultModels));
+    setEditingConfig(true);
+    setError(null);
+    setMessage(null);
+  };
+
+  const saveConfig = async () => {
+    setError(null);
+    setMessage(null);
+    const trimmedUrl = baseUrl.trim();
+    const parsedModels = parseCustomModels(models);
+    if (!trimmedUrl || parsedModels.length === 0) {
+      setError(new Error("Enter a base URL and at least one default model."));
+      return;
+    }
+    try {
+      await updateConfigMutation.mutateAsync({
+        providerId: provider.id,
+        input: { baseUrl: trimmedUrl, defaultModels: parsedModels },
+      });
+      setEditingConfig(false);
+      setMessage("Provider defaults updated.");
+    } catch (caught) {
+      setError(caught);
+    }
+  };
+
+  const resetConfig = async () => {
+    if (!window.confirm(`Reset ${provider.label} to its built-in defaults?`)) return;
+    setError(null);
+    setMessage(null);
+    try {
+      await resetConfigMutation.mutateAsync(provider.id);
+      setBaseUrl(provider.baseUrl ?? "");
+      setModels(formatModelList(provider.defaultModels));
+      setEditingConfig(false);
+      setMessage("Provider defaults reset.");
+    } catch (caught) {
+      setError(caught);
+    }
+  };
 
   const saveKey = async () => {
     if (!key.trim()) return;
@@ -69,6 +130,8 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
             <h3 className="font-display text-lg text-ink">{provider.label}</h3>
             <span className="eka-chip">{provider.configured ? "configured" : "not set"}</span>
             {provider.custom ? <span className="eka-chip">custom</span> : null}
+            <span className="eka-chip">{providerProtocolLabel(provider.protocol)}</span>
+            {provider.overridden ? <span className="eka-chip">custom default</span> : null}
             {keyRequired ? null : <span className="eka-chip">key optional</span>}
           </div>
           <p className="mt-1 font-mono text-[11px] text-muted">{provider.id}</p>
@@ -96,6 +159,70 @@ export function ProviderCard({ provider, projectId, actions }: ProviderCardProps
           <dd className="break-all font-mono text-ink">{provider.baseUrl ?? "Provider default"}</dd>
         </div>
       </dl>
+
+      {!provider.custom ? (
+        <div className="mt-3">
+          {editingConfig ? (
+            <div className="space-y-3 rounded-sm border border-line bg-surface p-3">
+              <label className="block">
+                <span className="eka-kicker block pb-1">Base URL</span>
+                <input
+                  className="eka-input font-mono"
+                  value={baseUrl}
+                  onChange={(event) => setBaseUrl(event.target.value)}
+                />
+              </label>
+              <label className="block">
+                <span className="eka-kicker block pb-1">Default models</span>
+                <input
+                  className="eka-input font-mono"
+                  value={models}
+                  onChange={(event) => setModels(event.target.value)}
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="eka-button eka-button--primary"
+                  disabled={busy}
+                  onClick={() => void saveConfig()}
+                >
+                  Save defaults
+                </button>
+                <button
+                  type="button"
+                  className="eka-button eka-button--secondary"
+                  disabled={busy}
+                  onClick={() => setEditingConfig(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="eka-button eka-button--secondary"
+                disabled={busy}
+                onClick={startConfigEdit}
+              >
+                Edit endpoint
+              </button>
+              {provider.overridden ? (
+                <button
+                  type="button"
+                  className="eka-button eka-button--quiet"
+                  disabled={busy}
+                  onClick={() => void resetConfig()}
+                >
+                  Reset to default
+                </button>
+              ) : null}
+            </div>
+          )}
+        </div>
+      ) : null}
 
       {provider.source === "env" ? (
         <p className="mt-3 rounded-sm border border-status-warn-border bg-status-warn-bg px-2.5 py-2 text-xs text-status-warn-text">

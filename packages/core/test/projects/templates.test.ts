@@ -98,6 +98,9 @@ describe("initProject with templates", () => {
     ["hono-api", "hono", "src/index.ts"],
     ["vite-spa", "vite", "vite.config.ts"],
     ["astro-site", "astro", "astro.config.mjs"],
+    ["fullstack-vite-hono", "vite", "client/vite.config.ts"],
+    ["fullstack-next-sqlite", "next", "next.config.ts"],
+    ["bun-cli", "unknown", "src/index.ts"],
   ] as const)(
     "scaffolds %s before detection and seeds stack plus tasks",
     async (templateId, framework, scaffoldPath) => {

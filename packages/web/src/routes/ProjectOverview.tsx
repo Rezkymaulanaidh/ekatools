@@ -7,15 +7,27 @@ import { useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { getSessionToken } from "../lib/api";
 import {
+  archiveProjectConfirmationMessage,
+  backupRestoreConfirmationMessage,
+  formatBackupSize,
+} from "../lib/projects";
+import {
   createProjectPayload,
+  type ProjectBackupInfo,
   projectRemovalConfirmationMessage,
+  useArchivedProjects,
+  useArchiveProjectMutation,
   useArtifacts,
+  useCreateBackupMutation,
   useCreateProjectMutation,
   useExportMutation,
   useHealth,
   usePlanMutation,
+  useProjectBackups,
   useProjects,
   useRemoveProjectMutation,
+  useRestoreBackupMutation,
+  useRestoreProjectMutation,
 } from "../lib/queries";
 
 export interface ProjectOverviewProps {
@@ -33,14 +45,21 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
   const [detection, setDetection] = useState<DetectionReport | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [exported, setExported] = useState<string[]>([]);
+  const [restoreTarget, setRestoreTarget] = useState("");
 
   const selected =
     projects.data?.projects.find((project) => project.id === projectId) ??
     (projectId ? undefined : projects.data?.projects[0]);
+  const archivedProjects = useArchivedProjects();
+  const backups = useProjectBackups(selected?.id ?? null);
   const artifacts = useArtifacts(selected?.id);
   const plan = usePlanMutation(selected?.id ?? "");
   const createProject = useCreateProjectMutation();
   const removeProject = useRemoveProjectMutation();
+  const archiveProject = useArchiveProjectMutation();
+  const restoreProject = useRestoreProjectMutation();
+  const createBackup = useCreateBackupMutation();
+  const restoreBackup = useRestoreBackupMutation();
   const exportPlan = useExportMutation();
 
   const initialize = async () => {
@@ -91,6 +110,61 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
     try {
       await removeProject.mutateAsync(selected.id);
       onNavigate("/");
+    } catch {
+      // The mutation error is rendered through ErrorBanner.
+    }
+  };
+
+  const archiveSelected = async () => {
+    if (!selected) return;
+    if (!window.confirm(archiveProjectConfirmationMessage(selected.name))) return;
+    setNotice(null);
+    try {
+      await archiveProject.mutateAsync(selected.id);
+      setNotice(`Archived ${selected.name}. Restore it anytime from Archived projects.`);
+      onNavigate("/");
+    } catch {
+      // The mutation error is rendered through ErrorBanner.
+    }
+  };
+
+  const restoreArchived = async (project: NonNullable<typeof selected>) => {
+    setNotice(null);
+    try {
+      await restoreProject.mutateAsync(project.id);
+      setNotice(`Restored ${project.name} to the active project list.`);
+      onNavigate(`/p/${project.id}`);
+    } catch {
+      // The mutation error is rendered through ErrorBanner.
+    }
+  };
+
+  const createSelectedBackup = async () => {
+    if (!selected) return;
+    setNotice(null);
+    try {
+      const result = await createBackup.mutateAsync(selected.id);
+      setNotice(
+        `Created local backup ${result.backup.id} (${formatBackupSize(result.backup.sizeBytes)}).`,
+      );
+    } catch {
+      // The mutation error is rendered through ErrorBanner.
+    }
+  };
+
+  const restoreFromBackup = async (backup: ProjectBackupInfo) => {
+    const targetPath = restoreTarget.trim();
+    if (!window.confirm(backupRestoreConfirmationMessage(backup.projectName, targetPath))) {
+      return;
+    }
+    setNotice(null);
+    try {
+      const result = await restoreBackup.mutateAsync({
+        backupId: backup.id,
+        ...(targetPath.length > 0 ? { targetPath } : {}),
+      });
+      setNotice(`Restored ${result.project.name} to ${result.targetPath}.`);
+      onNavigate(`/p/${result.project.id}`);
     } catch {
       // The mutation error is rendered through ErrorBanner.
     }
@@ -147,6 +221,24 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
       {exportPlan.error ? <ErrorBanner error={exportPlan.error} title="Export failed" /> : null}
       {removeProject.error ? (
         <ErrorBanner error={removeProject.error} title="Could not remove project" />
+      ) : null}
+      {archiveProject.error ? (
+        <ErrorBanner error={archiveProject.error} title="Could not archive project" />
+      ) : null}
+      {restoreProject.error ? (
+        <ErrorBanner error={restoreProject.error} title="Could not restore project" />
+      ) : null}
+      {archivedProjects.error ? (
+        <ErrorBanner error={archivedProjects.error} title="Could not list archived projects" />
+      ) : null}
+      {backups.error ? (
+        <ErrorBanner error={backups.error} title="Could not list local backups" />
+      ) : null}
+      {createBackup.error ? (
+        <ErrorBanner error={createBackup.error} title="Could not create backup" />
+      ) : null}
+      {restoreBackup.error ? (
+        <ErrorBanner error={restoreBackup.error} title="Could not restore backup" />
       ) : null}
 
       {notice ? (
@@ -225,11 +317,27 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                   </button>
                   <button
                     type="button"
+                    disabled
+                    title="Custom UI is coming soon"
+                    className="eka-button eka-button-secondary"
+                  >
+                    Custom UI (soon)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void archiveSelected()}
+                    disabled={archiveProject.isPending}
+                    className="eka-button eka-button-secondary"
+                  >
+                    {archiveProject.isPending ? "Archiving…" : "Archive"}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void removeSelected()}
                     disabled={removeProject.isPending}
                     className="eka-button eka-button-secondary"
                   >
-                    {removeProject.isPending ? "Removing…" : "Remove from workspace"}
+                    {removeProject.isPending ? "Deleting…" : "Delete from workspace"}
                   </button>
                 </div>
               </div>
@@ -412,6 +520,113 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
           ) : null}
         </section>
       )}
+
+      <section className="eka-card space-y-3 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="eka-kicker">Backups &amp; recovery</p>
+            <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+              Local project backups
+            </h2>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+              Backups are <code>tar.gz</code> archives stored under <code>.ekatools/backups/</code>.
+              Secrets such as <code>.env.local</code>, <code>.git</code>, <code>node_modules</code>,
+              worktrees, previews, and exports are excluded. Restore only into a new or empty folder
+              inside this workspace.
+            </p>
+          </div>
+          {selected ? (
+            <button
+              type="button"
+              onClick={() => void createSelectedBackup()}
+              disabled={createBackup.isPending}
+              className="eka-button eka-button-primary"
+            >
+              {createBackup.isPending ? "Backing up…" : "Create backup"}
+            </button>
+          ) : null}
+        </div>
+        <label className="block">
+          <span className="eka-kicker">Restore target (optional, inside this workspace)</span>
+          <input
+            value={restoreTarget}
+            onChange={(event) => setRestoreTarget(event.target.value)}
+            placeholder="e.g. .ekatools/restored/invoice-app — leave blank for the original path"
+            className="mt-1 w-full rounded-sm border border-line bg-canvas px-3 py-2 font-mono text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eka-focus)]"
+          />
+          <span className="mt-1 block text-[11px] text-muted">
+            Leave blank to restore to the original project folder, which must be empty or new.
+            Otherwise pick a new empty folder inside the workspace root.
+          </span>
+        </label>
+        {backups.isLoading ? (
+          <p className="text-xs text-muted">Loading local backups…</p>
+        ) : (backups.data?.backups.length ?? 0) === 0 ? (
+          <p className="text-xs text-muted">No local backups yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {backups.data?.backups.map((backup) => (
+              <li
+                key={backup.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line bg-canvas px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">{backup.projectName}</p>
+                  <p className="break-all font-mono text-[10px] text-muted">
+                    {backup.id} · {formatBackupSize(backup.sizeBytes)} ·{" "}
+                    {new Date(backup.createdAt).toLocaleString()}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void restoreFromBackup(backup)}
+                  disabled={restoreBackup.isPending}
+                  className="eka-button eka-button-secondary"
+                >
+                  {restoreBackup.isPending ? "Restoring…" : "Restore backup"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {(archivedProjects.data?.projects.length ?? 0) > 0 ? (
+        <section className="eka-card space-y-3 p-5">
+          <div>
+            <p className="eka-kicker">Archived projects</p>
+            <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+              Hidden from the active list, data kept
+            </h2>
+          </div>
+          <ul className="space-y-2">
+            {archivedProjects.data?.projects.map((project) => (
+              <li
+                key={project.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line bg-canvas px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">{project.name}</p>
+                  <p className="break-all font-mono text-[10px] text-muted">
+                    {project.rootPath}
+                    {project.archivedAt
+                      ? ` · archived ${new Date(project.archivedAt).toLocaleString()}`
+                      : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void restoreArchived(project)}
+                  disabled={restoreProject.isPending}
+                  className="eka-button eka-button-secondary"
+                >
+                  {restoreProject.isPending ? "Restoring…" : "Restore"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="grid gap-3 sm:grid-cols-3">
         {[

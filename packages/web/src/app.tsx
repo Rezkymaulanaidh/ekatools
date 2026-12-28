@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Layout } from "./components/Layout";
+import { recordAnalyticsEvent } from "./lib/analytics";
 import { parseSettingsPath } from "./lib/settings";
 import { BoardView } from "./routes/BoardView";
 import { DeployView } from "./routes/DeployView";
@@ -67,12 +68,27 @@ function currentPath(): string {
 
 export function App() {
   const [path, setPath] = useState(currentPath);
+  const openedRef = useRef(false);
+  const lastPageRef = useRef<string | null>(null);
 
   useEffect(() => {
     const onPopState = () => setPath(currentPath());
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
+
+  useEffect(() => {
+    if (openedRef.current) return;
+    openedRef.current = true;
+    recordAnalyticsEvent("app_open");
+  }, []);
+
+  useEffect(() => {
+    if (lastPageRef.current === path) return;
+    lastPageRef.current = path;
+    const route = parseRoute(path);
+    recordAnalyticsEvent("page_view", { page: route.name });
+  }, [path]);
 
   const navigate = (nextPath: string) => {
     if (typeof window !== "undefined" && window.location.pathname !== nextPath) {

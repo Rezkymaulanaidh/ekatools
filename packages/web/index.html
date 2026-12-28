@@ -3,12 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <meta
       name="description"
       content="ekatools local-first AI build studio — plan, edit, and export your product blueprint."
     />
     <title>ekatools — Local-first AI build studio</title>
+    <script>
+      try {
+        const storedTheme = localStorage.getItem("eka_theme");
+        document.documentElement.dataset.theme = storedTheme === "dark" ? "dark" : "light";
+      } catch {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

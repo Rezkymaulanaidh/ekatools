@@ -124,4 +124,19 @@ describe("provider helpers", () => {
     expect(errors.envKey).toContain("uppercase");
     expect(errors.defaultModels).toContain("model");
   });
+
+  it("accepts both provider protocols and rejects unknown protocols", () => {
+    const form = {
+      id: "claude-proxy",
+      label: "Claude Proxy",
+      baseUrl: "https://claude.example.test/v1",
+      envKey: "CLAUDE_PROXY_API_KEY",
+      defaultModels: "claude-custom",
+    };
+    expect(validateCustomProviderForm({ ...form, protocol: "anthropic" })).toEqual({});
+    expect(validateCustomProviderForm({ ...form, protocol: "openai-compatible" })).toEqual({});
+    expect(
+      validateCustomProviderForm({ ...form, protocol: "grpc" as never }).protocol,
+    ).toBeDefined();
+  });
 });

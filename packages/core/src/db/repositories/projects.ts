@@ -12,11 +12,14 @@ export interface ProjectRow {
   modelDefault: string | null;
   budgetTokens: number;
   autoApprove: boolean;
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export type NewProjectRow = Omit<ProjectRow, "createdAt" | "updatedAt">;
+export type NewProjectRow = Omit<ProjectRow, "createdAt" | "updatedAt" | "archivedAt"> & {
+  archivedAt?: string | null;
+};
 
 interface ProjectDbRow {
   id: string;
@@ -28,6 +31,7 @@ interface ProjectDbRow {
   modelDefault: string | null;
   budgetTokens: number;
   autoApprove: number;
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -43,6 +47,7 @@ function toProjectRow(row: ProjectDbRow): ProjectRow {
     modelDefault: row.modelDefault,
     budgetTokens: Number(row.budgetTokens),
     autoApprove: Boolean(row.autoApprove),
+    archivedAt: row.archivedAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -67,6 +72,7 @@ export async function insertProject(db: Kysely<Database>, row: NewProjectRow): P
         modelDefault: row.modelDefault,
         budgetTokens: row.budgetTokens,
         autoApprove: row.autoApprove ? 1 : 0,
+        archivedAt: row.archivedAt ?? null,
         createdAt: now,
         updatedAt: now,
       })
@@ -80,7 +86,7 @@ export async function insertProject(db: Kysely<Database>, row: NewProjectRow): P
     }
     throw error;
   }
-  return { ...row, createdAt: now, updatedAt: now };
+  return { ...row, archivedAt: row.archivedAt ?? null, createdAt: now, updatedAt: now };
 }
 
 export async function getProjectById(
@@ -103,14 +109,52 @@ export async function getProjectByRootPath(
   return row ? toProjectRow(row) : undefined;
 }
 
-export async function listProjects(db: Kysely<Database>): Promise<ProjectRow[]> {
+export async function listProjects(
+  db: Kysely<Database>,
+  opts: { includeArchived?: boolean } = {},
+): Promise<ProjectRow[]> {
+  let query = db.selectFrom("projects").selectAll();
+  if (opts.includeArchived !== true) query = query.where("archivedAt", "is", null);
+  const rows = await query.orderBy("createdAt", "asc").orderBy("id", "asc").execute();
+  return rows.map(toProjectRow);
+}
+
+export async function listArchivedProjects(db: Kysely<Database>): Promise<ProjectRow[]> {
   const rows = await db
     .selectFrom("projects")
     .selectAll()
+    .where("archivedAt", "is not", null)
     .orderBy("createdAt", "asc")
     .orderBy("id", "asc")
     .execute();
   return rows.map(toProjectRow);
+}
+
+export async function archiveProject(
+  db: Kysely<Database>,
+  id: string,
+): Promise<ProjectRow | undefined> {
+  const now = new Date().toISOString();
+  const result = await db
+    .updateTable("projects")
+    .set({ archivedAt: now, updatedAt: now })
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (Number(result.numUpdatedRows) === 0) return undefined;
+  return getProjectById(db, id);
+}
+
+export async function restoreProject(
+  db: Kysely<Database>,
+  id: string,
+): Promise<ProjectRow | undefined> {
+  const result = await db
+    .updateTable("projects")
+    .set({ archivedAt: null, updatedAt: new Date().toISOString() })
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (Number(result.numUpdatedRows) === 0) return undefined;
+  return getProjectById(db, id);
 }
 
 export type UpdateProjectPatch = Partial<

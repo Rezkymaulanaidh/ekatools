@@ -28,6 +28,9 @@ afterEach(() => {
   }
 });
 
+const LATEST_VERSION = migrations[migrations.length - 1]?.version ?? 0;
+const ALL_VERSIONS = migrations.map((migration) => migration.version);
+
 const TABLE_NAMES = [
   "projects",
   "artifacts",
@@ -50,6 +53,7 @@ const TABLE_NAMES = [
   "chat_messages",
   "chat_tool_calls",
   "continuous_state",
+  "analytics_events",
 ];
 
 describe("runMigrations", () => {
@@ -57,13 +61,13 @@ describe("runMigrations", () => {
     const handle = open(freshDbPath());
 
     const first = runMigrations(handle.raw);
-    expect(first.applied).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(first.currentVersion).toBe(6);
+    expect(first.applied).toEqual(ALL_VERSIONS);
+    expect(first.currentVersion).toBe(LATEST_VERSION);
 
     const versionRow = handle.raw
       .query("SELECT value FROM settings WHERE key = 'schema_version'")
       .get() as { value: string } | null;
-    expect(versionRow?.value).toBe("6");
+    expect(versionRow?.value).toBe(String(LATEST_VERSION));
 
     const rows = handle.raw
       .query("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -75,10 +79,10 @@ describe("runMigrations", () => {
 
     const second = runMigrations(handle.raw);
     expect(second.applied).toEqual([]);
-    expect(second.currentVersion).toBe(6);
+    expect(second.currentVersion).toBe(LATEST_VERSION);
   });
 
-  it("migrates schema 5 runs to schema 6 queue metadata and continuous state", () => {
+  it("migrates schema 5 runs to latest keeping queue metadata and continuous state", () => {
     const handle = open(freshDbPath());
     const first = runMigrations(
       handle.raw,
@@ -95,8 +99,8 @@ describe("runMigrations", () => {
     `);
 
     const second = runMigrations(handle.raw);
-    expect(second.applied).toEqual([6]);
-    expect(second.currentVersion).toBe(6);
+    expect(second.applied).toEqual(ALL_VERSIONS.filter((version) => version > 5));
+    expect(second.currentVersion).toBe(LATEST_VERSION);
     expect(migrations.find((migration) => migration.version === 6)?.name).toBe(
       "runs_queue_and_continuous_state",
     );
@@ -143,7 +147,7 @@ describe("runMigrations", () => {
     const versionRow = handle.raw
       .query("SELECT value FROM settings WHERE key = 'schema_version'")
       .get() as { value: string } | null;
-    expect(versionRow?.value).toBe("6");
+    expect(versionRow?.value).toBe(String(LATEST_VERSION));
     const okTable = handle.raw
       .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ok'")
       .get();

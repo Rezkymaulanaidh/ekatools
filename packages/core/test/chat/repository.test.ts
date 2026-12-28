@@ -3,15 +3,21 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createDb, type DbHandle } from "../../src/db/client";
 import { runMigrations } from "../../src/db/migrations";
 import {
+  archiveChatSession,
   createChatMessage,
   createChatSession,
   createChatToolCall,
+  deleteChatMessage,
+  deleteChatSession,
+  exportChatSession,
   getChatSession,
   getChatToolCall,
+  importChatSession,
   listChatMessages,
   listChatSessions,
   listChatToolCalls,
   recoverInterruptedChatState,
+  restoreChatSession,
   updateChatMessage,
   updateChatToolCall,
 } from "../../src/db/repositories/chat";
@@ -248,5 +254,81 @@ describe("chat repository", () => {
     });
     expect(calls.find((c) => c.id === running.id)?.status).toBe("cancelled");
     expect(calls.find((c) => c.id === succeeded.id)?.status).toBe("succeeded");
+  });
+
+  it("archives, restores, exports, imports, and deletes chat sessions and messages", async () => {
+    const handle = openFresh();
+    const session = await createChatSession(handle.db, {
+      projectId: null,
+      title: "Exportable",
+      now: "2026-01-01T00:00:00.000Z",
+    });
+    const user = await createChatMessage(handle.db, {
+      sessionId: session.id,
+      role: "user",
+      content: "hello",
+      now: "2026-01-01T00:00:01.000Z",
+    });
+    const assistant = await createChatMessage(handle.db, {
+      sessionId: session.id,
+      role: "assistant",
+      content: "hi",
+      status: "complete",
+      usage: { inputTokens: 4, outputTokens: 2 },
+      now: "2026-01-01T00:00:02.000Z",
+    });
+    const toolCall = await createChatToolCall(handle.db, {
+      sessionId: session.id,
+      messageId: assistant.id,
+      toolName: "read_file",
+      input: { path: "README.md" },
+      scope: "inside_project",
+      now: "2026-01-01T00:00:02.000Z",
+    });
+    await updateChatToolCall(handle.db, toolCall.id, {
+      decision: "approved",
+      status: "succeeded",
+      resultText: "contents",
+    });
+
+    expect(
+      await archiveChatSession(handle.db, session.id, "2026-01-01T00:01:00.000Z"),
+    ).toMatchObject({
+      archivedAt: "2026-01-01T00:01:00.000Z",
+    });
+    expect(await listChatSessions(handle.db, null)).toEqual([]);
+    expect((await listChatSessions(handle.db, null, { archived: true })).map((s) => s.id)).toEqual([
+      session.id,
+    ]);
+    expect(
+      await restoreChatSession(handle.db, session.id, "2026-01-01T00:02:00.000Z"),
+    ).toMatchObject({
+      archivedAt: null,
+    });
+
+    const bundle = await exportChatSession(handle.db, session.id);
+    expect(bundle?.messages.map((m) => m.content)).toEqual(["hello", "hi"]);
+    expect(bundle?.toolCalls[0]?.resultText).toBe("contents");
+    if (!bundle) throw new Error("expected export bundle");
+    const imported = await importChatSession(handle.db, bundle, {
+      projectId: null,
+      now: "2026-01-02T00:00:00.000Z",
+    });
+    expect(imported.id).not.toBe(session.id);
+    expect(imported.title).toBe("Exportable");
+    const importedMessages = await listChatMessages(handle.db, imported.id);
+    expect(importedMessages).toHaveLength(2);
+    expect(importedMessages[1]?.usage).toEqual({ inputTokens: 4, outputTokens: 2 });
+    const importedCalls = await listChatToolCalls(handle.db, imported.id);
+    expect(importedCalls).toHaveLength(1);
+    expect(importedCalls[0]?.messageId).toBe(importedMessages[1]?.id);
+
+    expect(await deleteChatMessage(handle.db, session.id, assistant.id)).toBe(true);
+    expect(await deleteChatMessage(handle.db, session.id, assistant.id)).toBe(false);
+    expect((await listChatMessages(handle.db, session.id)).map((m) => m.id)).toEqual([user.id]);
+    expect(await listChatToolCalls(handle.db, session.id)).toEqual([]);
+    expect(await deleteChatSession(handle.db, session.id)).toBe(true);
+    expect(await getChatSession(handle.db, session.id)).toBeUndefined();
+    expect(await deleteChatSession(handle.db, session.id)).toBe(false);
   });
 });

@@ -56,6 +56,7 @@ async function seedProjectState(
     modelDefault: project.modelDefault,
     budgetTokens: project.budgetTokens,
     autoApprove: project.autoApprove,
+    archivedAt: project.archivedAt,
   });
   if (idea !== undefined) {
     await setSetting(db, ideaKey, idea);
@@ -108,6 +109,7 @@ export async function registerWorkspaceProject(
     modelDefault: null,
     budgetTokens: DEFAULT_BUDGET_TOKENS,
     autoApprove: false,
+    archivedAt: null,
     createdAt: now,
     updatedAt: now,
   };

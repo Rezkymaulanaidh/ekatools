@@ -16,6 +16,7 @@ import { originMiddleware } from "./middleware/cors";
 import { handleError, handleNotFound, requestIdMiddleware } from "./middleware/errors";
 import { createProxyHandler, type PreviewLookup } from "./preview/proxy";
 import { registerAdapterRoutes } from "./routes/adapters";
+import { registerAnalyticsRoutes } from "./routes/analytics";
 import { registerArtifactRoutes } from "./routes/artifacts";
 import { registerChatRoutes } from "./routes/chat";
 import { registerConfigRoutes } from "./routes/config";
@@ -148,6 +149,7 @@ export function createApp(opts: AppOptions): AppHandle {
   const chatRegistry = new ChatRegistry(ctx);
   registerChatRoutes(app, ctx, chatRegistry);
   registerConfigRoutes(app, ctx, scheduler);
+  registerAnalyticsRoutes(app, ctx);
   registerProviderRoutes(app, ctx);
   registerExportRoutes(app, ctx);
   registerGraphRoutes(app, ctx);

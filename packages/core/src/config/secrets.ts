@@ -5,7 +5,6 @@ import {
   BUILTIN_PROVIDER_IDS,
   getProviderSpec,
   getProviderSpecs,
-  PROVIDER_SPECS,
   type ProviderSpec,
 } from "./custom-providers";
 import { readEnvFile, writeEnvVars } from "./env-file";
@@ -13,16 +12,21 @@ import { readEnvFile, writeEnvVars } from "./env-file";
 export {
   addCustomProvider,
   BUILTIN_PROVIDER_IDS,
+  type BuiltinProviderOverride,
+  type BuiltinProviderOverrideInput,
   type CustomProviderInput,
   type CustomProviderSpec,
+  clearBuiltinProviderOverride,
   customProvidersPath,
   getProviderSpec,
   getProviderSpecs,
   PROVIDER_SPECS,
+  type ProviderProtocol,
   type ProviderSpec,
   providerSpecsFor,
   readCustomProviders,
   removeCustomProvider,
+  setBuiltinProviderOverride,
   updateCustomProvider,
   writeCustomProviders,
 } from "./custom-providers";

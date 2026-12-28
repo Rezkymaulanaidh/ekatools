@@ -123,6 +123,10 @@ export const updateConfigRequestSchema = z.strictObject({
   sandbox: sandboxConfigPatchSchema.optional(),
 });
 
+export const restoreProjectBackupRequestSchema = z.strictObject({
+  targetPath: nonEmptyString.optional(),
+});
+
 export const patchProjectRequestSchema = z.strictObject({
   name: nonEmptyString.optional(),
   baseBranch: nonEmptyString.optional(),
@@ -318,6 +322,8 @@ export type PreviewStatus = z.infer<typeof previewStatusSchema>;
 export type PreviewDto = z.infer<typeof previewDtoSchema>;
 export type ListPreviewsQuery = z.infer<typeof listPreviewsQuerySchema>;
 
+export const providerProtocolSchema = z.enum(["openai-compatible", "anthropic"]);
+
 export const customProviderInputSchema = z.strictObject({
   id: z
     .string()
@@ -331,6 +337,12 @@ export const customProviderInputSchema = z.strictObject({
     .regex(/^[A-Z][A-Z0-9_]*$/, "Use uppercase letters, numbers, or underscores"),
   keyRequired: z.boolean(),
   defaultModels: z.array(nonEmptyString).min(1).max(20),
+  protocol: providerProtocolSchema.optional(),
+});
+
+export const builtinProviderOverrideSchema = z.strictObject({
+  baseUrl: z.string().trim().url().optional(),
+  defaultModels: z.array(nonEmptyString).min(1).max(20).optional(),
 });
 
 export const setProviderKeyRequestSchema = z.strictObject({
@@ -338,6 +350,7 @@ export const setProviderKeyRequestSchema = z.strictObject({
 });
 
 export type CustomProviderInput = z.infer<typeof customProviderInputSchema>;
+export type BuiltinProviderOverrideRequest = z.infer<typeof builtinProviderOverrideSchema>;
 export type SetProviderKeyRequest = z.infer<typeof setProviderKeyRequestSchema>;
 
 export type DeployProvider = z.infer<typeof deployProviderSchema>;

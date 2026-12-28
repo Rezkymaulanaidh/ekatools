@@ -70,7 +70,7 @@ function baseUrlFor(
   const envValue = spec.baseUrlEnv ? env[spec.baseUrlEnv] : undefined;
   if (envValue !== undefined && envValue.trim().length > 0) return envValue.trim();
   if (override) return override;
-  if (spec.custom || spec.id === "ollama") return spec.defaultBaseUrl;
+  if (spec.defaultBaseUrl) return spec.defaultBaseUrl;
   return undefined;
 }
 
@@ -91,6 +91,9 @@ function buildModel(
     return createGoogleGenerativeAI({ apiKey: apiKey ?? "", baseURL: baseUrl, fetch: fetchImpl })(
       modelId,
     );
+  }
+  if (spec.custom && spec.protocol === "anthropic") {
+    return createAnthropic({ apiKey: apiKey ?? "", baseURL: baseUrl, fetch: fetchImpl })(modelId);
   }
 
   let compatibleBaseUrl = (baseUrl ?? spec.defaultBaseUrl ?? "").replace(/\/+$/, "");

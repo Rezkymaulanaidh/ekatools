@@ -48,8 +48,21 @@ export interface ChatSessionDto {
   id: string;
   projectId: string | null;
   title: string;
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ChatSessionExportBundle {
+  schemaVersion: 1;
+  exportedAt: string;
+  session: {
+    title: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  messages: ChatMessageDto[];
+  toolCalls: ChatToolCallDto[];
 }
 
 export interface ChatMessageDto {

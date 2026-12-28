@@ -3,8 +3,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
 import { captureTokenFromLocation } from "./lib/api";
+import { applyTheme, getStoredTheme } from "./lib/theme";
 import "./styles/index.css";
 
+applyTheme(getStoredTheme());
 captureTokenFromLocation();
 
 const queryClient = new QueryClient({
