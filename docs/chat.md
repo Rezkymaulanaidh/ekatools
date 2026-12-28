@@ -1,16 +1,20 @@
 # Web AI agent chat
 
-The studio includes a floating AI agent chat available from the web UI. It is
-web-only: there is no `eka chat` CLI command.
+The studio includes a floating, enlarged, and fullscreen AI agent chat available
+from the web UI. It is web-only: there is no `eka chat` CLI command.
 
 ## Opening and arranging the panel
 
-Click **AI agent chat** in the bottom-right corner to open the panel. Drag the
-header to move it, use the header keyboard controls (Arrow keys; Shift for a
-larger step) to nudge it, and use the reset-position control to return it to the
-corner. The panel position and minimized state are stored in browser-local
-storage. Minimizing collapses the panel to its header; the launcher stays
-visible. On narrow screens the panel uses an inset bottom sheet. Fetches and
+Click **AI agent chat** in the bottom-right corner to open the panel; the
+launcher hides while the panel is open and returns when it closes. Drag the
+floating header to move it, use the header keyboard controls (Arrow keys; Shift
+for a larger step) to nudge it, and use the reset-position control to return it
+to the corner. Use the header controls to enlarge the panel to a centered
+reading size, switch to fullscreen, or minimize it to the header (floating
+mode). Fullscreen locks page scrolling and `Esc` (or the exit-fullscreen control)
+returns to the previous panel mode; minimize, drag, and keyboard movement apply
+in floating mode. The panel position and minimized state are stored in browser-local
+storage. On narrow screens the panel uses an inset bottom sheet. Fetches and
 event streams are aborted and cleared when you switch projects or close the
 panel, so conversations never mix between projects.
 

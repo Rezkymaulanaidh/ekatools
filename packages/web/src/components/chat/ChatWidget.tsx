@@ -1653,7 +1653,10 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
 
                   if (message.role === "user") {
                     return (
-                      <div key={message.id} className="flex flex-col items-end gap-1">
+                      <div
+                        key={message.id}
+                        className="group relative flex flex-col items-end gap-1"
+                      >
                         <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-ink px-3 py-2 text-sm leading-relaxed text-canvas">
                           {message.content}
                         </div>
@@ -1661,7 +1664,11 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                           type="button"
                           disabled={activeTurn !== null || sending || creating || mutating}
                           onClick={() => void handleDeleteMessage(message.id)}
-                          className="eka-button eka-button-quiet px-2 py-0.5 text-[11px]"
+                          className={`eka-button eka-button-quiet px-2 py-0.5 text-[11px] transition-opacity sm:absolute sm:-bottom-7 sm:right-0 sm:z-10 sm:bg-surface ${
+                            pendingDeleteMessageId === message.id
+                              ? "opacity-100"
+                              : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                          }`}
                         >
                           {pendingDeleteMessageId === message.id
                             ? "Confirm delete"
@@ -1687,13 +1694,17 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                         : "border-line bg-canvas text-ink";
 
                   return (
-                    <article key={message.id} className="space-y-2">
-                      <div className="flex justify-end">
+                    <article key={message.id} className="group relative space-y-2">
+                      <div className="flex justify-end sm:absolute sm:-top-7 sm:right-0 sm:z-10">
                         <button
                           type="button"
                           disabled={activeTurn !== null || sending || creating || mutating}
                           onClick={() => void handleDeleteMessage(message.id)}
-                          className="eka-button eka-button-quiet px-2 py-0.5 text-[11px]"
+                          className={`eka-button eka-button-quiet px-2 py-0.5 text-[11px] transition-opacity sm:bg-surface ${
+                            pendingDeleteMessageId === message.id
+                              ? "opacity-100"
+                              : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                          }`}
                         >
                           {pendingDeleteMessageId === message.id
                             ? "Confirm delete"

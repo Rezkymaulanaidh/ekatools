@@ -5,6 +5,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Bun](https://img.shields.io/badge/Bun-1.5.0-black?logo=bun&logoColor=white)](https://bun.sh)
 
+[**Screenshots**](#screenshots) · [**Quickstart**](#quickstart) · [**Install**](#install) · [**What it does**](#what-it-does) · [**Documentation**](#documentation)
+
 **Local-first, BYOK AI build studio and CLI.** ekatools turns an idea into a
 versioned plan (PRD, stack decision, task graph), executes each task with an
 agent in an isolated git worktree, and walks you through diff review, live
@@ -18,22 +20,23 @@ own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.4.2` beta (prerelease): built-in agent
-and external adapters, per-hunk approval, optional GitHub pull requests,
-loopback-only studio UI, previews, opt-in desktop notifications, deploys to
-Vercel, Netlify, and Cloudflare Pages with provider API rollback, a floating web
-AI agent chat with session archive/export/import and message deletion,
-versioned project templates, a multi-project workspace with project switching,
-archive/restore, safe workspace removal, and local tar.gz backup/recovery,
-**continuous mode** (durable server-side queue, pause/resume/stop, restart
-recovery, and guarded opt-in auto-approval), an opt-in **Docker sandbox** for
-task commands and external adapters, custom OpenAI-compatible and
+The full loop is implemented in the `0.4.3` beta (prerelease). The 0.4.3 studio
+refresh brings a responsive workspace shell, calmer visual hierarchy, and
+floating, enlarged, and fullscreen AI agent chat panels. It is built on the
+`0.4.2` beta line with built-in agent and external adapters, per-hunk approval,
+optional GitHub pull requests, loopback-only studio UI, previews, opt-in desktop
+notifications, deploys to Vercel, Netlify, and Cloudflare Pages with provider API
+rollback, a web AI agent chat with session archive/export/import and message
+deletion, versioned project templates, a multi-project workspace with project
+switching, archive/restore, safe workspace removal, and local tar.gz
+backup/recovery, **continuous mode** (durable server-side queue, pause/resume/stop,
+restart recovery, and guarded opt-in auto-approval), an opt-in **Docker sandbox**
+for task commands and external adapters, custom OpenAI-compatible and
 Anthropic-protocol providers with editable built-in endpoints, Light/Dark theme,
 and local-only analytics with local JSON/CSV export. See
 [docs/continuous.md](docs/continuous.md) and [docs/sandbox.md](docs/sandbox.md).
-`0.4.2` builds on the `0.4.1` security hardening release for agent policy, path
-boundaries, secret redaction, preview proxy isolation, and preview
-authorization.
+It preserves the `0.4.1` security hardening for agent policy, path boundaries,
+secret redaction, preview proxy isolation, and preview authorization.
 
 ## Why ekatools
 
@@ -50,6 +53,55 @@ authorization.
 
 > Why the name **ekatools**? Read [docs/name.md](docs/name.md).
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/studio-overview.png" alt="ekatools studio overview showing the active Fieldnotes project" width="100%" />
+</p>
+<p align="center"><em>Studio overview — active project, plan export, local backups, and runtime status at a glance.</em></p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/studio-plan.png" alt="Plan view with PRD, stack decision, and task graph" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-board.png" alt="Task board with blocked, ready, in-progress, and done columns" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Plan</strong> — versioned PRD, stack decision, and task graph</td>
+    <td align="center"><strong>Board</strong> — dependency-aware work in flight</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/studio-insights.png" alt="Insights progress view with task completion and status bars" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-settings.png" alt="Settings control panel with setup steps and provider configuration" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Insights</strong> — progress, task graph, and module map</td>
+    <td align="center"><strong>Settings</strong> — providers, policies, budgets, and deploy targets</td>
+  </tr>
+</table>
+
+### AI agent chat
+
+The in-studio AI agent opens as a floating panel, enlarges into a centered reading
+panel, or takes over the full viewport for long conversations. Close or minimize
+from the header; `Esc` exits fullscreen back to the previous panel mode.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/studio-chat-large.png" alt="Enlarged AI agent chat panel with conversation history and tool calls" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-chat-fullscreen.png" alt="Fullscreen AI agent chat with wide conversation layout" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Enlarged panel</strong> — focused reading without leaving the project</td>
+    <td align="center"><strong>Fullscreen</strong> — full-width conversation for longer sessions</td>
+  </tr>
+</table>
+
+### CLI
+
+<p align="center">
+  <img src="docs/screenshots/studio-cli.png" alt="ekatools CLI help and GitHub repository" width="720" />
+</p>
+
 ## Web control panel
 
 Run `eka open` and open the studio, then choose **Settings** (or open
@@ -64,9 +116,9 @@ Run `eka open` and open the studio, then choose **Settings** (or open
   lists, preview command/port, deploy target, opt-in desktop notifications, and
   the **Continuous and sandbox** section (auto-approve, Docker mode/image/network,
   environment allowlist).
-- Chat with an AI agent in the floating panel (streaming text/activity, explicit
-  per-tool-call approval, project or workspace history, cancellation and restart
-  recovery) — see [docs/chat.md](docs/chat.md).
+- Chat with an AI agent in a floating, enlarged, or fullscreen panel (streaming
+  text/activity, explicit per-tool-call approval, project or workspace history,
+  cancellation and restart recovery) — see [docs/chat.md](docs/chat.md).
 - Switch between registered projects from the header, create projects from
   versioned templates or presets (`next-saas`, `hono-api`, `vite-spa`,
   `astro-site`, `fullstack-vite-hono`, `fullstack-next-sqlite`, `bun-cli`),
@@ -80,30 +132,6 @@ Every change is written to disk immediately (text fields debounce for half a
 second): project settings go to `.ekatools/project.json`, provider keys go to
 `.ekatools/.env.local` (mode 0600), and deploy env vars stay encrypted in
 SQLite. Keys are only shown masked in responses and the UI.
-
-## Screenshots
-
-### Studio Overview
-
-<p align="center">
-  <img src="docs/photo-example/screencapture-127-0-0-1-4321-2026-12-24-10_27_18.png" alt="ekatools Studio Overview" width="800" />
-</p>
-
-### CLI
-
-<p align="center">
-  <img src="docs/photo-example/Screenshot_2026-12-24_10-38-30.png" alt="ekatools CLI help and GitHub repo" width="800" />
-</p>
-
-### Settings / Control Panel
-
-<details>
-  <summary><strong>View Settings / Control Panel (long screenshot)</strong></summary>
-  <br />
-  <p align="center">
-    <img src="docs/photo-example/screencapture-127-0-0-1-4321-settings-2026-12-24-10_27_04.png" alt="Settings and Control Panel" width="460" />
-  </p>
-</details>
 
 ## Requirements
 
@@ -251,7 +279,7 @@ See [docs/quickstart.md](docs/quickstart.md) for a step-by-step walkthrough.
 | Preview | Per-task dev servers on a free port, proxied through the studio with HTTP and WebSocket support. |
 | Deploy | Vercel, Netlify, and Cloudflare Pages with preflight checks, encrypted env vars, streamed logs, history, and provider API rollback. |
 | Notifications | Opt-in, best-effort desktop notifications when a run finishes awaiting review, fails, or is cancelled. |
-| Chat | Floating web AI agent chat with project/workspace history, streaming text and honest thinking/activity, six tools with explicit per-call approval, policy hard-deny floor, cancellation, recovery, and secret redaction; not a sandbox. |
+| Chat | Floating, enlarged, and fullscreen web AI agent chat with project/workspace history, streaming text and honest thinking/activity, six tools with explicit per-call approval, policy hard-deny floor, cancellation, recovery, and secret redaction; not a sandbox. |
 | Templates and workspace | Seven versioned project templates seeded with stack/tasks presets; multi-project workspace registry, header switcher, CLI `eka projects`, archive/restore, safe removal that keeps files, and local `tar.gz` backup/recovery. |
 | Local analytics and theme | Optional local-only SQLite analytics with dashboard and JSON/CSV export (no network telemetry), plus a persisted Light/Dark theme toggle. |
 | Studio | Local web UI on `127.0.0.1` with a Bearer-token + CSRF protected API and SSE event streams. |
@@ -385,7 +413,7 @@ in [plan.md](plan.md).
 | [CLI reference](docs/cli.md) | Every `eka` command and flag |
 | [API reference](docs/api.md) | HTTP API, auth, error codes, SSE events |
 | [Agents](docs/agents.md) | Built-in loop and external adapters |
-| [Web AI agent chat](docs/chat.md) | Floating chat panel, tools, approval, limits, and security |
+| [Web AI agent chat](docs/chat.md) | Floating, enlarged, and fullscreen chat panel, tools, approval, limits, and security |
 | [Continuous mode](docs/continuous.md) | Durable queue, scheduler, pause/resume/stop, recovery, guarded auto-approval |
 | [Docker sandbox](docs/sandbox.md) | Opt-in container isolation, config, requirements, cleanup, limitations |
 | [Deploy](docs/deploy.md) | Providers, env vars, rollback |
