@@ -16,8 +16,8 @@ https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.2 by release
 workflow run `52225013363` (9 assets; tag `v0.4.2` points to `57b2d87`).
 Release notes were updated with full Added/Changed/Fixed notes. Manual browser,
 live-provider, and real-Docker checks were deferred at the user's request; a
-fresh on-demand AI Scan remains **PENDING** because the AI Scan UI/API has no
-trigger endpoint.
+fresh on-demand AI Scan remains **PENDING** because the GitHub AI Scan quota
+was reached; retry from the Security UI after the monthly limit resets.
 
 ## 0.4.2 (prerelease) — automated gates
 
@@ -38,7 +38,7 @@ trigger endpoint.
 | Local-only analytics | `bun --bun vitest run packages/core/test/analytics packages/server/test/analytics.test.ts packages/shared/test/analytics.test.ts packages/web/test/analytics.test.ts` (included in full run) | PASS at test level: default-on setting, kill switch, whitelisted schemas, bounded payloads, overview aggregates, local JSON/CSV export with attachment headers, clear events, migration v9, dashboard helpers |
 | Templates, theme, and migrations | `bun --bun vitest run packages/shared/test/templates.test.ts packages/core/test/projects/templates.test.ts packages/web/test/theme.test.ts packages/core/test/db` (included in full run) | PASS at test level: 7 template ids including 3 new scaffolds/stack/tasks/detection with no paid-service keywords; theme persistence/toggle/SSR-safe application; v1/v5→v9 migrations and rollback |
 | Release binaries | `.github/workflows/release.yml` (tag push `v0.4.2`) | PASS (2026-12-28, 0.4.2 prerelease): `v0.4.2` prerelease published by run `52225013363` with 9 assets; verify and all four platform build jobs succeeded; tag `v0.4.2` at `57b2d87`; https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.2 |
-| AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING**: manual UI trigger only |
+| AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING**: GitHub AI Scan monthly quota reached; retry manually from the Security UI next month |
 
 ## 0.4.2 (prerelease) — manual and live-provider checks
 
