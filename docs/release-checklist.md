@@ -1,9 +1,39 @@
-# Release checklist (0.4.2, 0.4.1, 0.4.0, and 0.3.1 prerelease history)
+# Release checklist (0.4.3, 0.4.2, 0.4.1, 0.4.0, and 0.3.1 prerelease history)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
+
+**Status (2026-12-28 UTC):** `0.4.3` is a UI improvements prerelease focused
+on the refreshed web studio, enlarged and fullscreen AI chat panels, and
+deterministic same-millisecond chat/tool-call ordering. It was published as a
+**prerelease** on 2026-12-28 at
+https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.3 by release
+workflow run `52305634058` (9 assets; tag `v0.4.3` points to `efc4af4`). Release
+notes contain the full Added/Changed/Fixed notes. Manual browser, live-provider,
+and real-Docker checks remain deferred to `v1.0`; a fresh on-demand AI Scan
+remains **PENDING** while the GitHub AI Scan monthly quota is reached.
+
+## 0.4.3 (prerelease) — automated gates
+
+| Check | Evidence | Status |
+|---|---|---|
+| Verify job | `.github/workflows/release.yml` run `52305634058` | PASS (2026-12-28, 0.4.3): tag matches `package.json`; `bun run lint`, `bun run typecheck`, full test suite, `bun run test:e2e`, and `bun scripts/verify-docs.ts` all passed |
+| Build (web + all platform binaries) | `.github/workflows/release.yml` run `52305634058` | PASS (2026-12-28, 0.4.3): web build, Linux x64/arm64 and macOS arm64/x64 builds, Linux x64 binary smoke test, and checksum generation passed |
+| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2026-12-28): all `0.4.3` |
+| Release binaries | `.github/workflows/release.yml` (tag push `v0.4.3`) | PASS (2026-12-28, 0.4.3 prerelease): `v0.4.3` prerelease published by run `52305634058` with 9 assets; tag `v0.4.3` at `efc4af4`; https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.3 |
+| Embedded web UI | Linux x64 binary smoke step in run `52305634058` | PASS (2026-12-28, 0.4.3): standalone binary starts, serves the embedded web studio, and responds on the smoke-test route |
+| Installer script | `scripts/install.test.ts` included in the full test suite | PASS at test level; live install of 0.4.3 **PENDING** (manual smoke deferred to `v1.0`) |
+| AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING**: GitHub AI Scan monthly quota reached; retry manually from the Security UI next month |
+
+## 0.4.3 (prerelease) — manual and live-provider checks
+
+| Check | Evidence | Status |
+|---|---|---|
+| Real-Docker sandbox run | Optional `EKA_DOCKER_TESTS=1` integration test | **PENDING** (manual smoke deferred at user request; deferred to `v1.0`) |
+| Live provider build + live deploy/rollback + real-project upgrade | Manual run with provider keys | **PENDING** (manual smoke deferred at user request; deferred to `v1.0`) |
+| Manual browser walkthrough, Light/Dark contrast, project restore, analytics dashboard/export, macOS install, and live `install.sh` | Manual run | **PENDING** (manual smoke deferred at user request; deferred to `v1.0`) |
 
 **Status (2026-12-28 UTC):** `0.4.2` implements Anthropic-protocol custom
 providers, editable built-in provider endpoints/models, project
