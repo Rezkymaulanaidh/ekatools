@@ -3,11 +3,13 @@ import { join, resolve } from "node:path";
 import {
   DEFAULT_BUDGET_TOKENS,
   type DetectionReport,
+  defaultProjectCategoryForTemplate,
   defaultProjectConfig,
   EKATOOLS_DIR,
   EkaError,
   MANAGED_GITIGNORE_BLOCK,
   newId,
+  type ProjectCategory,
   type ProjectConfig,
   type ProjectTemplateSummary,
   resolveOutputLanguage,
@@ -34,6 +36,8 @@ export interface InitProjectInput {
   outputLanguage?: "en" | "id" | "auto";
   baseBranch?: string;
   template?: string;
+  category?: ProjectCategory;
+  tags?: string[];
 }
 
 export interface InitProjectResult {
@@ -96,6 +100,8 @@ export async function initProject(input: InitProjectInput): Promise<InitProjectR
     name: input.name,
     baseBranch,
     outputLanguage,
+    category: input.category ?? defaultProjectCategoryForTemplate(template?.summary.id),
+    tags: input.tags ?? [],
   });
 
   const handle = createDb(dbPath);

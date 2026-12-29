@@ -2,10 +2,12 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   DEFAULT_BUDGET_TOKENS,
+  defaultProjectCategoryForTemplate,
   defaultProjectConfig,
   EKATOOLS_DIR,
   EkaError,
   newId,
+  type ProjectCategory,
   resolveOutputLanguage,
 } from "@ekatools/shared";
 import type { Kysely } from "kysely";
@@ -33,6 +35,8 @@ export interface RegisterWorkspaceProjectInput {
   outputLanguage?: "en" | "id" | "auto";
   baseBranch?: string;
   template?: string;
+  category?: ProjectCategory;
+  tags?: string[];
 }
 
 function projectIdeaKey(projectId: string): string {
@@ -135,6 +139,8 @@ export async function registerWorkspaceProject(
     name: input.name,
     baseBranch,
     outputLanguage,
+    category: input.category ?? defaultProjectCategoryForTemplate(template?.summary.id),
+    tags: input.tags ?? [],
   });
   writeProjectJsonAtomic(rootPath, config);
 

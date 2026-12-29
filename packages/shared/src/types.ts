@@ -1,9 +1,13 @@
+import type { ProjectCategory } from "./project-categories";
+
 export interface ProjectDto {
   id: string;
   name: string;
   rootPath: string;
   baseBranch: string;
   outputLanguage: "en" | "id";
+  category: ProjectCategory;
+  tags: string[];
   agentDefault: string;
   modelDefault: string | null;
   budgetTokens: number;

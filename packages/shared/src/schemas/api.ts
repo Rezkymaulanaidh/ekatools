@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { projectCategorySchema, projectTagsSchema } from "../project-categories";
 import { PROJECT_TEMPLATE_IDS } from "../templates";
 import {
   modelStringSchema,
@@ -18,6 +19,8 @@ export const createProjectRequestSchema = z.strictObject({
   idea: z.string().optional(),
   outputLanguage: z.enum(["en", "id", "auto"]).optional(),
   template: z.enum(PROJECT_TEMPLATE_IDS).optional(),
+  category: projectCategorySchema.optional(),
+  tags: projectTagsSchema.optional(),
 });
 
 export const planRequestSchema = z.strictObject({
@@ -68,6 +71,8 @@ export const updateConfigRequestSchema = z.strictObject({
   name: nonEmptyString.optional(),
   baseBranch: nonEmptyString.optional(),
   outputLanguage: z.enum(["en", "id", "auto"]).optional(),
+  category: projectCategorySchema.optional(),
+  tags: projectTagsSchema.optional(),
   model: z
     .strictObject({
       planner: z.string().nullable().optional(),
@@ -131,6 +136,8 @@ export const patchProjectRequestSchema = z.strictObject({
   name: nonEmptyString.optional(),
   baseBranch: nonEmptyString.optional(),
   outputLanguage: z.enum(["en", "id", "auto"]).optional(),
+  category: projectCategorySchema.optional(),
+  tags: projectTagsSchema.optional(),
   model: z
     .strictObject({
       planner: z.string().nullable().optional(),

@@ -1,6 +1,7 @@
 import {
   archiveProject,
   createProjectBackup,
+  enrichProjectDto,
   listArchivedProjects,
   listProjectBackups,
   listProjects,
@@ -29,7 +30,7 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
   app.get("/api/projects", async (c) => {
     const archived = c.req.query("archived") === "true";
     const projects = archived ? await listArchivedProjects(ctx.db) : await listProjects(ctx.db);
-    return c.json({ projects });
+    return c.json({ projects: projects.map(enrichProjectDto) });
   });
 
   app.post("/api/projects", async (c) => {
@@ -41,13 +42,15 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
       ...(body.idea !== undefined ? { idea: body.idea } : {}),
       ...(body.outputLanguage !== undefined ? { outputLanguage: body.outputLanguage } : {}),
       ...(body.template !== undefined ? { template: body.template } : {}),
+      ...(body.category !== undefined ? { category: body.category } : {}),
+      ...(body.tags !== undefined ? { tags: body.tags } : {}),
     });
     await recordAnalyticsEvent(ctx.db, "project_created", {
       template: body.template ?? "blank",
     });
     return c.json(
       {
-        project: result.project,
+        project: enrichProjectDto(result.project),
         detection: result.detection,
         config: result.config,
         template: result.template,
@@ -59,7 +62,7 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
   app.get("/api/projects/:id", async (c) => {
     const project = await requireProjectById(ctx, c.req.param("id"));
     const config = readProjectConfig(project.rootPath);
-    return c.json({ project, config });
+    return c.json({ project: enrichProjectDto(project), config });
   });
 
   app.delete("/api/projects/:id", async (c) => {
@@ -76,7 +79,7 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
       throw new EkaError("NOT_FOUND", `Project ${project.id} not found`);
     }
     await recordAnalyticsEvent(ctx.db, "project_archived");
-    return c.json({ project: archived });
+    return c.json({ project: enrichProjectDto(archived) });
   });
 
   app.post("/api/projects/:id/restore", async (c) => {
@@ -86,7 +89,7 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
       throw new EkaError("NOT_FOUND", `Project ${project.id} not found`);
     }
     await recordAnalyticsEvent(ctx.db, "project_restored");
-    return c.json({ project: restored });
+    return c.json({ project: enrichProjectDto(restored) });
   });
 
   app.post("/api/projects/:id/backup", async (c) => {
@@ -140,6 +143,8 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
       ...(body.name !== undefined ? { name: body.name } : {}),
       ...(body.baseBranch !== undefined ? { baseBranch: body.baseBranch } : {}),
       ...(body.outputLanguage !== undefined ? { outputLanguage: body.outputLanguage } : {}),
+      ...(body.category !== undefined ? { category: body.category } : {}),
+      ...(body.tags !== undefined ? { tags: body.tags } : {}),
       model,
     };
     const parsed = projectConfigSchema.safeParse(nextConfig);
@@ -162,6 +167,6 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
     if (!updated) {
       throw new EkaError("NOT_FOUND", `Project ${project.id} not found`);
     }
-    return c.json({ project: updated, config: parsed.data });
+    return c.json({ project: enrichProjectDto(updated), config: parsed.data });
   });
 }

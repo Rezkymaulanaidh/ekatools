@@ -32,6 +32,8 @@ function mergeConfig(current: ProjectConfig, patch: UpdateConfigRequest): unknow
     ...(patch.name !== undefined ? { name: patch.name } : {}),
     ...(patch.baseBranch !== undefined ? { baseBranch: patch.baseBranch } : {}),
     ...(patch.outputLanguage !== undefined ? { outputLanguage: patch.outputLanguage } : {}),
+    ...(patch.category !== undefined ? { category: patch.category } : {}),
+    ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
     ...(patch.contextPolicy !== undefined ? { contextPolicy: patch.contextPolicy } : {}),
     model: mergeDefined(current.model, patch.model),
     budget: mergeDefined(current.budget, patch.budget),

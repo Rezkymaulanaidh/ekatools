@@ -55,6 +55,7 @@ export * from "./projects/backups";
 export * from "./projects/config";
 export * from "./projects/detect";
 export * from "./projects/init";
+export * from "./projects/metadata";
 export * from "./projects/templates";
 export * from "./projects/workspace";
 export * from "./prompts/engine";

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DEFAULT_BUDGET_TOKENS } from "../constants";
+import { projectCategorySchema, projectTagsSchema } from "../project-categories";
 
 const nonEmptyString = z.string().trim().min(1);
 
@@ -51,6 +52,8 @@ export const projectConfigSchema = z.strictObject({
   name: nonEmptyString,
   baseBranch: nonEmptyString,
   outputLanguage: z.enum(["en", "id", "auto"]),
+  category: projectCategorySchema.default("other"),
+  tags: projectTagsSchema.default([]),
   agent: z.strictObject({
     default: nonEmptyString,
     fallback: z.array(nonEmptyString),
@@ -113,6 +116,8 @@ export function defaultProjectConfig(
     name: overrides.name,
     baseBranch: overrides.baseBranch ?? "main",
     outputLanguage: overrides.outputLanguage ?? "en",
+    category: overrides.category ?? "other",
+    tags: overrides.tags ?? [],
     agent: overrides.agent ?? { default: "builtin", fallback: ["opencode"] },
     model: overrides.model ?? { planner: null, executor: null },
     budget: overrides.budget ?? { tokensPerRun: DEFAULT_BUDGET_TOKENS, usdPerDay: 10 },
