@@ -3,6 +3,7 @@ import type {
   ChatCancelResponse,
   ChatDecisionResponse,
   ChatEvent,
+  ChatLiveScreenCapability,
   ChatMessageDto,
   ChatSessionDto,
   ChatSessionExportBundle,
@@ -44,6 +45,13 @@ const PANEL_WIDTH = 384;
 const PANEL_HEIGHT = 560;
 const PANEL_SIZE = { width: PANEL_WIDTH, height: PANEL_HEIGHT };
 const COMPACT_BREAKPOINT = 640;
+const EMPTY_LIVE_SCREEN: ChatLiveScreenCapability = {
+  model: null,
+  supported: false,
+  override: "auto",
+  reason: "unresolved_model",
+  frameAvailable: false,
+};
 
 type ChatPanelMode = "floating" | "large" | "fullscreen";
 
@@ -733,7 +741,13 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
             ...previous.filter((session) => session.id !== createdSession.id),
           ]),
         );
-        setSnapshot({ session: createdSession, messages: [], toolCalls: [], activeTurn: null });
+        setSnapshot({
+          session: createdSession,
+          messages: [],
+          toolCalls: [],
+          activeTurn: null,
+          liveScreen: EMPTY_LIVE_SCREEN,
+        });
         setCurrentSessionId(createdSession.id);
       }
       const sessionForSnapshot = currentSession;
@@ -756,6 +770,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                 messages: [],
                 toolCalls: [],
                 activeTurn: null,
+                liveScreen: EMPTY_LIVE_SCREEN,
               };
         return {
           ...base,
@@ -811,7 +826,13 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
         sortSessions([newSession, ...previous.filter((session) => session.id !== newSession.id)]),
       );
       setCurrentSessionId(newSession.id);
-      setSnapshot({ session: newSession, messages: [], toolCalls: [], activeTurn: null });
+      setSnapshot({
+        session: newSession,
+        messages: [],
+        toolCalls: [],
+        activeTurn: null,
+        liveScreen: EMPTY_LIVE_SCREEN,
+      });
       setDraft("");
       setLoadingSnapshot(false);
     } catch (caught) {

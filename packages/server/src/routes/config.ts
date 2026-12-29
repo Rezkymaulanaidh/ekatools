@@ -42,6 +42,7 @@ function mergeConfig(current: ProjectConfig, patch: UpdateConfigRequest): unknow
     preview: mergeDefined(current.preview, patch.preview),
     deploy: mergeDefined(current.deploy, patch.deploy),
     continuous: mergeDefined(current.continuous, patch.continuous),
+    liveScreen: mergeDefined(current.liveScreen, patch.liveScreen),
     sandbox: mergeDefined(current.sandbox, patch.sandbox),
     ...(patch.notifications !== undefined
       ? {

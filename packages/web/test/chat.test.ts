@@ -108,6 +108,13 @@ function snapshot(overrides: Partial<ChatSnapshot> = {}): ChatSnapshot {
     ],
     toolCalls: [],
     activeTurn: activeTurn(),
+    liveScreen: {
+      model: "openai/gpt-4.1",
+      supported: true,
+      override: "auto",
+      reason: "detected",
+      frameAvailable: false,
+    },
     ...overrides,
   };
 }

@@ -26,6 +26,8 @@ import {
   EkaError,
 } from "@ekatools/shared";
 import type { RouteContext } from "../routes/context";
+import { LiveFrameStore } from "./live-frames";
+import { resolveChatLiveScreenCapability } from "./runtime";
 
 export type ChatRunner = (input: RunChatTurnInput) => Promise<RunChatTurnResult>;
 
@@ -71,11 +73,13 @@ export class ChatRegistry {
   private readonly active = new Map<string, ActiveTurn>();
   private readonly starting = new Set<string>();
   private readonly subscribers = new Map<string, Set<Subscriber>>();
+  private readonly liveFrames: LiveFrameStore;
   private closed = false;
   readonly ready: Promise<void>;
 
   constructor(ctx: RouteContext) {
     this.ctx = ctx;
+    this.liveFrames = new LiveFrameStore({ now: () => this.ctx.now() });
     this.ready = recoverInterruptedChatState(ctx.db, this.nowIso()).then(
       () => undefined,
       (error: unknown) => {
@@ -97,16 +101,35 @@ export class ChatRegistry {
   }
 
   async snapshot(session: ChatSessionDto): Promise<ChatSnapshot> {
-    const [messages, toolCalls] = await Promise.all([
+    const [messages, toolCalls, liveScreen] = await Promise.all([
       listChatMessages(this.ctx.db, session.id),
       listChatToolCalls(this.ctx.db, session.id),
+      resolveChatLiveScreenCapability(this.ctx, session, this.hasLiveFrame(session.id)),
     ]);
     return {
       session,
       messages,
       toolCalls,
       activeTurn: this.activeTurn(session.id),
+      liveScreen,
     };
+  }
+
+  putLiveFrame(sessionId: string, bytes: Uint8Array) {
+    return this.liveFrames.put(sessionId, bytes);
+  }
+
+  clearLiveFrame(sessionId: string): void {
+    this.liveFrames.clear(sessionId);
+  }
+
+  getLiveFrame(sessionId: string): { data: Uint8Array; mediaType: "image/jpeg" } | null {
+    const bytes = this.liveFrames.get(sessionId);
+    return bytes ? { data: bytes, mediaType: "image/jpeg" } : null;
+  }
+
+  hasLiveFrame(sessionId: string): boolean {
+    return this.liveFrames.has(sessionId);
   }
 
   activeTurn(sessionId: string): ChatActiveTurnDto | null {
@@ -273,6 +296,7 @@ export class ChatRegistry {
             requestToolDecision: ({ toolCall, signal }) =>
               this.requestToolDecision(session.id, toolCall.id, signal),
             audit: input.runtime.audit,
+            getLiveFrame: () => this.getLiveFrame(session.id),
           });
         } catch (error) {
           await this.handleUnexpectedFailure(
@@ -441,5 +465,6 @@ export class ChatRegistry {
     }
     this.active.clear();
     this.subscribers.clear();
+    this.liveFrames.clearAll();
   }
 }

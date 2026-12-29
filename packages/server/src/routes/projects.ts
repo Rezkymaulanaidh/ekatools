@@ -166,6 +166,9 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
       ...(body.outputLanguage !== undefined ? { outputLanguage: body.outputLanguage } : {}),
       ...(body.category !== undefined ? { category: body.category } : {}),
       ...(body.tags !== undefined ? { tags: body.tags } : {}),
+      ...(body.liveScreen !== undefined
+        ? { liveScreen: { ...currentConfig.liveScreen, ...body.liveScreen } }
+        : {}),
       model,
     };
     const parsed = projectConfigSchema.safeParse(nextConfig);

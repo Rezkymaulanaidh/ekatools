@@ -11,10 +11,13 @@ import {
   resolveModelName,
 } from "@ekatools/core";
 import {
+  type ChatLiveScreenCapability,
   type ChatSessionDto,
   defaultProjectConfig,
   EkaError,
   type ProjectConfig,
+  resolveVisionCapability,
+  type VisionOverride,
 } from "@ekatools/shared";
 import type { RouteContext } from "../routes/context";
 
@@ -43,6 +46,51 @@ function workspaceConfig(projectRoot: string): ProjectConfig {
   } catch {
     return defaultProjectConfig({ id: "workspace", name: "Workspace" });
   }
+}
+
+export async function resolveChatLiveScreenCapability(
+  ctx: RouteContext,
+  session: ChatSessionDto,
+  frameAvailable: boolean,
+): Promise<ChatLiveScreenCapability> {
+  let override: VisionOverride = "auto";
+  let model: string | null = null;
+  try {
+    let rootPath: string;
+    let config: ProjectConfig;
+    if (session.projectId !== null) {
+      const project = await getProjectById(ctx.db, session.projectId);
+      if (!project) throw new Error("Project not found");
+      rootPath = resolve(project.rootPath);
+      config = readProjectConfig(rootPath);
+      override = config.liveScreen.visionOverride;
+    } else {
+      rootPath = ctx.projectRoot;
+      config = workspaceConfig(ctx.projectRoot);
+      override = "auto";
+    }
+    model = resolveModelName({
+      config,
+      role: "executor",
+      projectRoot: rootPath,
+      env: ctx.env,
+      homeDir: ctx.homeDir,
+    });
+  } catch {
+    return {
+      model: null,
+      supported: false,
+      override,
+      reason: "unresolved_model",
+      frameAvailable,
+    };
+  }
+  return {
+    model,
+    ...resolveVisionCapability({ model, override }),
+    override,
+    frameAvailable,
+  };
 }
 
 export async function resolveChatRuntime(

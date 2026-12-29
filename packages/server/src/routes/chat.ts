@@ -23,8 +23,9 @@ import {
   sendChatMessageRequestSchema,
 } from "@ekatools/shared";
 import type { Hono } from "hono";
+import { LIVE_FRAME_MAX_BYTES } from "../chat/live-frames";
 import type { ChatRegistry } from "../chat/registry";
-import { resolveChatRuntime } from "../chat/runtime";
+import { resolveChatLiveScreenCapability, resolveChatRuntime } from "../chat/runtime";
 import type { RouteContext } from "./context";
 import { parseJsonBody, requireProjectById } from "./helpers";
 
@@ -150,8 +151,56 @@ export function registerChatRoutes(app: Hono, ctx: RouteContext, registry: ChatR
     if (!deleted) {
       throw new EkaError("NOT_FOUND", `Chat session ${session.id} not found`);
     }
+    registry.clearLiveFrame(session.id);
     await recordAnalyticsEvent(ctx.db, "chat_session_deleted");
     return c.json({ deleted: true });
+  });
+
+  app.put("/api/chat/sessions/:id/live-screen/frame", async (c) => {
+    await registry.ready;
+    const session = await requireChatSession(ctx, registry, c.req.param("id"));
+    const capability = await resolveChatLiveScreenCapability(
+      ctx,
+      session,
+      registry.hasLiveFrame(session.id),
+    );
+    if (!capability.supported) {
+      throw new EkaError(
+        "VALIDATION_ERROR",
+        "Live screen is not supported for the selected chat model.",
+      );
+    }
+    const contentType = (c.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
+    if (contentType !== "image/jpeg") {
+      throw new EkaError("VALIDATION_ERROR", "Live screen frames must be image/jpeg.");
+    }
+    const raw = await c.req.arrayBuffer();
+    const bytes = new Uint8Array(raw);
+    if (bytes.byteLength === 0) {
+      throw new EkaError("VALIDATION_ERROR", "Live screen frame is empty.");
+    }
+    if (bytes.byteLength > LIVE_FRAME_MAX_BYTES) {
+      throw new EkaError("VALIDATION_ERROR", "Live screen frame exceeds 512 KiB.", {
+        httpStatus: 413,
+      });
+    }
+    if (bytes.byteLength < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+      throw new EkaError("VALIDATION_ERROR", "Live screen frame must be a JPEG image.");
+    }
+    const result = registry.putLiveFrame(session.id, bytes);
+    if (!result.ok) {
+      throw new EkaError("RATE_LIMITED", "Live screen frames are being sent too quickly.", {
+        details: { retryAfterMs: result.retryAfterMs },
+      });
+    }
+    return c.json({ accepted: true, expiresAt: result.expiresAt });
+  });
+
+  app.delete("/api/chat/sessions/:id/live-screen", async (c) => {
+    await registry.ready;
+    const session = await requireChatSession(ctx, registry, c.req.param("id"));
+    registry.clearLiveFrame(session.id);
+    return c.json({ cleared: true });
   });
 
   app.delete("/api/chat/sessions/:id/messages/:messageId", async (c) => {

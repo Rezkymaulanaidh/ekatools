@@ -128,7 +128,7 @@ export interface ChatSnapshot {
   messages: ChatMessageDto[];
   toolCalls: ChatToolCallDto[];
   activeTurn: ChatActiveTurnDto | null;
-  liveScreen?: ChatLiveScreenCapability;
+  liveScreen: ChatLiveScreenCapability;
 }
 
 export interface ChatSessionsResponse {

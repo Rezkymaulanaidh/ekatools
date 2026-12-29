@@ -57,6 +57,7 @@ export interface TestAppOptions {
   deployEngine?: AppOptions["deployEngine"];
   notifyDesktop?: AppOptions["notifyDesktop"];
   chatRunner?: AppOptions["chatRunner"];
+  now?: AppOptions["now"];
 }
 
 export interface TestApp {
@@ -102,6 +103,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.deployEngine ? { deployEngine: opts.deployEngine } : {}),
     ...(opts.notifyDesktop ? { notifyDesktop: opts.notifyDesktop } : {}),
     ...(opts.chatRunner ? { chatRunner: opts.chatRunner } : {}),
+    ...(opts.now ? { now: opts.now } : {}),
   });
 
   await handle.ready();

@@ -81,6 +81,13 @@ describe("chat DTO shapes", () => {
       },
       messages: [],
       toolCalls: [],
+      liveScreen: {
+        model: "openai/gpt-4.1",
+        supported: true,
+        override: "auto",
+        reason: "detected",
+        frameAvailable: false,
+      },
       activeTurn: {
         sessionId: "chs_1",
         messageId: "chm_2",
