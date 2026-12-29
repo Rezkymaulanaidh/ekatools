@@ -19,6 +19,7 @@ import { getProjectByRootPath, type ProjectRow } from "../db/repositories/projec
 import { getSetting } from "../db/repositories/settings";
 import { listTasks, markTasksStale, replaceTasksForProject } from "../db/repositories/tasks";
 import type { Database } from "../db/schema";
+import { loadDesignGuideForPrompt } from "../design/design-md";
 import { createLlmClient } from "../llm/providers";
 import { resolveModelName } from "../llm/router";
 import type { LlmClient, LlmClientFactory } from "../llm/types";
@@ -257,6 +258,7 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
       onProgress: opts.onProgress,
       signal: opts.signal,
     };
+    const designGuide = loadDesignGuideForPrompt(rootPath)?.content;
     const usage = createUsageAccumulator();
     let prdArtifact = existingPrd;
     let stackArtifact = existingStack;
@@ -268,6 +270,7 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
         idea,
         detectedStack,
         outputLanguage,
+        ...(designGuide ? { designGuide } : {}),
       });
       prdArtifact = prdRun.artifact;
       mergeRunUsage(usage, prdRun.result);
@@ -277,6 +280,7 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
         prd: parsePrdArtifact(prdArtifact),
         detectedStack,
         outputLanguage,
+        ...(designGuide ? { designGuide } : {}),
       });
       stackArtifact = stackRun.artifact;
       mergeRunUsage(usage, stackRun.result);
@@ -286,6 +290,7 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
         stack: parseStackArtifact(stackArtifact),
         detectedStack,
         outputLanguage,
+        ...(designGuide ? { designGuide } : {}),
       });
       tasksArtifact = tasksRun.artifact;
       mergeRunUsage(usage, tasksRun.result);
@@ -295,6 +300,7 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
           idea,
           detectedStack,
           outputLanguage,
+          ...(designGuide ? { designGuide } : {}),
         });
         prdArtifact = prdRun.artifact;
         mergeRunUsage(usage, prdRun.result);
@@ -306,6 +312,7 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
           prd: parsePrdArtifact(prdArtifact),
           detectedStack,
           outputLanguage,
+          ...(designGuide ? { designGuide } : {}),
         });
         stackArtifact = stackRun.artifact;
         mergeRunUsage(usage, stackRun.result);
@@ -319,6 +326,7 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
           stack: parseStackArtifact(stackArtifact),
           detectedStack,
           outputLanguage,
+          ...(designGuide ? { designGuide } : {}),
         });
         tasksArtifact = tasksRun.artifact;
         mergeRunUsage(usage, tasksRun.result);
@@ -468,6 +476,8 @@ export async function regenerateArtifact(
       signal: opts.signal,
     };
 
+    const designGuide = loadDesignGuideForPrompt(rootPath)?.content;
+
     if (kind === "prd") {
       const idea = await readProjectIdea(db, projectId, undefined);
       const previousArtifact = await getArtifactByKind(db, projectId, "prd");
@@ -477,6 +487,7 @@ export async function regenerateArtifact(
         idea,
         detectedStack,
         outputLanguage,
+        ...(designGuide ? { designGuide } : {}),
       });
       const diff = diffRequirementIds(previousPrd, parsePrdArtifact(prdRun.artifact));
       let staleTaskIds: string[];
@@ -496,6 +507,7 @@ export async function regenerateArtifact(
         prd: parsePrdArtifact(prdArtifact),
         detectedStack,
         outputLanguage,
+        ...(designGuide ? { designGuide } : {}),
       });
       const staleTaskIds = await markTasksStale(db, projectId, "all");
       const tasks = await listTasks(db, projectId);
@@ -511,6 +523,7 @@ export async function regenerateArtifact(
       stack: parseStackArtifact(stackArtifact),
       detectedStack,
       outputLanguage,
+      ...(designGuide ? { designGuide } : {}),
     });
     return { artifact: tasksRun.artifact, tasks: tasksRun.tasks, staleTaskIds: [] };
   } finally {

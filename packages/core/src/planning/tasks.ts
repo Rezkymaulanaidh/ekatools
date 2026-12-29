@@ -27,6 +27,7 @@ export interface GenerateTasksVars {
   repoSummary?: string;
   detectedStack: DetectionReport;
   outputLanguage: "en" | "id";
+  designGuide?: string;
 }
 
 export async function generateTasks(

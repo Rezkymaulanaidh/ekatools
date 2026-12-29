@@ -34,6 +34,7 @@ export interface GeneratePrdVars {
   idea: string;
   detectedStack: DetectionReport;
   outputLanguage: "en" | "id";
+  designGuide?: string;
 }
 
 export async function requirePlanProjectId(deps: PlanDeps): Promise<string> {

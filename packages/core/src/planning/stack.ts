@@ -16,6 +16,7 @@ export interface GenerateStackVars {
   prd: PrdArtifact;
   detectedStack: DetectionReport;
   outputLanguage: "en" | "id";
+  designGuide?: string;
 }
 
 export async function generateStack(
