@@ -2,10 +2,16 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { recordAnalyticsEvent } from "../lib/analytics";
+import {
+  buildPaletteCommands,
+  isCommandPaletteShortcut,
+  type PaletteCommand,
+} from "../lib/command-palette";
 import { groupProjectsByCategory } from "../lib/project-organization";
 import { useProjects } from "../lib/queries";
 import { readSidebarCollapsed, writeSidebarCollapsed } from "../lib/sidebar";
@@ -16,8 +22,9 @@ import {
   type ThemeMode,
   toggleTheme,
 } from "../lib/theme";
+import { CommandPalette } from "./CommandPalette";
 import { ContinuousControls } from "./ContinuousControls";
-import { ChatWidget } from "./chat/ChatWidget";
+import { type ChatCommand, ChatWidget } from "./chat/ChatWidget";
 import { Icon, type IconName } from "./Icon";
 
 export interface LayoutProps {
@@ -55,11 +62,35 @@ export function Layout({
   const projectPopoverRef = useRef<HTMLDivElement>(null);
   const projectMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [chatCommand, setChatCommand] = useState<ChatCommand | null>(null);
+  const chatCommandNonceRef = useRef(0);
   const projectList = projects.data?.projects ?? [];
+
+  const paletteCommands = useMemo(
+    () =>
+      buildPaletteCommands({
+        projects: projects.data?.projects ?? [],
+        currentProjectId: projectId,
+        theme,
+      }),
+    [projects.data?.projects, projectId, theme],
+  );
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (!isCommandPaletteShortcut(event)) return;
+      event.preventDefault();
+      setPaletteOpen((open) => !open);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: close the mobile drawer whenever the route changes
   useEffect(() => {
@@ -121,6 +152,42 @@ export function Layout({
     setMenuOpen(false);
     setProjectMenuOpen(false);
     if (onNavigate) onNavigate(path);
+  };
+
+  const issueChatCommand = (kind: ChatCommand["kind"]) => {
+    chatCommandNonceRef.current += 1;
+    setChatCommand({ kind, nonce: chatCommandNonceRef.current });
+  };
+
+  const executePaletteCommand = (command: PaletteCommand) => {
+    setPaletteOpen(false);
+    const action = command.action;
+    switch (action.type) {
+      case "navigate":
+        navigate(action.path);
+        break;
+      case "project":
+        if (onProjectSelect) {
+          setMenuOpen(false);
+          onProjectSelect(action.projectId);
+        } else {
+          navigate(`/p/${encodeURIComponent(action.projectId)}`);
+        }
+        break;
+      case "open-chat":
+      case "focus-chat":
+        issueChatCommand("open");
+        break;
+      case "new-chat":
+        issueChatCommand("new");
+        break;
+      case "toggle-sidebar":
+        toggleSidebar();
+        break;
+      case "toggle-theme":
+        switchTheme();
+        break;
+    }
   };
   const encodedId = projectId ? encodeURIComponent(projectId) : null;
   const projectBase = encodedId ? `/p/${encodedId}` : null;
@@ -371,6 +438,32 @@ export function Layout({
           aria-label="Project"
           className={`min-h-0 flex-1 space-y-6 overflow-y-auto pb-6 ${collapsed ? "px-2" : "px-3"}`}
         >
+          <div>
+            {collapsed ? (
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Open command palette"
+                title="Command palette · Ctrl/Cmd+K"
+                className="eka-nav-item w-full justify-center px-0"
+              >
+                <Icon name="terminal" size={16} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Open command palette"
+                className="eka-nav-item w-full text-left"
+              >
+                <Icon name="terminal" size={16} />
+                <span className="flex-1">Command palette</span>
+                <kbd className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-muted">
+                  Ctrl/Cmd+K
+                </kbd>
+              </button>
+            )}
+          </div>
           {projectNav.length > 0 ? (
             <div>
               <p
@@ -562,7 +655,13 @@ export function Layout({
           <span>Artifacts live under .ekatools · Local-only analytics</span>
         </footer>
       </div>
-      <ChatWidget projectId={projectId ?? null} onOpenSettings={onSettings} />
+      <ChatWidget projectId={projectId ?? null} onOpenSettings={onSettings} command={chatCommand} />
+      <CommandPalette
+        open={paletteOpen}
+        commands={paletteCommands}
+        onClose={() => setPaletteOpen(false)}
+        onExecute={executePaletteCommand}
+      />
     </div>
   );
 }

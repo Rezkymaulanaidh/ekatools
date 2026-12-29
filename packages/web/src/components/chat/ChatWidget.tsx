@@ -69,9 +69,15 @@ const EMPTY_LIVE_SCREEN: ChatLiveScreenCapability = {
 
 type ChatPanelMode = "floating" | "large" | "fullscreen";
 
+export interface ChatCommand {
+  kind: "open" | "new";
+  nonce: number;
+}
+
 export interface ChatWidgetProps {
   projectId: string | null;
   onOpenSettings?: () => void;
+  command?: ChatCommand | null;
 }
 
 interface UiError {
@@ -259,7 +265,7 @@ function downloadChatBundle(filename: string, bundle: ChatSessionExportBundle): 
   URL.revokeObjectURL(url);
 }
 
-export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
+export function ChatWidget({ projectId, onOpenSettings, command = null }: ChatWidgetProps) {
   const [open, setOpen] = useState(false);
   const [panelMode, setPanelMode] = useState<ChatPanelMode>("floating");
   const [minimized, setMinimized] = useState<boolean>(() => {
@@ -325,6 +331,8 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
   const liveHandleRef = useRef<LiveScreenCaptureHandle | null>(null);
   const liveSessionRef = useRef<string | null>(null);
   const liveScopeRef = useRef<string | null>(null);
+  const lastCommandNonceRef = useRef(0);
+  const pendingNewChatRef = useRef(false);
 
   useEffect(() => {
     openRef.current = open;
@@ -938,6 +946,8 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     if (creatingRef.current || sendingRef.current) return;
     const scopeAtStart = scopeRef.current;
     const projectAtStart = projectId;
+    sessionsAbortRef.current?.abort();
+    sessionsAbortRef.current = null;
     const controller = new AbortController();
     sendAbortRef.current?.abort();
     sendAbortRef.current = controller;
@@ -1368,6 +1378,28 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     const storage = getSafeStorage();
     if (storage) saveChatMinimized(storage, next);
   };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: commands run once per nonce, not when callbacks change
+  useEffect(() => {
+    if (!command || command.nonce === lastCommandNonceRef.current) return;
+    lastCommandNonceRef.current = command.nonce;
+    setOpen(true);
+    updateMinimized(false);
+    if (command.kind === "new") {
+      if (openRef.current) {
+        void handleNewChat();
+      } else {
+        pendingNewChatRef.current = true;
+      }
+    }
+  }, [command]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: create a pending chat once the panel opens
+  useEffect(() => {
+    if (!open || !pendingNewChatRef.current) return;
+    pendingNewChatRef.current = false;
+    void handleNewChat();
+  }, [open]);
 
   const toggleMinimized = () => {
     updateMinimized(!minimized);
