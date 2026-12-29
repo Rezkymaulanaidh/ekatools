@@ -102,6 +102,8 @@ export async function resolveChatRuntime(
     homeDir: ctx.homeDir,
     policy: config.policy,
     knownSecrets,
+    db: ctx.db,
+    projectId: session.projectId,
   };
 
   const audit = async (event: ChatTurnAuditEvent): Promise<void> => {

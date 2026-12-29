@@ -241,6 +241,11 @@ describe("runChatTurn", () => {
       "write_file",
       "edit_file",
       "run_command",
+      "git_diff",
+      "git_log",
+      "project_summary",
+      "read_artifact",
+      "task_details",
     ]);
     expect(llm.inputs[0]?.messages).toEqual([{ role: "user", content: "Hello" }]);
 
