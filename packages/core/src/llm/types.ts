@@ -18,8 +18,13 @@ export interface LlmToolCall {
   input: Record<string, unknown>;
 }
 
+export interface LlmImagePart {
+  data: Uint8Array;
+  mediaType: string;
+}
+
 export type LlmChatMessage =
-  | { role: "user"; content: string }
+  | { role: "user"; content: string; images?: LlmImagePart[] }
   | { role: "assistant"; content: string; thinking?: string; toolCalls?: LlmToolCall[] }
   | { role: "tool"; toolCallId: string; toolName: string; content: string };
 

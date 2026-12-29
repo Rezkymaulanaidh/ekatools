@@ -64,6 +64,38 @@ export interface RunChatTurnInput {
   }) => Promise<"approve" | "deny">;
   audit?: (event: ChatTurnAuditEvent) => Promise<void> | void;
   executeTool?: typeof executeChatToolCall;
+  getLiveFrame?: () => { data: Uint8Array; mediaType: "image/jpeg" } | null;
+}
+
+const LIVE_FRAME_CAPTION =
+  "\n\n[Live screen frame from the shared browser tab, captured just now.]";
+
+export function attachLiveFrame(
+  messages: LlmChatMessage[],
+  frame: { data: Uint8Array; mediaType: "image/jpeg" } | null,
+): LlmChatMessage[] {
+  const copy: LlmChatMessage[] = messages.map((message) => {
+    if (message.role === "user" && message.images !== undefined) {
+      return { role: "user", content: message.content };
+    }
+    return message;
+  });
+  if (!frame) return copy;
+  let lastUserIndex = -1;
+  for (let index = copy.length - 1; index >= 0; index -= 1) {
+    if (copy[index]?.role === "user") {
+      lastUserIndex = index;
+      break;
+    }
+  }
+  if (lastUserIndex === -1) return copy;
+  const lastUser = copy[lastUserIndex] as Extract<LlmChatMessage, { role: "user" }>;
+  copy[lastUserIndex] = {
+    role: "user",
+    content: `${lastUser.content}${LIVE_FRAME_CAPTION}`,
+    images: [frame],
+  };
+  return copy;
 }
 
 export interface RunChatTurnResult {
@@ -643,7 +675,7 @@ export async function runChatTurn(input: RunChatTurnInput): Promise<RunChatTurnR
       throwIfCancelled(signal);
       const stream = input.llm.streamChat({
         system: CHAT_SYSTEM_PROMPT,
-        messages: conversation,
+        messages: attachLiveFrame(conversation, input.getLiveFrame?.() ?? null),
         tools,
         signal,
       });

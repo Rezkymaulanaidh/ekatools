@@ -116,7 +116,21 @@ export function toSdkChatMessages(messages: LlmChatMessage[]): ModelMessage[] {
   const output: ModelMessage[] = [];
   for (const message of messages) {
     if (message.role === "user") {
-      output.push({ role: "user", content: message.content });
+      if (message.images && message.images.length > 0) {
+        output.push({
+          role: "user",
+          content: [
+            { type: "text", text: message.content },
+            ...message.images.map((image) => ({
+              type: "file" as const,
+              data: image.data,
+              mediaType: image.mediaType,
+            })),
+          ],
+        });
+      } else {
+        output.push({ role: "user", content: message.content });
+      }
       continue;
     }
     if (message.role === "assistant") {
