@@ -64,6 +64,7 @@ export * from "./prompts/registry";
 export * from "./prompts/templates/prd";
 export * from "./prompts/templates/stack";
 export * from "./prompts/templates/tasks";
+export * from "./runs/rerun";
 export * from "./sandbox/command-runner";
 export * from "./sandbox/docker";
 export * from "./sandbox/executor";

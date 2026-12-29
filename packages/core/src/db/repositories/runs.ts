@@ -15,6 +15,7 @@ export interface CreateRunInput {
   budgetTokens?: number;
   queueSource?: RunQueueSource;
   parentRunId?: string;
+  attempt?: number;
   now?: string;
 }
 
@@ -98,6 +99,7 @@ export async function createRun(db: Kysely<Database>, input: CreateRunInput): Pr
       budgetTokens: input.budgetTokens ?? null,
       queueSource: input.queueSource ?? "manual",
       parentRunId: input.parentRunId ?? null,
+      ...(input.attempt !== undefined ? { attempt: input.attempt } : {}),
       createdAt,
     })
     .execute();
