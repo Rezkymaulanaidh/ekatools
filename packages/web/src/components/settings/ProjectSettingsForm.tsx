@@ -16,6 +16,7 @@ import {
 import { ErrorBanner } from "../ErrorBanner";
 import { CategorySelect } from "../projects/CategorySelect";
 import { TagEditor } from "../projects/TagEditor";
+import { DesignGuideSection } from "./DesignGuideSection";
 
 export interface ProjectSettingsFormProps {
   projectId: string;
@@ -396,6 +397,8 @@ export function ProjectSettingsForm({
             />
           </div>
         </section>
+
+        <DesignGuideSection projectId={projectId} />
 
         <section id="budget" className="eka-card scroll-mt-24 space-y-3 p-5">
           <div>

@@ -12,6 +12,8 @@ import type {
   DeploymentDto,
   DeployPreflightDto,
   DeployProvider,
+  DesignFileResponse,
+  DesignInput,
   DetectionReport,
   EnvVarDto,
   ExportResult,
@@ -117,6 +119,7 @@ export function createProjectPayload(input: {
   template?: ProjectTemplateId | "" | null;
   category?: ProjectCategory;
   tags?: string[];
+  design?: DesignInput | null;
 }): CreateProjectRequest {
   const name = input.name.trim();
   const idea = (input.idea ?? "").trim();
@@ -135,6 +138,7 @@ export function createProjectPayload(input: {
     ...(input.template ? { template: input.template } : {}),
     ...(input.category && isProjectCategory(input.category) ? { category: input.category } : {}),
     ...(cleanedTags.length > 0 ? { tags: cleanedTags } : {}),
+    ...(input.design ? { design: input.design } : {}),
   };
 }
 
@@ -384,6 +388,43 @@ export function useUpdateProjectConfigMutation(projectId: string) {
         queryClient.invalidateQueries({ queryKey: ["providers"] }),
         queryClient.invalidateQueries({ queryKey: ["adapters"] }),
       ]);
+    },
+  });
+}
+
+export function useDesignGuide(projectId: string | null | undefined) {
+  const id = projectId ?? "";
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["project-design", id],
+    queryFn: () => apiFetch<DesignFileResponse>(`/projects/${encodeURIComponent(id)}/design`),
+    enabled,
+  });
+}
+
+export function useUpdateDesignMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DesignInput) =>
+      apiFetch<DesignFileResponse>(`/projects/${encodeURIComponent(projectId)}/design`, {
+        method: "PUT",
+        body: input,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["project-design", projectId] });
+    },
+  });
+}
+
+export function useDeleteDesignMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ removed: boolean }>(`/projects/${encodeURIComponent(projectId)}/design`, {
+        method: "DELETE",
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["project-design", projectId] });
     },
   });
 }

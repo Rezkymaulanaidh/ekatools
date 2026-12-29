@@ -1,4 +1,5 @@
 import {
+  type DesignInput,
   type DetectionReport,
   PROJECT_CATEGORIES,
   type ProjectCategory,
@@ -10,6 +11,7 @@ import { useMemo, useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Icon } from "../components/Icon";
 import { CategorySelect } from "../components/projects/CategorySelect";
+import { DesignChooser } from "../components/projects/DesignChooser";
 import { TagEditor } from "../components/projects/TagEditor";
 import { getSessionToken } from "../lib/api";
 import {
@@ -61,6 +63,7 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
   const [createCategory, setCreateCategory] = useState<ProjectCategory>("other");
   const [categoryTouched, setCategoryTouched] = useState(false);
   const [createTags, setCreateTags] = useState<string[]>([]);
+  const [createDesign, setCreateDesign] = useState<DesignInput | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [filters, setFilters] = useState<ProjectOrganizationFilters>(DEFAULT_PROJECT_FILTERS);
   const [detection, setDetection] = useState<DetectionReport | null>(null);
@@ -111,6 +114,7 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
           template,
           category: createCategory,
           tags: createTags,
+          design: createDesign,
         }),
       );
       setDetection(result.detection);
@@ -441,6 +445,7 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                   onChange={setCreateTags}
                 />
               </div>
+              <DesignChooser value={createDesign} onChange={setCreateDesign} />
               <label className="block">
                 <span className="eka-label">One-sentence idea (optional)</span>
                 <textarea

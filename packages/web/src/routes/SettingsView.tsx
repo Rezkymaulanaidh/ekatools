@@ -94,6 +94,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           ["models-agent", "Models & agent"],
           ["project", "Project"],
           ["organization", "Organization"],
+          ["design-guide", "Design guide"],
           ["budget", "Budget"],
           ["safety", "Safety"],
           ["continuous-sandbox", "Continuous and sandbox"],
