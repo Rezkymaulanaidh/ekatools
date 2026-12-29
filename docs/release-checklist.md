@@ -5,11 +5,12 @@ Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
 
-**Status (2026-12-29 UTC):** `0.4.4` release preparation is in progress with
+**Status (2026-12-29 UTC):** `0.4.4` release preparation is complete with
 project categories/tags, optional `DESIGN.md`, live browser-tab screen, failed
 task rerun, expanded read-only chat tools, collapsible sidebar, command palette,
-and UI improvements. Version manifests/constants are bumped and documentation
-is updated; full verification evidence is recorded below after the release gate.
+and UI improvements. Version manifests/constants are bumped, documentation is
+updated, and the full local automated verification gate passed on 2026-12-29
+(evidence below). Manual browser/live-provider checks remain deferred to `v1.0`.
 Tagging, pushing, and publishing are **PENDING** explicit user approval.
 
 ## 0.4.4 (prerelease) — automated gates
@@ -17,13 +18,14 @@ Tagging, pushing, and publishing are **PENDING** explicit user approval.
 | Check | Evidence | Status |
 |---|---|---|
 | Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2026-12-29): all seven declarations are `0.4.4`; no `0.4.3` declarations remain |
-| Lint (Biome) | `bun run lint` | **PENDING** — record actual result after release gate |
-| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | **PENDING** — record actual result after release gate |
-| Test suite | `bun run test` | **PENDING** — record actual result and coverage after release gate |
-| Web production build | `bun run build:web` | **PENDING** — record actual result after release gate |
-| CLI E2E | `bun run test:e2e` | **PENDING** — record actual result after release gate |
+| Lint (Biome) | `bun run lint` | PASS (2026-12-29, 0.4.4): 445 files checked, 0 errors, 17 pre-existing warnings, 1 pre-existing info |
+| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-29, 0.4.4): `tsc --noEmit` exit 0 |
+| Test suite | `bun run test`; `bun run test:e2e` | PASS (2026-12-29, 0.4.4): 168 files passed / 1 skipped (169 total), 1414 tests passed / 2 skipped (1416 total); `test:e2e` 1 file / 1 test (19.27s). Coverage: lines 91.16%, statements 88.81%, functions 89.21%, branches 75.40%. Default run needs no Docker, network, or live providers |
+| Web production build | `bun run build:web` | PASS (2026-12-29, 0.4.4): Vite v6.4.6 built 1616 modules in 1m 32s; `dist/assets/index-06M4Bw3j.js` (898.72 kB, gzip 279.46 kB) and `dist/assets/index-DxjZjcV4.css` (41.96 kB, gzip 8.39 kB); known Rollup annotation/chunk-size warnings only |
+| CLI E2E | `bun run test:e2e` | PASS (2026-12-29, 0.4.4): 1 file / 1 test (19.27s) |
+| Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-29, 0.4.4): 43 eka commands in 15 files |
 | Release binaries | `.github/workflows/release.yml` (tag push `v0.4.4`) | **PENDING** — no tag, push, or publication until explicit user approval |
-| Installer script | `scripts/install.test.ts` included in full test suite | **PENDING** — offline tests recorded with full suite; live install of 0.4.4 deferred to `v1.0` |
+| Installer script | `scripts/install.test.ts` included in full test suite | PASS at test level (2026-12-29, 0.4.4): included in the full suite run; live install of 0.4.4 deferred to `v1.0` |
 | AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING** — GitHub AI Scan monthly quota; retry from Security UI next month |
 
 ## 0.4.4 (prerelease) — manual and live-provider checks
