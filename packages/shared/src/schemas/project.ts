@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_BUDGET_TOKENS } from "../constants";
 import { projectCategorySchema, projectTagsSchema } from "../project-categories";
+import { visionOverrideSchema } from "../vision";
 
 const nonEmptyString = z.string().trim().min(1);
 
@@ -18,6 +19,12 @@ export const continuousConfigSchema = z.strictObject({
   enabled: z.boolean().default(false),
   autoApprove: z.boolean().default(false),
 });
+
+export const liveScreenConfigSchema = z.strictObject({
+  visionOverride: visionOverrideSchema.default("auto"),
+});
+
+export type LiveScreenConfig = z.infer<typeof liveScreenConfigSchema>;
 
 const sandboxFields = {
   mode: z.enum(["none", "docker"]).default("none"),
@@ -89,6 +96,7 @@ export const projectConfigSchema = z.strictObject({
     })
     .optional(),
   continuous: continuousConfigSchema.default({ enabled: false, autoApprove: false }),
+  liveScreen: liveScreenConfigSchema.default({ visionOverride: "auto" }),
   sandbox: sandboxConfigSchema.default({
     mode: "none",
     image: "",
@@ -127,6 +135,7 @@ export function defaultProjectConfig(
     contextPolicy: overrides.contextPolicy ?? "standard",
     notifications: overrides.notifications ?? { desktop: false },
     continuous: overrides.continuous ?? { enabled: false, autoApprove: false },
+    liveScreen: overrides.liveScreen ?? { visionOverride: "auto" },
     sandbox: overrides.sandbox ?? {
       mode: "none",
       image: "",

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { projectCategorySchema, projectTagsSchema } from "../project-categories";
 import { PROJECT_TEMPLATE_IDS } from "../templates";
+import { visionOverrideSchema } from "../vision";
 import {
   modelStringSchema,
   prioritySchema,
@@ -127,6 +128,11 @@ export const updateConfigRequestSchema = z.strictObject({
       autoApprove: z.boolean().optional(),
     })
     .optional(),
+  liveScreen: z
+    .strictObject({
+      visionOverride: visionOverrideSchema.optional(),
+    })
+    .optional(),
   sandbox: sandboxConfigPatchSchema.optional(),
 });
 
@@ -144,6 +150,11 @@ export const patchProjectRequestSchema = z.strictObject({
     .strictObject({
       planner: z.string().nullable().optional(),
       executor: z.string().nullable().optional(),
+    })
+    .optional(),
+  liveScreen: z
+    .strictObject({
+      visionOverride: visionOverrideSchema.optional(),
     })
     .optional(),
 });

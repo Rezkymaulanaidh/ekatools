@@ -110,11 +110,25 @@ export interface ChatActiveTurnDto {
   startedAt: string;
 }
 
+export interface ChatLiveScreenCapability {
+  model: string | null;
+  supported: boolean;
+  override: import("./vision").VisionOverride;
+  reason:
+    | "detected"
+    | "override_enabled"
+    | "override_disabled"
+    | "unsupported_model"
+    | "unresolved_model";
+  frameAvailable: boolean;
+}
+
 export interface ChatSnapshot {
   session: ChatSessionDto;
   messages: ChatMessageDto[];
   toolCalls: ChatToolCallDto[];
   activeTurn: ChatActiveTurnDto | null;
+  liveScreen?: ChatLiveScreenCapability;
 }
 
 export interface ChatSessionsResponse {

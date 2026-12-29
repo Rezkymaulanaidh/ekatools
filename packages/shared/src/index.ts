@@ -19,3 +19,4 @@ export * from "./schemas/tools";
 export * from "./schemas/workspace";
 export * from "./templates";
 export * from "./types";
+export * from "./vision";
