@@ -2037,7 +2037,7 @@ export function ChatWidget({ projectId, onOpenSettings, command = null }: ChatWi
                             return (
                               <div
                                 key={call.id}
-                                className="rounded-lg border border-line bg-surface p-2.5"
+                                className="eka-tool-transition rounded-lg border border-line bg-surface p-2.5"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                                   <div className="flex min-w-0 items-center gap-1.5">
@@ -2113,7 +2113,7 @@ export function ChatWidget({ projectId, onOpenSettings, command = null }: ChatWi
               </div>
 
               {liveActive ? (
-                <div className="border-t border-line bg-canvas px-3 py-2.5">
+                <div className="eka-tool-transition border-t border-line bg-canvas px-3 py-2.5">
                   <div className="flex items-start gap-2.5">
                     {livePreview ? (
                       <img
@@ -2143,7 +2143,7 @@ export function ChatWidget({ projectId, onOpenSettings, command = null }: ChatWi
                       {liveState === "error" && liveMessage ? (
                         <p
                           role="status"
-                          className="mt-1 text-[11px] leading-relaxed text-status-danger-text"
+                          className="mt-1.5 rounded-lg border border-status-danger-border bg-status-danger-bg px-2 py-1.5 text-[11px] leading-relaxed text-status-danger-text"
                         >
                           {liveMessage}
                         </p>

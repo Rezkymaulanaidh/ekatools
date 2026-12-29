@@ -317,7 +317,7 @@ export function Layout({
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               className="eka-button eka-button-quiet eka-button-icon h-8 min-h-0 w-8 shrink-0"
             >
-              <Icon name={collapsed ? "expand" : "shrink"} size={16} />
+              <Icon name="panel-left" size={16} />
             </button>
           ) : null}
         </div>
@@ -447,7 +447,7 @@ export function Layout({
                 title="Command palette · Ctrl/Cmd+K"
                 className="eka-nav-item w-full justify-center px-0"
               >
-                <Icon name="terminal" size={16} />
+                <Icon name="command" size={16} />
               </button>
             ) : (
               <button
@@ -456,7 +456,7 @@ export function Layout({
                 aria-label="Open command palette"
                 className="eka-nav-item w-full text-left"
               >
-                <Icon name="terminal" size={16} />
+                <Icon name="command" size={16} />
                 <span className="flex-1">Command palette</span>
                 <kbd className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-muted">
                   Ctrl/Cmd+K

@@ -504,15 +504,33 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
           ) : null}
 
           {projects.isLoading ? (
-            <p className="text-sm text-muted">Loading projects…</p>
+            <div role="status" aria-live="polite">
+              <span className="sr-only">Loading projects…</span>
+              <div className="grid gap-3 md:grid-cols-2" aria-hidden="true">
+                {[0, 1, 2, 3].map((index) => (
+                  <div key={index} className="eka-card space-y-3 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="eka-skeleton h-5 w-40" />
+                      <div className="eka-skeleton h-5 w-16" />
+                    </div>
+                    <div className="eka-skeleton h-3 w-3/4" />
+                    <div className="eka-skeleton h-3 w-1/2" />
+                    <div className="flex gap-1.5 pt-2">
+                      <div className="eka-skeleton h-4 w-16" />
+                      <div className="eka-skeleton h-4 w-12" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : groupedProjects.length > 0 ? (
             groupedProjects.map((group) => (
-              <section key={group.category} className="space-y-2">
+              <section key={group.category} className="eka-reveal space-y-2">
                 <div className="flex items-center gap-2">
                   <h2 className="font-display text-lg font-medium text-ink">{group.label}</h2>
                   <span className="eka-chip font-mono text-[10px]">{group.projects.length}</span>
                 </div>
-                <ul className="grid gap-3 md:grid-cols-2">
+                <ul className="eka-stagger grid gap-3 md:grid-cols-2">
                   {group.projects.map((project) => (
                     <li key={project.id} className="eka-card eka-card-interactive p-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -590,15 +608,21 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
               </section>
             ))
           ) : (
-            <div className="eka-card p-6 text-center">
+            <div className="eka-card eka-empty-state">
+              <span
+                aria-hidden="true"
+                className="grid h-10 w-10 place-items-center rounded-full border border-line bg-canvas text-muted"
+              >
+                <Icon name="search" size={18} />
+              </span>
               <p className="font-display text-lg font-medium text-ink">
                 No projects match these filters.
               </p>
-              <p className="mt-1 text-sm text-muted">Try a different search, category, or tag.</p>
+              <p className="text-sm text-muted">Try a different search, category, or tag.</p>
               <button
                 type="button"
                 onClick={() => setFilters(DEFAULT_PROJECT_FILTERS)}
-                className="eka-button eka-button-secondary mt-3"
+                className="eka-button eka-button-secondary mt-1"
               >
                 Clear filters
               </button>

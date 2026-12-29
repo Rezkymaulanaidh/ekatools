@@ -217,7 +217,10 @@ export function ProjectSettingsForm({
         ))}
       </datalist>
 
-      <section id="models-agent" className="eka-card scroll-mt-24 space-y-3 p-5">
+      <section
+        id="models-agent"
+        className="eka-card eka-settings-section scroll-mt-24 space-y-3 p-5"
+      >
         <div>
           <p className="eka-kicker">Models &amp; agent</p>
           <h2 className="mt-1 font-display text-2xl text-ink">Choose how work gets done</h2>
@@ -329,7 +332,10 @@ export function ProjectSettingsForm({
         </Field>
       </section>
 
-      <section id="live-screen" className="eka-card scroll-mt-24 space-y-4 p-5">
+      <section
+        id="live-screen"
+        className="eka-card eka-settings-section eka-settings-feature scroll-mt-24 space-y-4 p-5"
+      >
         <div>
           <p className="eka-kicker">Live screen</p>
           <h2 className="mt-1 font-display text-2xl text-ink">Shared tab vision</h2>
@@ -398,7 +404,7 @@ export function ProjectSettingsForm({
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <section id="project" className="eka-card scroll-mt-24 space-y-3 p-5">
+        <section id="project" className="eka-card eka-settings-section scroll-mt-24 space-y-3 p-5">
           <div>
             <p className="eka-kicker">Project</p>
             <h2 className="mt-1 font-display text-2xl text-ink">Name and language</h2>
@@ -447,7 +453,10 @@ export function ProjectSettingsForm({
           </Field>
         </section>
 
-        <section id="organization" className="eka-card scroll-mt-24 space-y-3 p-5">
+        <section
+          id="organization"
+          className="eka-card eka-settings-section eka-settings-feature scroll-mt-24 space-y-3 p-5"
+        >
           <div>
             <p className="eka-kicker">Organization</p>
             <h2 className="mt-1 font-display text-xl font-medium text-ink">Category and tags</h2>
@@ -477,7 +486,7 @@ export function ProjectSettingsForm({
 
         <DesignGuideSection projectId={projectId} />
 
-        <section id="budget" className="eka-card scroll-mt-24 space-y-3 p-5">
+        <section id="budget" className="eka-card eka-settings-section scroll-mt-24 space-y-3 p-5">
           <div>
             <p className="eka-kicker">Budget</p>
             <h2 className="mt-1 font-display text-2xl text-ink">Keep spending predictable</h2>
@@ -532,7 +541,7 @@ export function ProjectSettingsForm({
         </section>
       </div>
 
-      <section id="safety" className="eka-card scroll-mt-24 space-y-3 p-5">
+      <section id="safety" className="eka-card eka-settings-section scroll-mt-24 space-y-3 p-5">
         <div>
           <p className="eka-kicker">Safety policy</p>
           <h2 className="mt-1 font-display text-2xl text-ink">Allow, block, or ask first</h2>
@@ -605,7 +614,10 @@ export function ProjectSettingsForm({
         </div>
       </section>
 
-      <section id="continuous-sandbox" className="eka-card scroll-mt-24 space-y-4 p-5">
+      <section
+        id="continuous-sandbox"
+        className="eka-card eka-settings-section scroll-mt-24 space-y-4 p-5"
+      >
         <div>
           <p className="eka-kicker">Continuous and sandbox</p>
           <h2 className="mt-1 font-display text-2xl text-ink">Guarded continuous builds</h2>
@@ -719,7 +731,7 @@ export function ProjectSettingsForm({
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <section id="preview" className="eka-card scroll-mt-24 space-y-3 p-5">
+        <section id="preview" className="eka-card eka-settings-section scroll-mt-24 space-y-3 p-5">
           <div>
             <p className="eka-kicker">Preview</p>
             <h2 className="mt-1 font-display text-2xl text-ink">Local app preview</h2>
@@ -805,7 +817,10 @@ export function ProjectSettingsForm({
           </div>
         </section>
 
-        <section id="notifications" className="eka-card scroll-mt-24 space-y-3 p-5">
+        <section
+          id="notifications"
+          className="eka-card eka-settings-section scroll-mt-24 space-y-3 p-5"
+        >
           <div>
             <p className="eka-kicker">Notifications</p>
             <h2 className="mt-1 font-display text-2xl text-ink">Desktop alerts</h2>
@@ -840,7 +855,7 @@ export function ProjectSettingsForm({
           </label>
         </section>
 
-        <section id="deploy" className="eka-card scroll-mt-24 space-y-3 p-5">
+        <section id="deploy" className="eka-card eka-settings-section scroll-mt-24 space-y-3 p-5">
           <div>
             <p className="eka-kicker">Deploy</p>
             <h2 className="mt-1 font-display text-2xl text-ink">Deploy target</h2>

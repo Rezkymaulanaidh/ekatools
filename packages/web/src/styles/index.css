@@ -306,6 +306,20 @@ html[data-theme="dark"] {
     text-transform: none;
     color: var(--eka-muted);
     white-space: nowrap;
+    transition:
+      border-color 160ms var(--eka-ease),
+      background-color 160ms var(--eka-ease),
+      color 160ms var(--eka-ease),
+      transform 160ms var(--eka-ease);
+  }
+
+  button.eka-chip:hover {
+    border-color: var(--eka-line-strong);
+    color: var(--eka-ink);
+  }
+
+  button.eka-chip:active {
+    transform: scale(0.97);
   }
 
   .eka-chip-active {
@@ -316,15 +330,77 @@ html[data-theme="dark"] {
 
   .eka-card-interactive {
     transition:
-      border-color 160ms ease,
-      box-shadow 160ms ease,
-      transform 160ms ease;
+      border-color 160ms var(--eka-ease),
+      box-shadow 160ms var(--eka-ease),
+      transform 160ms var(--eka-ease);
   }
 
   .eka-card-interactive:hover {
     border-color: color-mix(in srgb, var(--eka-accent) 35%, var(--eka-line));
     box-shadow: 0 8px 22px -18px color-mix(in srgb, var(--eka-ink) 40%, transparent);
     transform: translateY(-1px);
+  }
+
+  .eka-skeleton {
+    border-radius: 8px;
+    background-color: color-mix(in srgb, var(--eka-ink) 6%, var(--eka-canvas));
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      rgb(var(--eka-ink-rgb) / 0.07),
+      transparent
+    );
+    background-repeat: no-repeat;
+    background-size: 200% 100%;
+    animation: eka-shimmer 1.6s ease-in-out infinite;
+  }
+
+  .eka-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px dashed var(--eka-line);
+    border-radius: 14px;
+    background-color: color-mix(in srgb, var(--eka-surface) 55%, transparent);
+    padding: 24px 16px;
+    text-align: center;
+    transition:
+      border-color 160ms var(--eka-ease),
+      background-color 160ms var(--eka-ease),
+      transform 160ms var(--eka-ease);
+  }
+
+  .eka-tool-transition {
+    animation: eka-fade-in 220ms var(--eka-ease) both;
+    transition:
+      border-color 160ms var(--eka-ease),
+      background-color 160ms var(--eka-ease),
+      box-shadow 160ms var(--eka-ease),
+      transform 160ms var(--eka-ease);
+  }
+
+  .eka-settings-section {
+    animation: eka-rise 360ms var(--eka-ease) both;
+    transition:
+      border-color 160ms var(--eka-ease),
+      box-shadow 160ms var(--eka-ease);
+  }
+
+  .eka-settings-feature,
+  #design-guide {
+    border-color: color-mix(in srgb, var(--eka-accent) 32%, var(--eka-line));
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--eka-accent) 70%, transparent);
+  }
+
+  .eka-failed-column {
+    border-color: color-mix(in srgb, rgb(var(--eka-status-danger-border-rgb)) 62%, var(--eka-line));
+    background-color: color-mix(
+      in srgb,
+      rgb(var(--eka-status-danger-bg-rgb)) 26%,
+      var(--eka-canvas)
+    );
   }
 
   .eka-input,
@@ -538,6 +614,15 @@ html[data-theme="dark"] {
   }
 }
 
+@keyframes eka-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -549,11 +634,27 @@ html[data-theme="dark"] {
   }
 
   .eka-live-pulse,
-  .eka-running-pulse {
+  .eka-running-pulse,
+  .eka-skeleton,
+  .eka-tool-transition,
+  .eka-settings-section {
     animation: none;
   }
 
-  .eka-sidebar-grid {
+  .eka-sidebar-grid,
+  .eka-tool-transition,
+  .eka-card-interactive,
+  .eka-chip {
     transition: none;
+  }
+
+  .eka-card-interactive:hover,
+  .eka-tool-transition,
+  .eka-empty-state,
+  .eka-tool-transition:hover,
+  .eka-chip:active,
+  button.eka-chip:active,
+  .eka-settings-section:hover {
+    transform: none;
   }
 }

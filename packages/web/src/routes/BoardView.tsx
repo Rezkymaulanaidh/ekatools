@@ -43,9 +43,9 @@ function TaskCard({
   const reviewable = task.boardStatus !== "done" && task.boardStatus !== "cancelled" && !failed;
   return (
     <article
-      className={`rounded-xl border border-line bg-surface p-3.5 transition-[border-color,transform] duration-150 ease-[var(--eka-ease)] hover:border-line-strong ${
-        task.boardStatus === "running" ? "eka-running-pulse" : ""
-      }`}
+      className={`eka-card-interactive rounded-xl border bg-surface p-3.5 ${
+        failed ? "border-status-danger-border" : "border-line"
+      } ${task.boardStatus === "running" ? "eka-running-pulse" : ""}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
@@ -83,7 +83,7 @@ function TaskCard({
               disabled={rerunPending}
               className="eka-button eka-button-primary px-2.5 py-1.5 text-xs"
             >
-              <Icon name="refresh" size={14} />
+              <Icon name="retry" size={14} />
               {rerunPending ? "Rerunning…" : "Rerun"}
             </button>
             <button
@@ -228,16 +228,33 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
 
       <div className="eka-stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {groupBoardTasks(data?.tasks ?? []).map(({ column, tasks }) => (
-          <section key={column.key} className="rounded-2xl border border-line bg-canvas/60 p-4">
+          <section
+            key={column.key}
+            className={`rounded-2xl border p-4 ${
+              column.key === "failed" ? "eka-failed-column" : "border-line bg-canvas/60"
+            }`}
+          >
             <div className="flex items-center justify-between gap-2 px-0.5 pb-3">
-              <h2 className="font-display text-lg font-medium text-ink">{column.title}</h2>
-              <span className="eka-chip tabular-nums">{tasks.length}</span>
+              <h2
+                className={`font-display text-lg font-medium ${
+                  column.key === "failed" ? "text-status-danger-text" : "text-ink"
+                }`}
+              >
+                {column.title}
+              </h2>
+              <span
+                className={`eka-chip tabular-nums ${
+                  column.key === "failed" && tasks.length > 0
+                    ? "border-status-danger-border bg-status-danger-bg text-status-danger-text"
+                    : ""
+                }`}
+              >
+                {tasks.length}
+              </span>
             </div>
             <div className="space-y-2.5">
               {tasks.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line bg-surface/60 px-3 py-6 text-center text-[11px] text-muted">
-                  Nothing here.
-                </p>
+                <p className="eka-empty-state px-3 py-6 text-[11px] text-muted">Nothing here.</p>
               ) : (
                 tasks.map((task) => (
                   <TaskCard
@@ -257,7 +274,17 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
       </div>
 
       {!board.isLoading && data && data.tasks.length === 0 ? (
-        <p className="text-center text-sm text-muted">No tasks yet. Generate a plan first.</p>
+        <div className="eka-empty-state">
+          <p className="text-sm text-muted">No tasks yet. Generate a plan first.</p>
+          <button
+            type="button"
+            onClick={() => onNavigate(`/p/${projectId}/plan`)}
+            className="eka-button eka-button-primary"
+          >
+            <Icon name="map" size={14} />
+            Open plan
+          </button>
+        </div>
       ) : null}
     </div>
   );
