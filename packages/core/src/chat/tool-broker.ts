@@ -93,6 +93,25 @@ const chatToolSchemas = {
     cwd: pathSchema.optional(),
     timeout: z.number().int().min(1).max(CHAT_COMMAND_TIMEOUT_MAX_SECONDS).optional(),
   }),
+  git_diff: z.strictObject({
+    path: pathSchema.optional(),
+    staged: z.boolean().optional(),
+    context: z.number().int().min(0).max(12).optional(),
+  }),
+  git_log: z.strictObject({
+    limit: z.number().int().min(1).max(20).optional(),
+    path: pathSchema.optional(),
+  }),
+  project_summary: z.strictObject({}),
+  read_artifact: z.strictObject({
+    kind: z.enum(["prd", "stack", "tasks"]),
+  }),
+  task_details: z.strictObject({
+    taskId: z
+      .string()
+      .min(1)
+      .refine((value) => value.trim().length > 0, "Task id must not be blank"),
+  }),
 } satisfies Record<ChatToolName, z.ZodType>;
 
 const READ_DEFAULT_LINES = 200;
@@ -180,6 +199,61 @@ export function getChatToolDefinitions(): LlmToolDefinition[] {
         },
       },
       ["command"],
+    ),
+    definition(
+      "git_diff",
+      "Show the project's working tree or staged git diff for an optional relative path. Read-only; requires approval.",
+      {
+        path: { type: "string", description: "Optional path relative to the project root." },
+        staged: { type: "boolean", description: "Show staged changes instead of working tree." },
+        context: {
+          type: "integer",
+          minimum: 0,
+          maximum: 12,
+          description: "Context lines (default 3).",
+        },
+      },
+      [],
+    ),
+    definition(
+      "git_log",
+      "Show recent git commits for the project with an optional relative path filter. Read-only; requires approval.",
+      {
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 20,
+          description: "Number of commits (default 10).",
+        },
+        path: { type: "string", description: "Optional path relative to the project root." },
+      },
+      [],
+    ),
+    definition(
+      "project_summary",
+      "Summarize the current project: organization, design guide, artifacts, task counts, and recent runs. Read-only; requires approval.",
+      {},
+      [],
+    ),
+    definition(
+      "read_artifact",
+      "Read the current PRD, stack, or tasks artifact JSON for the current project. Read-only; requires approval.",
+      {
+        kind: {
+          type: "string",
+          enum: ["prd", "stack", "tasks"],
+          description: "Artifact kind to read.",
+        },
+      },
+      ["kind"],
+    ),
+    definition(
+      "task_details",
+      "Show a task and its run history for the current project. Read-only; requires approval.",
+      {
+        taskId: { type: "string", description: "Task ID such as T-01." },
+      },
+      ["taskId"],
     ),
   ];
 }

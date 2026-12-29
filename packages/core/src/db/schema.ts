@@ -1,4 +1,4 @@
-import type { ArtifactKind, TaskStatus } from "@ekatools/shared";
+import type { ArtifactKind, ChatToolName, TaskStatus } from "@ekatools/shared";
 import type { Generated } from "kysely";
 
 export interface ProjectsTable {
@@ -243,7 +243,7 @@ export interface ChatToolCallsTable {
   id: string;
   sessionId: string;
   messageId: string;
-  toolName: "read_file" | "list_dir" | "search_files" | "write_file" | "edit_file" | "run_command";
+  toolName: ChatToolName;
   inputJson: string;
   scope: "inside_project" | "outside_project";
   riskWarning: string | null;

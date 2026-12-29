@@ -5,6 +5,11 @@ export const CHAT_TOOL_NAMES = [
   "write_file",
   "edit_file",
   "run_command",
+  "git_diff",
+  "git_log",
+  "project_summary",
+  "read_artifact",
+  "task_details",
 ] as const;
 export type ChatToolName = (typeof CHAT_TOOL_NAMES)[number];
 

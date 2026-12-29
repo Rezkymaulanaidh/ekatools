@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CHAT_TOOL_NAMES } from "../chat";
 import { CHAT_MESSAGE_MAX_LENGTH, CHAT_TITLE_MAX_LENGTH } from "../constants";
 
 export const createChatSessionRequestSchema = z.strictObject({
@@ -35,14 +36,7 @@ const exportedChatToolCallSchema = z.strictObject({
   id: z.string().min(1).max(128),
   sessionId: z.string().min(1).max(128),
   messageId: z.string().min(1).max(128),
-  toolName: z.enum([
-    "read_file",
-    "list_dir",
-    "search_files",
-    "write_file",
-    "edit_file",
-    "run_command",
-  ]),
+  toolName: z.enum(CHAT_TOOL_NAMES),
   input: z.record(z.string(), z.unknown()),
   scope: z.enum(["inside_project", "outside_project"]),
   riskWarning: z.string().nullable(),

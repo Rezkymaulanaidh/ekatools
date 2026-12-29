@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe("getChatToolDefinitions", () => {
-  it("exposes all six tools with camelCase parameter schemas", () => {
+  it("exposes all eleven tools with camelCase parameter schemas", () => {
     const defs = getChatToolDefinitions();
     expect(defs.map((def) => def.name)).toEqual([
       "read_file",
@@ -50,6 +50,11 @@ describe("getChatToolDefinitions", () => {
       "write_file",
       "edit_file",
       "run_command",
+      "git_diff",
+      "git_log",
+      "project_summary",
+      "read_artifact",
+      "task_details",
     ]);
     const props = (name: string) => {
       const def = defs.find((item) => item.name === name);
