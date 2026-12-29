@@ -148,12 +148,9 @@ function errorFromResponse(status: number, parsed: unknown): ApiError {
   });
 }
 
-export async function apiFetch<T>(path: string, init: ApiFetchInit = {}): Promise<T> {
-  const url = apiUrl(path);
-  const method = (init.method ?? "GET").toUpperCase();
+function requireSessionToken(): string {
   const token = getSessionToken();
-  const isHealth = url === "/api/health" || url.startsWith("/api/health?");
-  if (token === null && !isHealth) {
+  if (token === null) {
     throw new ApiError(
       "Session token missing. Open this studio via `eka open` (session token required).",
       {
@@ -163,6 +160,14 @@ export async function apiFetch<T>(path: string, init: ApiFetchInit = {}): Promis
       },
     );
   }
+  return token;
+}
+
+export async function apiFetch<T>(path: string, init: ApiFetchInit = {}): Promise<T> {
+  const url = apiUrl(path);
+  const method = (init.method ?? "GET").toUpperCase();
+  const isHealth = url === "/api/health" || url.startsWith("/api/health?");
+  const token = isHealth && getSessionToken() === null ? null : requireSessionToken();
 
   const hasBody = init.body !== undefined;
   const headers = buildApiHeaders({
@@ -202,4 +207,76 @@ export async function apiFetch<T>(path: string, init: ApiFetchInit = {}): Promis
     });
   }
   return parsed as T;
+}
+
+export interface LiveFrameUploadResult {
+  accepted: true;
+  expiresAt: string;
+}
+
+export async function uploadLiveFrame(
+  sessionId: string,
+  blob: Blob,
+  signal?: AbortSignal,
+): Promise<LiveFrameUploadResult> {
+  const token = requireSessionToken();
+  const headers = buildApiHeaders({
+    token,
+    csrf: getCsrfToken(),
+    method: "PUT",
+    hasBody: false,
+  });
+  headers["Content-Type"] = "image/jpeg";
+  const response = await fetch(
+    apiUrl(`/chat/sessions/${encodeURIComponent(sessionId)}/live-screen/frame`),
+    {
+      method: "PUT",
+      headers,
+      body: blob,
+      credentials: "same-origin",
+      ...(signal ? { signal } : {}),
+    },
+  );
+  if (!response.ok) {
+    throw await parseApiErrorResponse(response);
+  }
+  let parsed: unknown;
+  try {
+    parsed = (await response.json()) as unknown;
+  } catch {
+    parsed = undefined;
+  }
+  if (
+    !isRecord(parsed) ||
+    parsed.accepted !== true ||
+    typeof parsed.expiresAt !== "string" ||
+    parsed.expiresAt.length === 0
+  ) {
+    throw new ApiError("Server returned an invalid live frame response", {
+      code: "INVALID_RESPONSE",
+      status: response.status,
+    });
+  }
+  return { accepted: true, expiresAt: parsed.expiresAt };
+}
+
+export async function clearLiveFrame(sessionId: string): Promise<void> {
+  const token = requireSessionToken();
+  const headers = buildApiHeaders({
+    token,
+    csrf: getCsrfToken(),
+    method: "DELETE",
+    hasBody: false,
+  });
+  const response = await fetch(
+    apiUrl(`/chat/sessions/${encodeURIComponent(sessionId)}/live-screen`),
+    {
+      method: "DELETE",
+      headers,
+      credentials: "same-origin",
+    },
+  );
+  if (!response.ok) {
+    throw await parseApiErrorResponse(response);
+  }
 }
