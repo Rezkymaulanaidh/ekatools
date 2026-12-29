@@ -3,6 +3,48 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.4.4 — 2026-12-29
+
+No new runtime dependencies. Adds project organization, an optional design
+guide, live browser-tab vision for chat, rerunnable failed tasks, expanded chat
+inspection tools, and navigation and UI improvements.
+
+### Added
+
+- **Project categories and tags.** Every project has one of 11 fixed categories
+  and up to 5 normalized tags. The web workspace groups projects by category and
+  supports category, tag, and text filtering plus search.
+- **Optional `DESIGN.md` design guide.** Add a project-root design guide from
+  four built-in templates or import Markdown, preview it as plain text, replace
+  or remove it from settings. Planning injects the guide into PRD, stack, and
+  task prompts; UI execution reads it from the worktree or project root.
+  Existing artifacts are not rewritten when the guide changes.
+- **Live AI screen for browser tabs.** Opt-in browser-tab sharing with explicit
+  permission, local preview, pulsing LIVE indicator, and Stop control. Frames are
+  in-memory JPEG stills (long edge up to 1280 px, about every 1.5 s, 10 s TTL)
+  and are never persisted, logged, audited, or exported by ekatools. Project
+  settings include an `auto` / `enabled` / `disabled` vision override.
+- **Failed task rerun.** Failed tasks whose latest run failed or was interrupted
+  can be rerun as a new linked attempt (`parentRunId` plus incremented
+  `attempt`) while preserving prior runs, events, and diffs. The board includes a
+  dedicated Failed column and rerun actions in board, run, and review views.
+- **Expanded read-only chat tools.** Five new approval-gated tools:
+  `git_diff`, `git_log`, `project_summary`, `read_artifact`, and `task_details`.
+  They are project-scoped, read-only, bounded, and redacted; project-only tools
+  fail clearly in workspace chats.
+- **Collapsible sidebar and command palette.** The desktop sidebar collapses to a
+  persistent icon rail (`ekatools.sidebar.collapsed`), while the mobile drawer is
+  unchanged. `Ctrl/Cmd+K` opens a searchable command palette for projects,
+  navigation, chat actions, sidebar toggle, and theme switch.
+
+### Changed
+
+- **UI improvements.** Added icon coverage, restrained loading skeletons, empty
+  states with clear actions, staggered card reveals, active chip and card hover
+  transitions, a distinct Failed board column, readable live-screen status
+  banners, and settings section treatments, with reduced-motion fallbacks.
+- Version bumped to `0.4.4`.
+
 ## 0.4.3 — 2026-12-28
 
 No new runtime dependencies. Focused on web UI improvements and a clearer AI

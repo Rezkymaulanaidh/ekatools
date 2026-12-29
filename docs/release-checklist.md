@@ -1,9 +1,40 @@
-# Release checklist (0.4.3, 0.4.2, 0.4.1, 0.4.0, and 0.3.1 prerelease history)
+# Release checklist (0.4.4, 0.4.3, 0.4.2, 0.4.1, 0.4.0, and 0.3.1 prerelease history)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
+
+**Status (2026-12-29 UTC):** `0.4.4` release preparation is in progress with
+project categories/tags, optional `DESIGN.md`, live browser-tab screen, failed
+task rerun, expanded read-only chat tools, collapsible sidebar, command palette,
+and UI improvements. Version manifests/constants are bumped and documentation
+is updated; full verification evidence is recorded below after the release gate.
+Tagging, pushing, and publishing are **PENDING** explicit user approval.
+
+## 0.4.4 (prerelease) — automated gates
+
+| Check | Evidence | Status |
+|---|---|---|
+| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2026-12-29): all seven declarations are `0.4.4`; no `0.4.3` declarations remain |
+| Lint (Biome) | `bun run lint` | **PENDING** — record actual result after release gate |
+| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | **PENDING** — record actual result after release gate |
+| Test suite | `bun run test` | **PENDING** — record actual result and coverage after release gate |
+| Web production build | `bun run build:web` | **PENDING** — record actual result after release gate |
+| CLI E2E | `bun run test:e2e` | **PENDING** — record actual result after release gate |
+| Release binaries | `.github/workflows/release.yml` (tag push `v0.4.4`) | **PENDING** — no tag, push, or publication until explicit user approval |
+| Installer script | `scripts/install.test.ts` included in full test suite | **PENDING** — offline tests recorded with full suite; live install of 0.4.4 deferred to `v1.0` |
+| AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING** — GitHub AI Scan monthly quota; retry from Security UI next month |
+
+## 0.4.4 (prerelease) — manual and live-provider checks
+
+| Check | Evidence | Status |
+|---|---|---|
+| Manual browser walkthrough of categories/tags, DESIGN.md, sidebar, command palette search/navigation, failed rerun UI, and reduced-motion behavior | Manual run in desktop browser | **PENDING** — manual browser smoke deferred to `v1.0` |
+| Live screen with a real browser tab and vision-capable live provider (permission, local preview, frame upload, Stop/cleanup, vision override, provider error handling) | Manual run with provider keys and browser tab capture | **PENDING** — manual live-provider smoke deferred to `v1.0` |
+| Live provider build + live deploy/rollback + real-project upgrade | Manual run with provider keys | **PENDING** — manual smoke deferred to `v1.0` |
+| Real-Docker sandbox run | Optional `EKA_DOCKER_TESTS=1` integration test | **PENDING** — manual smoke deferred to `v1.0` |
+| Live `install.sh` on Linux/macOS and real-machine binary upgrade | Manual run | **PENDING** — released assets not published yet; deferred to `v1.0` |
 
 **Status (2026-12-28 UTC):** `0.4.3` is a UI improvements prerelease focused
 on the refreshed web studio, enlarged and fullscreen AI chat panels, and

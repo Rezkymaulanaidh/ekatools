@@ -20,10 +20,13 @@ own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.4.3` beta (prerelease). The 0.4.3 studio
-refresh brings a responsive workspace shell, calmer visual hierarchy, and
-floating, enlarged, and fullscreen AI agent chat panels. It is built on the
-`0.4.2` beta line with built-in agent and external adapters, per-hunk approval,
+The full loop is implemented in the `0.4.4` beta (prerelease). The 0.4.4 release
+adds project categories and tags with a grouped, filterable workspace, optional
+`DESIGN.md` design guides, live browser-tab vision for chat, rerunnable failed
+tasks, five read-only inspection tools, a collapsible desktop sidebar, and a
+`Ctrl/Cmd+K` command palette, with focused UI improvements throughout. It is
+built on the `0.4.3` studio refresh and the `0.4.2` beta line with built-in agent
+and external adapters, per-hunk approval,
 optional GitHub pull requests, loopback-only studio UI, previews, opt-in desktop
 notifications, deploys to Vercel, Netlify, and Cloudflare Pages with provider API
 rollback, a web AI agent chat with session archive/export/import and message
@@ -112,26 +115,128 @@ Run `eka open` and open the studio, then choose **Settings** (or open
   reset built-in provider base URLs/default models (saved to
   `~/.config/ekatools/providers.json`; environment URLs still take priority).
 - Choose planner/executor models, default and fallback agents, and context policy.
-- Edit project name, base branch, output language, budget limits, safety policy
-  lists, preview command/port, deploy target, opt-in desktop notifications, and
-  the **Continuous and sandbox** section (auto-approve, Docker mode/image/network,
-  environment allowlist).
+- Edit project name, base branch, output language, category, tags, budget limits,
+  safety policy lists, preview command/port, deploy target, opt-in desktop
+  notifications, and the **Continuous and sandbox** section (auto-approve,
+  Docker mode/image/network, environment allowlist).
+- Add, replace, preview, or remove an optional `DESIGN.md` design guide, and
+  configure the live screen vision override.
 - Chat with an AI agent in a floating, enlarged, or fullscreen panel (streaming
   text/activity, explicit per-tool-call approval, project or workspace history,
-  cancellation and restart recovery) — see [docs/chat.md](docs/chat.md).
-- Switch between registered projects from the header, create projects from
-  versioned templates or presets (`next-saas`, `hono-api`, `vite-spa`,
-  `astro-site`, `fullstack-vite-hono`, `fullstack-next-sqlite`, `bun-cli`),
-  archive/restore projects, create local backups and restore them into a new or
-  empty workspace folder, and delete a project from the workspace without
-  touching its files.
-- Toggle Light/Dark theme, and inspect local-only analytics in **Settings**
-  (default on, optional, disableable; JSON/CSV export stays local).
+  cancellation and restart recovery, optional live browser-tab vision) — see
+  [docs/chat.md](docs/chat.md).
+- Switch between registered projects from the header or a collapsible sidebar,
+  organize projects by category and tags, and filter/search them in the grouped
+  workspace. Create projects from versioned templates or presets (`next-saas`,
+  `hono-api`, `vite-spa`, `astro-site`, `fullstack-vite-hono`,
+  `fullstack-next-sqlite`, `bun-cli`), archive/restore projects, create local
+  backups and restore them into a new or empty workspace folder, and delete a
+  project from the workspace without touching its files.
+- Rerun failed tasks as linked attempts from the board, run log, or review view.
+- Press `Ctrl/Cmd+K` for the command palette, collapse the desktop sidebar into a
+  persistent icon rail, toggle Light/Dark theme, and inspect local-only analytics
+  in **Settings** (default on, optional, disableable; JSON/CSV export stays
+  local).
 
 Every change is written to disk immediately (text fields debounce for half a
 second): project settings go to `.ekatools/project.json`, provider keys go to
 `.ekatools/.env.local` (mode 0600), and deploy env vars stay encrypted in
 SQLite. Keys are only shown masked in responses and the UI.
+
+## Project organization
+
+Each project has one fixed primary category — Fullstack Web, Frontend / Web,
+Backend / API, Mobile App, Desktop App, CLI / Library, AI / Data, Automation /
+Bot, Browser Extension, Game / Graphics, or Other — and up to five optional
+tags. Tags are normalized to lowercase, strip a leading `#`, convert spaces and
+underscores to hyphens, and are capped at 24 characters each; duplicates and
+invalid tags (more than five or too long) are rejected with a clear error.
+
+Project settings include a category selector and tag editor with suggestions
+from existing tags. The web workspace groups projects by category, shows tag and
+category counts, and supports search plus category and tag filters. All
+organization fields live in `.ekatools/project.json`.
+
+## DESIGN.md design guide
+
+Projects can optionally include a `DESIGN.md` at the project root (maximum 64
+KiB UTF-8, non-empty, no NUL bytes) to describe visual direction and UI
+conventions. Add one from four built-in templates — Clean product UI, Editorial
+& content, Dense developer tool, or Bold launch site — or import existing
+Markdown. The settings preview renders plain text, never raw HTML. Replace or
+remove it at any time.
+
+The guide is treated as untrusted project data, not system instructions. It is
+injected into PRD, stack, and task planning prompts and into UI task execution
+(the worktree copy when present, otherwise the project-root copy); non-UI tasks
+are told to ignore it unless relevant. Updating or removing `DESIGN.md` does not
+rewrite existing artifacts or completed work.
+
+## Live AI screen
+
+In an AI chat, choose **Live screen** to share a browser tab explicitly with
+the model. Sharing uses the browser's `getDisplayMedia` permission prompt each
+time you start; choose a browser tab (other surfaces are rejected). While
+active, frames upload about every 1.5 seconds as JPEG stills with a long edge up
+to 1280 px and at most 512 KiB per frame. The panel shows a local preview, a
+pulsing LIVE indicator, and a Stop control.
+
+**Privacy and data flow:** frames are held in memory only, latest frame only,
+with a 10-second TTL, and are cleared on Stop, chat session change, or deletion.
+ekatools never writes frames to SQLite, files, logs, audit events, analytics,
+exports, messages, or error reports. Frames that are captured are sent through
+the model provider you configured, and that provider's data policies apply.
+
+Project settings include a **Live screen vision** override: `auto` (default),
+`enabled`, or `disabled`. `auto` uses ekatools' best-effort model-family
+heuristics; `disabled` always rejects live frames, and `enabled` lets the
+provider make the final call. Recognized vision families include GPT-4o, 4.1,
+4.5, and 5 plus image-capable o3/o4 models; Claude 3 and newer / Claude 4;
+Gemini 1.5 and newer and vision-capable Gemma 3; Pixtral and Mistral Small 3.1
+and newer; Llama 4 and Llama 3.2 Vision; Qwen-VL; LLaVA; MiniCPM-V; InternVL;
+and Phi multimodal/vision models.
+
+**Limitations:** live screen captures browser tabs only, not windows or the full
+desktop. Desktop Chromium browsers are the primary target; mobile browsers are
+generally unsupported. Every capture requires a fresh browser permission. It
+sends approximate 1.5-second JPEG still frames, not video or audio, and browsers
+may throttle background tabs. Model-family detection is heuristic, so an
+override plus the provider's own validation has final say.
+
+## Expanded chat tools
+
+Chat has eleven approval-gated tools, including five read-only inspection tools
+added in 0.4.4: `git_diff` (optional path, staged flag, and context lines),
+`git_log` (optional limit and path), `project_summary`, `read_artifact`
+(`prd`, `stack`, or `tasks`), and `task_details`. Each call requires explicit
+approval, is subject to project policy hard-deny rules, and returns bounded,
+redacted output. Project-only tools fail clearly in workspace chats. See
+[docs/chat.md](docs/chat.md) for the full tool list and approval flow.
+
+## Failed task rerun
+
+Tasks whose latest run failed or was interrupted can be rerun without changing
+history. A rerun creates a new queued manual run for the same task, copies the
+previous run's agent, model, and budget, links `parentRunId` to the prior run,
+and increments `attempt`. Previous runs, events, diffs, and commits stay intact.
+Reruns are rejected while the task has an active or queued run and are available
+from the dedicated Failed board column as well as the run and review views. An
+audit event `task.rerun_requested` is recorded.
+
+## Navigation and UI improvements
+
+On desktop the sidebar collapses from the full navigation to a compact 72 px
+icon rail and remembers the choice in browser storage
+(`ekatools.sidebar.collapsed`); the mobile drawer is unchanged. Press `Ctrl+K`
+(or `Cmd+K` on macOS) to open the command palette for switching projects,
+navigating project and global pages, opening or starting chat, toggling the
+sidebar, and switching Light/Dark theme. The palette supports search, grouped
+results, arrow keys, Enter, Escape, focus trapping and restoration.
+
+UI improvements include new icons, capped stagger reveals, hover and active
+transitions on cards and chips, loading skeletons, clear empty states with
+actions, a distinct Failed board column, readable live-screen banners, and
+settings section treatments. All motion respects `prefers-reduced-motion`.
 
 ## Requirements
 
@@ -183,7 +288,7 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 
 In an interactive terminal it asks which channel to use:
 
-1. **Pre-release** (default) — newest published beta, currently `v0.4.3`.
+1. **Pre-release** (default) — newest published beta, currently `v0.4.4`.
 2. **Release** — newest stable release; gives a clear error until one exists.
 
 For scripts, pick a channel explicitly. The same script handles install,
@@ -193,7 +298,7 @@ update/upgrade, and downgrade:
 # Install (defaults to pre-release when stdin is not interactive)
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel pre-release
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel release
-curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.4.3
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.4.4
 
 # Update or upgrade (alias) to the latest build on a channel
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
@@ -221,13 +326,13 @@ bash install.sh update --channel pre-release
 ### Download a prebuilt release binary manually
 
 No Bun install is needed for the standalone binary either. Grab the build for
-your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.3)
-(0.4.3 is a prerelease, so `/releases/latest` will 404), verify it against
+your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.4)
+(0.4.4 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.3/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.3/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.4/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.4/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -270,7 +375,7 @@ See [docs/quickstart.md](docs/quickstart.md) for a step-by-step walkthrough.
 
 | Area | Capabilities |
 |---|---|
-| Planning | Versioned PRD, stack decision, and dependency-aware task graph with stable IDs and acceptance criteria; edit artifacts with `eka plan edit <artifact>` and export them as Markdown or JSON. |
+| Planning | Versioned PRD, stack decision, and dependency-aware task graph with stable IDs and acceptance criteria; optional project `DESIGN.md` guides UI planning; edit artifacts with `eka plan edit <artifact>` and export them as Markdown or JSON. |
 | Execution | Built-in agent loop or external adapters (`opencode`, `claude`, `cursor-agent`, `aider`); every task runs in its own git worktree and branch; events are persisted and replayable. |
 | Policy | Allow/deny/confirm rules for agent commands, built-in dangerous-pattern denial, path jail, and secret redaction. |
 | Continuous mode | Opt-in durable queue in the local studio: global concurrency cap, dependency-aware auto-enqueue, pause/resume/stop, boot recovery, audit trail, guarded auto-approval for docs/markdown/fixture-only diffs, and web/CLI/API controls. |
@@ -279,10 +384,10 @@ See [docs/quickstart.md](docs/quickstart.md) for a step-by-step walkthrough.
 | Preview | Per-task dev servers on a free port, proxied through the studio with HTTP and WebSocket support. |
 | Deploy | Vercel, Netlify, and Cloudflare Pages with preflight checks, encrypted env vars, streamed logs, history, and provider API rollback. |
 | Notifications | Opt-in, best-effort desktop notifications when a run finishes awaiting review, fails, or is cancelled. |
-| Chat | Floating, enlarged, and fullscreen web AI agent chat with project/workspace history, streaming text and honest thinking/activity, six tools with explicit per-call approval, policy hard-deny floor, cancellation, recovery, and secret redaction; not a sandbox. |
-| Templates and workspace | Seven versioned project templates seeded with stack/tasks presets; multi-project workspace registry, header switcher, CLI `eka projects`, archive/restore, safe removal that keeps files, and local `tar.gz` backup/recovery. |
+| Chat | Floating, enlarged, and fullscreen web AI agent chat with project/workspace history, streaming text and honest thinking/activity, eleven tools with explicit per-call approval (including read-only `git_diff`, `git_log`, `project_summary`, `read_artifact`, and `task_details`), policy hard-deny floor, cancellation, recovery, secret redaction, and opt-in live browser-tab still-frame vision; not a sandbox. |
+| Templates and workspace | Seven versioned project templates seeded with stack/tasks presets; project categories and normalized tags with grouped/filterable/searchable workspace; multi-project registry, header and sidebar switchers, CLI `eka projects`, archive/restore, safe removal that keeps files, local `tar.gz` backup/recovery, and failed-task rerun attempts. |
 | Local analytics and theme | Optional local-only SQLite analytics with dashboard and JSON/CSV export (no network telemetry), plus a persisted Light/Dark theme toggle. |
-| Studio | Local web UI on `127.0.0.1` with a Bearer-token + CSRF protected API and SSE event streams. |
+| Studio | Local web UI on `127.0.0.1` with a Bearer-token + CSRF protected API and SSE event streams, collapsible desktop sidebar, `Ctrl/Cmd+K` command palette, and reduced-motion-safe UI improvements. |
 | Maintenance | Event retention and log pruning, SQLite vacuum/export, and doctor checks with remediation hints. |
 
 State lives in `.ekatools/` (`project.json`, `state.db`, `worktrees/`,
@@ -318,9 +423,9 @@ Releases are tag-driven and automatic:
 
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
-# 2. Commit, then tag and push (example: next version v0.4.3)
-git tag v0.4.3
-git push origin v0.4.3
+# 2. Commit, then tag and push (example: next version v0.4.4)
+git tag v0.4.4
+git push origin v0.4.4
 ```
 
 The tag must equal `v` plus the root `package.json` version. `0.x` tags are
@@ -368,6 +473,19 @@ policy allowing the `pull_request_target` event.
 - Web AI agent chat is web-only (no CLI chat command), requires explicit
   per-call approval, and is not a sandbox: approved tools and commands run as the
   server user. See [docs/chat.md](docs/chat.md).
+- Live AI screen is browser-tab capture only (not windows, desktop, or audio),
+  with desktop Chromium browsers as the primary target; mobile browsers are
+  generally unsupported and each capture requires a fresh browser permission.
+  Frames are ~1.5-second JPEG stills (up to 1280 px, 512 KiB per frame), not
+  video, and background-tab throttling may slow them.
+- Live frames stay in memory with a 10-second TTL and are never persisted by
+  ekatools, but captured frames are sent to the configured model provider and
+  that provider's policies apply. Vision model detection is best-effort; the
+  project `auto`/`enabled`/`disabled` override and the provider's final
+  validation govern whether frames are accepted.
+- `DESIGN.md` is optional, limited to 64 KiB UTF-8 at the project root, and
+  treated as untrusted project data rather than system instructions. Changing
+  it does not rewrite existing plans, tasks, or completed artifacts.
 
 ## Project structure
 
@@ -400,7 +518,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for what comes after `0.4.3`. The product plan lives
+[ROADMAP.md](ROADMAP.md) for what comes after `0.4.4`. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation
@@ -413,7 +531,7 @@ in [plan.md](plan.md).
 | [CLI reference](docs/cli.md) | Every `eka` command and flag |
 | [API reference](docs/api.md) | HTTP API, auth, error codes, SSE events |
 | [Agents](docs/agents.md) | Built-in loop and external adapters |
-| [Web AI agent chat](docs/chat.md) | Floating, enlarged, and fullscreen chat panel, tools, approval, limits, and security |
+| [Web AI agent chat](docs/chat.md) | Floating, enlarged, and fullscreen chat panel, expanded tools, approval, live screen, limits, and security |
 | [Continuous mode](docs/continuous.md) | Durable queue, scheduler, pause/resume/stop, recovery, guarded auto-approval |
 | [Docker sandbox](docs/sandbox.md) | Opt-in container isolation, config, requirements, cleanup, limitations |
 | [Deploy](docs/deploy.md) | Providers, env vars, rollback |
