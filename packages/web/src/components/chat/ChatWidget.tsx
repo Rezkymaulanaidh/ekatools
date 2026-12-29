@@ -12,6 +12,7 @@ import type {
   ChatToolCallDto,
   SendChatMessageResponse,
 } from "@ekatools/shared";
+import { VISION_FAMILY_GUIDANCE } from "@ekatools/shared";
 import {
   type ChangeEvent,
   type PointerEvent,
@@ -22,7 +23,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { ApiError, apiFetch, getSessionToken, parseApiErrorResponse } from "../../lib/api";
+import {
+  ApiError,
+  apiFetch,
+  clearLiveFrame,
+  getSessionToken,
+  parseApiErrorResponse,
+  uploadLiveFrame,
+} from "../../lib/api";
 import {
   applyChatEvent,
   type ChatPanelPosition,
@@ -38,6 +46,12 @@ import {
   saveChatPanelPosition,
 } from "../../lib/chat";
 import { describeChatToolCall } from "../../lib/chat-tools";
+import {
+  type LiveScreenCaptureHandle,
+  type LiveScreenState,
+  liveScreenDisabledReason,
+  startLiveScreenCapture,
+} from "../../lib/live-screen";
 import { useProject } from "../../lib/queries";
 import { Icon } from "../Icon";
 
@@ -282,6 +296,10 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [snapshotVersion, setSnapshotVersion] = useState(0);
+  const [liveState, setLiveState] = useState<LiveScreenState>("idle");
+  const [liveMessage, setLiveMessage] = useState<string | null>(null);
+  const [livePreview, setLivePreview] = useState<string | null>(null);
+  const [liveInfoOpen, setLiveInfoOpen] = useState(false);
 
   const scopeKey = chatScopeKey(projectId);
   const projectQuery = useProject(projectId);
@@ -304,6 +322,9 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
   const sendAbortRef = useRef<AbortController | null>(null);
   const actionAbortRef = useRef<AbortController | null>(null);
   const cancelAbortRef = useRef<AbortController | null>(null);
+  const liveHandleRef = useRef<LiveScreenCaptureHandle | null>(null);
+  const liveSessionRef = useRef<string | null>(null);
+  const liveScopeRef = useRef<string | null>(null);
 
   useEffect(() => {
     openRef.current = open;
@@ -311,6 +332,41 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     currentSessionIdRef.current = currentSessionId;
     positionRef.current = position;
   }, [open, scopeKey, currentSessionId, position]);
+
+  const stopLiveScreen = useCallback(async () => {
+    const sessionId = liveSessionRef.current;
+    const handle = liveHandleRef.current;
+    liveSessionRef.current = null;
+    liveScopeRef.current = null;
+    liveHandleRef.current = null;
+    if (handle) {
+      try {
+        await handle.stop();
+      } catch {
+        // Capture cleanup is best-effort.
+      }
+    }
+    if (sessionId !== null) {
+      try {
+        await clearLiveFrame(sessionId);
+      } catch {
+        // Clearing an expired or deleted session frame is best-effort.
+      }
+    }
+    setLivePreview(null);
+  }, []);
+
+  useEffect(() => {
+    if (liveScopeRef.current !== null && liveScopeRef.current !== scopeKey) {
+      void stopLiveScreen();
+    }
+  }, [scopeKey, stopLiveScreen]);
+
+  useEffect(() => {
+    if (liveSessionRef.current !== null && liveSessionRef.current !== currentSessionId) {
+      void stopLiveScreen();
+    }
+  }, [currentSessionId, stopLiveScreen]);
 
   useEffect(() => {
     const onResize = () => setViewport(currentViewport());
@@ -650,6 +706,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     return () => {
       openRef.current = false;
       scopeRef.current = "__unmounted__";
+      void stopLiveScreen();
       for (const ref of [
         sessionsAbortRef,
         snapshotAbortRef,
@@ -662,9 +719,23 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
         ref.current = null;
       }
     };
-  }, []);
+  }, [stopLiveScreen]);
 
   const activeTurn = snapshot?.activeTurn ?? null;
+  const capability = snapshot?.liveScreen ?? EMPTY_LIVE_SCREEN;
+  const hasCaptureApi =
+    typeof window !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.mediaDevices?.getDisplayMedia === "function" &&
+    typeof URL !== "undefined" &&
+    typeof URL.createObjectURL === "function" &&
+    typeof URL.revokeObjectURL === "function";
+  const liveDisabledReason = liveScreenDisabledReason(capability, hasCaptureApi);
+  const liveActive =
+    liveState === "requesting" ||
+    liveState === "live" ||
+    (liveState === "error" && liveHandleRef.current !== null && liveSessionRef.current !== null);
+  const canStartLive = currentSessionId !== null && liveDisabledReason === null && !liveActive;
   const scopeLabel =
     projectId === null ? "Workspace" : (projectQuery.data?.project.name ?? "Project");
   const canSend =
@@ -682,6 +753,67 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     if (element) element.scrollTop = element.scrollHeight;
   }, [scrollKey]);
 
+  const handleStartLiveScreen = async () => {
+    if (currentSessionId === null || liveDisabledReason !== null || liveActive) return;
+    const sessionId = currentSessionId;
+    const captureScope = scopeKey;
+    setLiveMessage(null);
+    setLivePreview(null);
+    setLiveState("requesting");
+    liveSessionRef.current = sessionId;
+    liveScopeRef.current = captureScope;
+    try {
+      const handle = await startLiveScreenCapture({
+        getDisplayMedia: (constraints) => navigator.mediaDevices.getDisplayMedia(constraints),
+        createVideo: () => document.createElement("video"),
+        createCanvas: () => document.createElement("canvas"),
+        uploadFrame: async (blob) => {
+          await uploadLiveFrame(sessionId, blob);
+        },
+        clearFrames: () => clearLiveFrame(sessionId),
+        onState: (state, message) => {
+          if (liveSessionRef.current !== sessionId) return;
+          if (state === "stopped") {
+            liveSessionRef.current = null;
+            liveScopeRef.current = null;
+            liveHandleRef.current = null;
+          }
+          setLiveState(state);
+          setLiveMessage(message ?? null);
+        },
+        onPreview: (url) => {
+          if (liveSessionRef.current === sessionId) setLivePreview(url);
+        },
+        setInterval: ((fn: () => void, ms?: number) =>
+          window.setInterval(fn, ms)) as unknown as typeof setInterval,
+        clearInterval: ((id: number) =>
+          window.clearInterval(id)) as unknown as typeof clearInterval,
+        createObjectURL: (blob) => URL.createObjectURL(blob),
+        revokeObjectURL: (url) => URL.revokeObjectURL(url),
+        isDocumentHidden: () => document.visibilityState === "hidden",
+      });
+      if (liveSessionRef.current !== sessionId || liveScopeRef.current !== captureScope) {
+        await handle.stop().catch(() => undefined);
+        await clearLiveFrame(sessionId).catch(() => undefined);
+        return;
+      }
+      liveHandleRef.current = handle;
+    } catch (caught) {
+      if (liveSessionRef.current === sessionId) {
+        liveSessionRef.current = null;
+        liveScopeRef.current = null;
+        liveHandleRef.current = null;
+        setLivePreview(null);
+        setLiveState("error");
+        setLiveMessage(caught instanceof Error ? caught.message : "Live screen could not start.");
+      }
+    }
+  };
+
+  const handleStopLiveScreen = async () => {
+    await stopLiveScreen();
+  };
+
   const handleSelectSession = (id: string) => {
     if (
       id.length === 0 ||
@@ -691,6 +823,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
     ) {
       return;
     }
+    void stopLiveScreen();
     snapshotAbortRef.current?.abort();
     streamAbortRef.current?.abort();
     currentSessionIdRef.current = id;
@@ -819,6 +952,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
       });
       if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
       const newSession = created.session;
+      void stopLiveScreen();
       snapshotAbortRef.current?.abort();
       streamAbortRef.current?.abort();
       currentSessionIdRef.current = newSession.id;
@@ -870,6 +1004,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
         signal: controller.signal,
       });
       if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
+      if (liveSessionRef.current === id) await stopLiveScreen();
       const remaining = sessions.filter((session) => session.id !== id);
       setSessions(remaining);
       setArchivedSessions((previous) => previous.filter((session) => session.id !== id));
@@ -923,6 +1058,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
         { method: "POST", body: {}, signal: controller.signal },
       );
       if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
+      void stopLiveScreen();
       const remaining = sessions.filter((session) => session.id !== id);
       setSessions(remaining);
       setArchivedSessions((previous) =>
@@ -972,6 +1108,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
         { method: "POST", body: {}, signal: controller.signal },
       );
       if (controller.signal.aborted || scopeRef.current !== scopeAtStart) return;
+      void stopLiveScreen();
       snapshotAbortRef.current?.abort();
       streamAbortRef.current?.abort();
       setArchivedSessions((previous) => previous.filter((session) => session.id !== id));
@@ -1579,7 +1716,98 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                     onChange={(event) => void handleImportFile(event)}
                   />
                 </label>
+                <div className="ml-auto flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={!canStartLive}
+                    title={liveDisabledReason ?? "Share a browser tab with chat"}
+                    aria-describedby={liveDisabledReason ? "live-screen-reason" : undefined}
+                    onClick={() => void handleStartLiveScreen()}
+                    className="eka-button eka-button-secondary px-2.5 py-1.5 text-xs"
+                  >
+                    <Icon name="screen" size={14} />
+                    {liveState === "live"
+                      ? "Live screen active"
+                      : liveState === "requesting"
+                        ? "Starting…"
+                        : "Live screen"}
+                  </button>
+                  <button
+                    type="button"
+                    aria-expanded={liveInfoOpen}
+                    aria-controls="live-screen-info"
+                    title="Live screen information"
+                    onClick={() => setLiveInfoOpen((open) => !open)}
+                    className="eka-button eka-button-secondary px-2 py-1.5 text-xs"
+                  >
+                    Info
+                  </button>
+                </div>
+                {liveDisabledReason ? (
+                  <span
+                    id="live-screen-reason"
+                    className="basis-full text-[11px] leading-relaxed text-muted"
+                  >
+                    {liveDisabledReason}
+                  </span>
+                ) : null}
+                {capability.frameAvailable ? (
+                  <span className="basis-full text-[11px] leading-relaxed text-muted">
+                    A recent tab frame is ready for the next message.
+                  </span>
+                ) : null}
+                {liveState === "error" && liveMessage && !liveActive ? (
+                  <span
+                    role="status"
+                    className="basis-full text-[11px] leading-relaxed text-status-danger-text"
+                  >
+                    {liveMessage}
+                  </span>
+                ) : null}
               </div>
+
+              {liveInfoOpen ? (
+                <section
+                  id="live-screen-info"
+                  role="dialog"
+                  aria-label="Live screen information"
+                  className="space-y-2 border-b border-line bg-canvas px-3 py-3 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold text-ink">Share a browser tab</h3>
+                    <button
+                      type="button"
+                      aria-label="Close live screen information"
+                      onClick={() => setLiveInfoOpen(false)}
+                      className="eka-icon-button"
+                    >
+                      <Icon name="x" size={14} />
+                    </button>
+                  </div>
+                  <p className="leading-relaxed text-muted">
+                    Choose one browser tab. Frames are captured about every 1.5 seconds and are sent
+                    only with your next chat request to the selected AI provider. Frames stay in
+                    memory for up to 10 seconds, are never saved, logged, audited or exported, and
+                    are cleared when you stop or leave the chat.
+                  </p>
+                  <p className="leading-relaxed text-muted">
+                    Live screen works only with browser tabs, not windows or entire screens.
+                  </p>
+                  <div>
+                    <p className="mb-1 font-medium text-ink">
+                      Models with recognized vision support
+                    </p>
+                    <ul className="space-y-1 leading-relaxed text-muted">
+                      {VISION_FAMILY_GUIDANCE.map((entry) => (
+                        <li key={entry.family}>
+                          <span className="font-medium text-ink">{entry.family}:</span>{" "}
+                          {entry.models}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </section>
+              ) : null}
 
               {archivedSessions.length > 0 ? (
                 <div className="flex items-center gap-2 border-b border-line px-3 py-2">
@@ -1851,6 +2079,55 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                   );
                 })}
               </div>
+
+              {liveActive ? (
+                <div className="border-t border-line bg-canvas px-3 py-2.5">
+                  <div className="flex items-start gap-2.5">
+                    {livePreview ? (
+                      <img
+                        src={livePreview}
+                        alt="Latest shared tab frame"
+                        className="h-12 w-20 rounded-lg border border-line object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-12 w-20 items-center justify-center rounded-lg border border-line bg-panel text-muted">
+                        <Icon name="screen" size={16} />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="eka-live-pulse inline-flex items-center gap-1 rounded-full border border-line bg-canvas px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-status-danger-text">
+                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                          LIVE
+                        </span>
+                        {snapshot?.liveScreen.frameAvailable ? (
+                          <span className="text-[11px] text-muted">Frame cached</span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-muted">
+                        The selected AI provider receives fresh tab frames. Frames are not saved by
+                        ekatools.
+                      </p>
+                      {liveState === "error" && liveMessage ? (
+                        <p
+                          role="status"
+                          className="mt-1 text-[11px] leading-relaxed text-status-danger-text"
+                        >
+                          {liveMessage}
+                        </p>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleStopLiveScreen()}
+                      className="eka-button eka-button-secondary px-2.5 py-1.5 text-xs"
+                    >
+                      <Icon name="stop" size={12} />
+                      Stop
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
               <form
                 className="border-t border-line p-3"

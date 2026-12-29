@@ -92,6 +92,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           ["custom-providers", "Custom providers"],
           ["analytics", "Local analytics"],
           ["models-agent", "Models & agent"],
+          ["live-screen", "Live screen"],
           ["project", "Project"],
           ["organization", "Organization"],
           ["design-guide", "Design guide"],
@@ -182,11 +183,21 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           </section>
 
           {projectId === null && projectsQuery.isSuccess && projects.length === 0 ? (
-            <div className="rounded-xl border border-status-warn-border bg-status-warn-bg px-3.5 py-2.5 text-sm text-status-warn-text">
-              No project exists yet. You can still add provider keys for this workspace; create a
-              project from the home screen to unlock project, budget, safety, preview, and deploy
-              settings.
-            </div>
+            <>
+              <div className="rounded-xl border border-status-warn-border bg-status-warn-bg px-3.5 py-2.5 text-sm text-status-warn-text">
+                No project exists yet. You can still add provider keys for this workspace; create a
+                project from the home screen to unlock project, budget, safety, preview, and deploy
+                settings.
+              </div>
+              <section id="live-screen" className="eka-card scroll-mt-24 space-y-2 p-5">
+                <p className="eka-kicker">Live screen</p>
+                <h2 className="font-display text-xl text-ink">Vision override is per project</h2>
+                <p className="text-sm leading-relaxed text-muted">
+                  Live screen support follows each project&apos;s executor model and vision
+                  override. Select or create a project to configure it.
+                </p>
+              </section>
+            </>
           ) : null}
 
           {!selected && !missingRequested && projectsQuery.isLoading ? (

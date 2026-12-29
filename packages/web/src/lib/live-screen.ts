@@ -1,3 +1,10 @@
+import {
+  type ChatLiveScreenCapability,
+  detectModelVisionSupport,
+  resolveVisionCapability,
+  type VisionOverride,
+} from "@ekatools/shared";
+
 export const LIVE_FRAME_MAX_EDGE = 1280;
 export const LIVE_FRAME_MAX_BYTES = 512 * 1024;
 export const LIVE_FRAME_INITIAL_QUALITY = 0.65;
@@ -24,6 +31,51 @@ export interface LiveScreenCaptureDeps {
   revokeObjectURL?: (url: string) => void;
   isDocumentHidden?: () => boolean;
   intervalMs?: number;
+}
+
+export function liveScreenDisabledReason(
+  capability: ChatLiveScreenCapability,
+  hasCaptureApi: boolean,
+): string | null {
+  if (!hasCaptureApi) {
+    return "This browser does not expose browser-tab screen capture.";
+  }
+  if (capability.override === "disabled" || capability.reason === "override_disabled") {
+    return "Live screen is disabled in project settings.";
+  }
+  if (capability.reason === "unresolved_model" || capability.model === null) {
+    return "Choose an executor model to enable live screen.";
+  }
+  if (!capability.supported || capability.reason === "unsupported_model") {
+    return "The selected chat model does not accept image input.";
+  }
+  return null;
+}
+
+export function visionOverrideSummary(
+  model: string | null,
+  override: VisionOverride,
+): { supported: boolean; reason: string; warning: string | null } {
+  const resolved = resolveVisionCapability({ model, override });
+  const detected = model ? detectModelVisionSupport(model) : false;
+  let warning: string | null = null;
+  if (override === "disabled" || resolved.reason === "override_disabled") {
+    warning = "Live screen is disabled for this project.";
+  } else if (resolved.reason === "unresolved_model" || !model) {
+    warning = "Choose an executor model to enable live screen.";
+  } else if (override === "enabled" && !detected) {
+    warning =
+      "This model is not recognized as vision-capable. Frames will be sent, but the provider may reject them.";
+  } else if (!resolved.supported) {
+    warning = "This model does not appear to accept image input.";
+  }
+  return { supported: resolved.supported, reason: resolved.reason, warning };
+}
+
+export function visionOverridePatch(override: VisionOverride): {
+  liveScreen: { visionOverride: VisionOverride };
+} {
+  return { liveScreen: { visionOverride: override } };
 }
 
 export function chooseLiveFrameSize(

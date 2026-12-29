@@ -158,6 +158,13 @@ const paths: Record<string, ReactNode> = {
       <path d="M9 22V12h6v10" />
     </>
   ),
+  screen: (
+    <>
+      <rect width="20" height="14" x="2" y="3" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+    </>
+  ),
+  stop: <rect width="14" height="14" x="5" y="5" rx="2" fill="currentColor" />,
 };
 
 export type IconName = keyof typeof paths;

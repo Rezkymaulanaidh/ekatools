@@ -1,6 +1,13 @@
-import type { ProjectConfig, ProviderInfo, UpdateConfigRequest } from "@ekatools/shared";
+import {
+  type ProjectConfig,
+  type ProviderInfo,
+  type UpdateConfigRequest,
+  VISION_FAMILY_GUIDANCE,
+  type VisionOverride,
+} from "@ekatools/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { BUILTIN_AGENT_ID, selectAdapters } from "../../lib/adapters";
+import { visionOverridePatch, visionOverrideSummary } from "../../lib/live-screen";
 import { useAdapters, useUpdateProjectConfigMutation } from "../../lib/queries";
 import {
   formatModelList,
@@ -69,6 +76,8 @@ export function ProjectSettingsForm({
   const [denyText, setDenyText] = useState(config.policy.deny.join("\n"));
   const [requireText, setRequireText] = useState(config.policy.requireConfirmation.join("\n"));
   const [envAllowlistText, setEnvAllowlistText] = useState(config.sandbox.envAllowlist.join("\n"));
+  const executorModel = draft.model.executor?.trim() || null;
+  const liveScreenSummary = visionOverrideSummary(executorModel, draft.liveScreen.visionOverride);
 
   const pendingRef = useRef<UpdateConfigRequest | null>(null);
   const failedRef = useRef<UpdateConfigRequest | null>(null);
@@ -318,6 +327,74 @@ export function ProjectSettingsForm({
             onBlur={flush}
           />
         </Field>
+      </section>
+
+      <section id="live-screen" className="eka-card scroll-mt-24 space-y-4 p-5">
+        <div>
+          <p className="eka-kicker">Live screen</p>
+          <h2 className="mt-1 font-display text-2xl text-ink">Shared tab vision</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            Let the chat assistant see a browser tab you explicitly share. Frames stay in memory and
+            are never saved, logged, audited, or exported.
+          </p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-line bg-canvas p-3.5">
+            <p className="eka-label">Executor model</p>
+            <p className="mt-1 break-words font-mono text-xs text-ink">
+              {executorModel ?? "Auto — first configured model"}
+            </p>
+            <p className="mt-1.5 text-xs text-muted">
+              {liveScreenSummary.supported
+                ? `Frames can be sent (${liveScreenSummary.reason.replaceAll("_", " ")}).`
+                : "Frames are not currently enabled."}
+            </p>
+          </div>
+          <Field
+            label="Vision support override"
+            hint="Auto uses model-capability detection. Enable only when a custom model accepts image input."
+          >
+            <select
+              className="eka-select"
+              value={draft.liveScreen.visionOverride}
+              onChange={(event) => {
+                const value = event.target.value as VisionOverride;
+                updateText(
+                  () =>
+                    setDraft((current) => ({
+                      ...current,
+                      liveScreen: { visionOverride: value },
+                    })),
+                  visionOverridePatch(value),
+                  true,
+                );
+              }}
+            >
+              <option value="auto">Auto — detect from model name</option>
+              <option value="enabled">Enabled — send frames anyway</option>
+              <option value="disabled">Disabled — hide live screen</option>
+            </select>
+          </Field>
+        </div>
+        {liveScreenSummary.warning ? (
+          <div className="rounded-xl border border-status-warn-border bg-status-warn-bg px-3.5 py-2.5 text-xs leading-relaxed text-status-warn-text">
+            {liveScreenSummary.warning}
+          </div>
+        ) : null}
+        <div className="rounded-xl border border-line bg-canvas p-3.5">
+          <p className="eka-label">Recognized vision-capable model families</p>
+          <ul className="mt-2 grid gap-1.5 text-xs text-muted sm:grid-cols-2">
+            {VISION_FAMILY_GUIDANCE.map((entry) => (
+              <li key={entry.family}>
+                <span className="font-medium text-ink">{entry.family}</span>: {entry.models}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs leading-relaxed text-muted">
+          Live screen works only in browsers that support tab capture. The selected AI provider
+          receives fresh JPEG frames while sharing is active. Frames are not saved by ekatools.
+        </p>
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">
