@@ -31,12 +31,12 @@ import {
   chatScopeKey,
   clampChatPanelPosition,
   computeLargeChatPanelRect,
-  formatChatToolTarget,
   loadChatMinimized,
   loadChatPanelPosition,
   saveChatMinimized,
   saveChatPanelPosition,
 } from "../../lib/chat";
+import { describeChatToolCall } from "../../lib/chat-tools";
 import { useProject } from "../../lib/queries";
 import { Icon } from "../Icon";
 
@@ -1752,17 +1752,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                           {toolCalls.map((call) => {
                             const isPending =
                               call.decision === "pending" && call.status === "pending";
-                            const command =
-                              call.toolName === "run_command" &&
-                              typeof call.input.command === "string"
-                                ? call.input.command
-                                : null;
-                            const cwd =
-                              call.toolName === "run_command" &&
-                              typeof call.input.cwd === "string" &&
-                              call.input.cwd.length > 0
-                                ? call.input.cwd
-                                : null;
+                            const description = describeChatToolCall(call.toolName, call.input);
                             return (
                               <div
                                 key={call.id}
@@ -1771,7 +1761,7 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                                   <div className="flex min-w-0 items-center gap-1.5">
                                     <span className="font-mono text-[11px] font-semibold text-ink">
-                                      {call.toolName}
+                                      {description.title}
                                     </span>
                                     {call.scope === "outside_project" ? (
                                       <span className="eka-chip border-status-warn-border bg-status-warn-bg text-status-warn-text">
@@ -1785,19 +1775,11 @@ export function ChatWidget({ projectId, onOpenSettings }: ChatWidgetProps) {
                                     {toolStatusLabel(call)}
                                   </span>
                                 </div>
-                                <div className="mt-1.5 space-y-0.5 break-words font-mono text-[11px] leading-relaxed text-ink">
-                                  {command !== null ? (
-                                    <div>
-                                      <span className="text-muted">$ </span>
-                                      {command}
-                                    </div>
-                                  ) : (
-                                    <div>{formatChatToolTarget(call)}</div>
-                                  )}
-                                  {cwd !== null ? (
-                                    <div className="text-muted">cwd: {cwd}</div>
-                                  ) : null}
-                                </div>
+                                {description.summary.length > 0 ? (
+                                  <div className="mt-1.5 break-words font-mono text-[11px] leading-relaxed text-muted">
+                                    {description.summary}
+                                  </div>
+                                ) : null}
                                 {call.riskWarning ? (
                                   <p className="mt-1.5 text-[11px] leading-relaxed text-status-warn-text">
                                     {call.riskWarning}
