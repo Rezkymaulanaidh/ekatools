@@ -18,6 +18,7 @@ import type {
   GraphKind,
   GraphResponse,
   PlanResult,
+  ProjectCategory,
   ProjectConfig,
   ProjectDto,
   ProjectTemplateId,
@@ -37,6 +38,12 @@ import type {
   TaskDiff,
   TaskDto,
   UpdateConfigRequest,
+} from "@ekatools/shared";
+import {
+  isProjectCategory,
+  MAX_PROJECT_TAG_LENGTH,
+  MAX_PROJECT_TAGS,
+  normalizeProjectTags,
 } from "@ekatools/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -91,6 +98,8 @@ export interface CreateProjectRequest {
   path?: string;
   outputLanguage?: "en" | "id" | "auto";
   template?: ProjectTemplateId;
+  category?: ProjectCategory;
+  tags?: string[];
 }
 
 export interface CreateProjectResponse {
@@ -106,15 +115,26 @@ export function createProjectPayload(input: {
   path?: string;
   outputLanguage?: "en" | "id" | "auto";
   template?: ProjectTemplateId | "" | null;
+  category?: ProjectCategory;
+  tags?: string[];
 }): CreateProjectRequest {
   const name = input.name.trim();
   const idea = (input.idea ?? "").trim();
+  const tags = normalizeProjectTags(input.tags ?? []);
+  const cleanedTags =
+    tags.length > 0 &&
+    tags.length <= MAX_PROJECT_TAGS &&
+    tags.every((tag) => tag.length <= MAX_PROJECT_TAG_LENGTH)
+      ? tags
+      : [];
   return {
     name,
     ...(idea.length > 0 ? { idea } : {}),
     ...(input.path !== undefined ? { path: input.path } : {}),
     ...(input.outputLanguage !== undefined ? { outputLanguage: input.outputLanguage } : {}),
     ...(input.template ? { template: input.template } : {}),
+    ...(input.category && isProjectCategory(input.category) ? { category: input.category } : {}),
+    ...(cleanedTags.length > 0 ? { tags: cleanedTags } : {}),
   };
 }
 
