@@ -13,11 +13,14 @@ import {
   type ChatToolName,
   type ChatToolScope,
   EkaError,
+  isSafeRelativePath,
   type ProjectConfig,
 } from "@ekatools/shared";
+import type { Kysely } from "kysely";
 import { z } from "zod";
 import { createPolicy, evaluateToolCall, redactOutput } from "../agent/policy";
 import { capToolOutput, matchesGlob, spawnCommand, walkFiles } from "../agent/tools";
+import type { Database } from "../db/schema";
 import type { LlmToolDefinition } from "../llm/types";
 import {
   CHAT_COMMAND_TIMEOUT_DEFAULT_SECONDS,
@@ -30,6 +33,12 @@ import {
   CHAT_SEARCH_MAX_MATCHES,
   CHAT_WRITE_MAX_BYTES,
 } from "./constants";
+import { runGitReadOnly, validateGitPath } from "./git-tools";
+import {
+  collectProjectSummary,
+  getProjectTaskDetails,
+  readProjectArtifact,
+} from "./project-inspection";
 
 export type { ChatToolName };
 
@@ -38,6 +47,8 @@ export interface ChatToolRuntimeContext {
   homeDir: string;
   policy: ProjectConfig["policy"];
   knownSecrets?: string[];
+  db?: Kysely<Database>;
+  projectId?: string | null;
 }
 
 export interface PreparedChatToolCall {
@@ -60,6 +71,19 @@ const pathSchema = z
   .string()
   .min(1)
   .refine((value) => value.trim().length > 0, "Path must not be blank");
+
+const relativePathSchema = pathSchema.refine(
+  (value) => isSafeRelativePath(value),
+  "Path must be a safe relative path inside the project root",
+);
+
+const PROJECT_READ_TOOLS: ReadonlySet<ChatToolName> = new Set([
+  "git_diff",
+  "git_log",
+  "project_summary",
+  "read_artifact",
+  "task_details",
+]);
 
 const chatToolSchemas = {
   read_file: z.strictObject({
@@ -94,13 +118,13 @@ const chatToolSchemas = {
     timeout: z.number().int().min(1).max(CHAT_COMMAND_TIMEOUT_MAX_SECONDS).optional(),
   }),
   git_diff: z.strictObject({
-    path: pathSchema.optional(),
+    path: relativePathSchema.optional(),
     staged: z.boolean().optional(),
     context: z.number().int().min(0).max(12).optional(),
   }),
   git_log: z.strictObject({
     limit: z.number().int().min(1).max(20).optional(),
-    path: pathSchema.optional(),
+    path: relativePathSchema.optional(),
   }),
   project_summary: z.strictObject({}),
   read_artifact: z.strictObject({
@@ -337,7 +361,23 @@ function inputPathForTool(toolName: ChatToolName, input: Record<string, unknown>
   if (toolName === "run_command") {
     return typeof input.cwd === "string" && input.cwd.length > 0 ? input.cwd : ".";
   }
+  if (PROJECT_READ_TOOLS.has(toolName)) {
+    return typeof input.path === "string" ? input.path : ".";
+  }
   return typeof input.path === "string" ? input.path : "";
+}
+
+function requireProjectReadContext(
+  toolName: ChatToolName,
+  context: ChatToolRuntimeContext,
+): { db: Kysely<Database>; projectId: string; projectRoot: string } {
+  if (context.projectRoot === null || !context.projectId || !context.db) {
+    throw new EkaError(
+      "VALIDATION_ERROR",
+      `${toolName} requires a project-scoped chat. Open a project chat and try again.`,
+    );
+  }
+  return { db: context.db, projectId: context.projectId, projectRoot: context.projectRoot };
 }
 
 export function classifyChatToolScope(
@@ -362,6 +402,12 @@ export function prepareChatToolCall(
     throw validationError(String(toolName), [`Unknown tool: ${String(toolName)}`]);
   }
   const validated = validateChatToolInput(toolName, input);
+  if (PROJECT_READ_TOOLS.has(toolName)) {
+    const project = requireProjectReadContext(toolName, context);
+    if (typeof validated.path === "string") {
+      validateGitPath(project.projectRoot, validated.path);
+    }
+  }
   const scope = classifyChatToolScope(toolName, validated, context);
   let policyDecision: PreparedChatToolCall["policyDecision"] = "allow";
   let policyReason = "Tool does not execute commands";
@@ -378,6 +424,9 @@ export function prepareChatToolCall(
     const decision = evaluateToolCall(policy, { tool: toolName, input: validated });
     policyDecision = decision.decision;
     policyReason = decision.reason;
+  } else if (PROJECT_READ_TOOLS.has(toolName)) {
+    policyDecision = "ask";
+    policyReason = "Read-only project inspection requires your approval.";
   }
   return {
     toolName,
@@ -632,6 +681,113 @@ async function executeRunCommand(
   };
 }
 
+async function executeGitDiff(
+  input: Record<string, unknown>,
+  context: ChatToolRuntimeContext & { signal?: AbortSignal },
+): Promise<ChatToolExecutionResult> {
+  const project = requireProjectReadContext("git_diff", context);
+  const path = typeof input.path === "string" ? input.path : undefined;
+  if (path !== undefined) validateGitPath(project.projectRoot, path);
+  const args = [
+    "diff",
+    "--no-color",
+    "--no-ext-diff",
+    `--unified=${typeof input.context === "number" ? input.context : 3}`,
+    ...(input.staged === true ? ["--cached"] : []),
+    ...(path ? ["--", path] : []),
+  ];
+  try {
+    const result = await runGitReadOnly(project.projectRoot, args, {
+      ...(context.signal ? { signal: context.signal } : {}),
+    });
+    return {
+      ok: true,
+      output: sanitizeText(result.stdout.length > 0 ? result.stdout : "(no changes)", context),
+    };
+  } catch (error) {
+    return failure(error, context);
+  }
+}
+
+async function executeGitLog(
+  input: Record<string, unknown>,
+  context: ChatToolRuntimeContext & { signal?: AbortSignal },
+): Promise<ChatToolExecutionResult> {
+  const project = requireProjectReadContext("git_log", context);
+  const path = typeof input.path === "string" ? input.path : undefined;
+  if (path !== undefined) validateGitPath(project.projectRoot, path);
+  const limit = typeof input.limit === "number" ? input.limit : 10;
+  const args = [
+    "log",
+    "-n",
+    String(limit),
+    "--date=short",
+    "--pretty=format:%h%x09%ad%x09%s",
+    ...(path ? ["--", path] : []),
+  ];
+  try {
+    const result = await runGitReadOnly(project.projectRoot, args, {
+      ...(context.signal ? { signal: context.signal } : {}),
+    });
+    return {
+      ok: true,
+      output: sanitizeText(result.stdout.length > 0 ? result.stdout : "(no commits)", context),
+    };
+  } catch (error) {
+    return failure(error, context);
+  }
+}
+
+async function executeProjectSummary(
+  context: ChatToolRuntimeContext & { signal?: AbortSignal },
+): Promise<ChatToolExecutionResult> {
+  const project = requireProjectReadContext("project_summary", context);
+  const summary = await collectProjectSummary(project.db, project.projectId);
+  if (!summary) {
+    return {
+      ok: false,
+      output: "",
+      error: sanitizeText("Project was not found.", context),
+    };
+  }
+  return { ok: true, output: sanitizeText(JSON.stringify(summary, null, 2), context) };
+}
+
+async function executeReadArtifact(
+  input: Record<string, unknown>,
+  context: ChatToolRuntimeContext & { signal?: AbortSignal },
+): Promise<ChatToolExecutionResult> {
+  const project = requireProjectReadContext("read_artifact", context);
+  const kind = input.kind as "prd" | "stack" | "tasks";
+  const artifact = await readProjectArtifact(project.db, project.projectId, kind);
+  if (!artifact) {
+    return {
+      ok: false,
+      output: "",
+      error: sanitizeText(`No ${kind} artifact exists for this project yet.`, context),
+    };
+  }
+  const output = `Version ${artifact.currentVersion} (updated ${artifact.updatedAt})\n${artifact.content}`;
+  return { ok: true, output: sanitizeText(output, context) };
+}
+
+async function executeTaskDetails(
+  input: Record<string, unknown>,
+  context: ChatToolRuntimeContext & { signal?: AbortSignal },
+): Promise<ChatToolExecutionResult> {
+  const project = requireProjectReadContext("task_details", context);
+  const taskId = String(input.taskId);
+  const details = await getProjectTaskDetails(project.db, project.projectId, taskId);
+  if (!details) {
+    return {
+      ok: false,
+      output: "",
+      error: sanitizeText(`Task ${taskId} was not found in this project.`, context),
+    };
+  }
+  return { ok: true, output: sanitizeText(JSON.stringify(details, null, 2), context) };
+}
+
 export async function executeChatToolCall(
   prepared: PreparedChatToolCall,
   context: ChatToolRuntimeContext & { signal?: AbortSignal },
@@ -653,6 +809,16 @@ export async function executeChatToolCall(
       return executeEditFile(input, context);
     case "run_command":
       return executeRunCommand(input, context, context.signal);
+    case "git_diff":
+      return executeGitDiff(input, context);
+    case "git_log":
+      return executeGitLog(input, context);
+    case "project_summary":
+      return executeProjectSummary(context);
+    case "read_artifact":
+      return executeReadArtifact(input, context);
+    case "task_details":
+      return executeTaskDetails(input, context);
     default:
       throw validationError(String(prepared.toolName), [
         `Unknown tool: ${String(prepared.toolName)}`,
