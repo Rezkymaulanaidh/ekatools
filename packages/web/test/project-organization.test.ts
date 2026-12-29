@@ -1,8 +1,8 @@
 import type { ProjectDto } from "@ekatools/shared";
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_PROJECT_FILTERS,
   countProjectsByCategory,
+  DEFAULT_PROJECT_FILTERS,
   filterProjects,
   getTagSuggestions,
   groupProjectsByCategory,
@@ -49,9 +49,9 @@ const tool = project({
 
 describe("project organization helpers", () => {
   it("combines search, category and tag filters with AND semantics", () => {
-    expect(filterProjects([api, web, tool], { ...DEFAULT_PROJECT_FILTERS, search: "billing" })).toEqual([
-      api,
-    ]);
+    expect(
+      filterProjects([api, web, tool], { ...DEFAULT_PROJECT_FILTERS, search: "billing" }),
+    ).toEqual([api]);
     expect(
       filterProjects([api, web, tool], {
         ...DEFAULT_PROJECT_FILTERS,
@@ -110,7 +110,12 @@ describe("project organization helpers", () => {
   });
 
   it("suggests tags by frequency then alphabetically and respects the limit", () => {
-    expect(getTagSuggestions([api, web, tool])).toEqual(["typescript", "landing", "payments", "tooling"]);
+    expect(getTagSuggestions([api, web, tool])).toEqual([
+      "typescript",
+      "landing",
+      "payments",
+      "tooling",
+    ]);
     expect(getTagSuggestions([api, web, tool], 2)).toEqual(["typescript", "landing"]);
   });
 

@@ -308,6 +308,25 @@ html[data-theme="dark"] {
     white-space: nowrap;
   }
 
+  .eka-chip-active {
+    border-color: var(--eka-accent);
+    background-color: color-mix(in srgb, var(--eka-accent) 12%, transparent);
+    color: var(--eka-ink);
+  }
+
+  .eka-card-interactive {
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      transform 160ms ease;
+  }
+
+  .eka-card-interactive:hover {
+    border-color: color-mix(in srgb, var(--eka-accent) 35%, var(--eka-line));
+    box-shadow: 0 8px 22px -18px color-mix(in srgb, var(--eka-ink) 40%, transparent);
+    transform: translateY(-1px);
+  }
+
   .eka-input,
   .eka-select,
   .eka-textarea {

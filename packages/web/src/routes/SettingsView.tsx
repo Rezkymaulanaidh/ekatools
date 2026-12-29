@@ -93,6 +93,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           ["analytics", "Local analytics"],
           ["models-agent", "Models & agent"],
           ["project", "Project"],
+          ["organization", "Organization"],
           ["budget", "Budget"],
           ["safety", "Safety"],
           ["continuous-sandbox", "Continuous and sandbox"],

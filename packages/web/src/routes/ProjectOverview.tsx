@@ -1,12 +1,27 @@
 import {
   type DetectionReport,
+  PROJECT_CATEGORIES,
+  type ProjectCategory,
   type ProjectTemplateId,
+  projectCategoryLabel,
   projectTemplateSummaries,
 } from "@ekatools/shared";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Icon } from "../components/Icon";
+import { CategorySelect } from "../components/projects/CategorySelect";
+import { TagEditor } from "../components/projects/TagEditor";
 import { getSessionToken } from "../lib/api";
+import {
+  countProjectsByCategory,
+  DEFAULT_PROJECT_FILTERS,
+  filterProjects,
+  getTagSuggestions,
+  groupProjectsByCategory,
+  type ProjectOrganizationFilters,
+  resolveCategoryForTemplate,
+  toggleProjectTagFilter,
+} from "../lib/project-organization";
 import {
   archiveProjectConfirmationMessage,
   backupRestoreConfirmationMessage,
@@ -43,14 +58,37 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
   const [name, setName] = useState("");
   const [idea, setIdea] = useState("");
   const [template, setTemplate] = useState<ProjectTemplateId | "">("");
+  const [createCategory, setCreateCategory] = useState<ProjectCategory>("other");
+  const [categoryTouched, setCategoryTouched] = useState(false);
+  const [createTags, setCreateTags] = useState<string[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [filters, setFilters] = useState<ProjectOrganizationFilters>(DEFAULT_PROJECT_FILTERS);
   const [detection, setDetection] = useState<DetectionReport | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [exported, setExported] = useState<string[]>([]);
   const [restoreTarget, setRestoreTarget] = useState("");
 
-  const selected =
-    projects.data?.projects.find((project) => project.id === projectId) ??
-    (projectId ? undefined : projects.data?.projects[0]);
+  const selected = projectId
+    ? projects.data?.projects.find((project) => project.id === projectId)
+    : undefined;
+  const workspaceProjects = useMemo(
+    () => filterProjects(projects.data?.projects ?? [], filters),
+    [projects.data?.projects, filters],
+  );
+  const counts = useMemo(
+    () => countProjectsByCategory(projects.data?.projects ?? []),
+    [projects.data?.projects],
+  );
+  const groupedProjects = useMemo(
+    () => groupProjectsByCategory(workspaceProjects),
+    [workspaceProjects],
+  );
+  const tagSuggestions = useMemo(
+    () => getTagSuggestions(projects.data?.projects ?? []),
+    [projects.data?.projects],
+  );
+  const showCreatePanel =
+    createOpen || (!projects.isLoading && (projects.data?.projects.length ?? 0) === 0);
   const archivedProjects = useArchivedProjects();
   const backups = useProjectBackups(selected?.id ?? null);
   const artifacts = useArtifacts(selected?.id);
@@ -67,7 +105,13 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
     setNotice(null);
     try {
       const result = await createProject.mutateAsync(
-        createProjectPayload({ name, idea, template }),
+        createProjectPayload({
+          name,
+          idea,
+          template,
+          category: createCategory,
+          tags: createTags,
+        }),
       );
       setDetection(result.detection);
       setNotice(`Initialized ${result.project.name}. Generate a plan to create the artifacts.`);
@@ -251,7 +295,312 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
         </p>
       ) : null}
 
-      {selected ? (
+      {!projectId ? (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="eka-kicker">Workspace</p>
+              <h2 className="mt-1 font-display text-2xl font-medium text-ink">All projects</h2>
+              <p className="mt-1 text-sm text-muted">
+                {projects.data?.projects.length ?? 0} active project
+                {(projects.data?.projects.length ?? 0) === 1 ? "" : "s"} ·{" "}
+                {PROJECT_CATEGORIES.length} categories
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCreateOpen((open) => !open)}
+              className="eka-button eka-button-primary"
+            >
+              <Icon name="plus" size={14} />
+              New project
+            </button>
+          </div>
+
+          <div className="eka-card space-y-3 p-4">
+            <label className="block">
+              <span className="eka-label">Search projects</span>
+              <input
+                value={filters.search}
+                onChange={(event) =>
+                  setFilters((current) => ({ ...current, search: event.target.value }))
+                }
+                placeholder="Name, path, category or tag"
+                className="eka-input mt-1"
+              />
+            </label>
+            <fieldset
+              className="flex min-w-0 flex-wrap gap-1.5 border-0 p-0"
+              aria-label="Filter by category"
+            >
+              <legend className="sr-only">Filter by category</legend>
+              <button
+                type="button"
+                aria-pressed={filters.category === "all"}
+                onClick={() => setFilters((current) => ({ ...current, category: "all" }))}
+                className={`eka-chip ${filters.category === "all" ? "eka-chip-active" : ""}`}
+              >
+                All <span className="ml-1 font-mono text-[10px]">{counts.all}</span>
+              </button>
+              {PROJECT_CATEGORIES.filter(
+                (category) => counts[category.id] > 0 || filters.category === category.id,
+              ).map((category) => (
+                <button
+                  key={category.id}
+                  type="button"
+                  aria-pressed={filters.category === category.id}
+                  onClick={() => setFilters((current) => ({ ...current, category: category.id }))}
+                  className={`eka-chip ${
+                    filters.category === category.id ? "eka-chip-active" : ""
+                  }`}
+                >
+                  {category.label}{" "}
+                  <span className="ml-1 font-mono text-[10px]">{counts[category.id]}</span>
+                </button>
+              ))}
+            </fieldset>
+            {filters.tag !== null ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                <span>Filtered by tag</span>
+                <button
+                  type="button"
+                  onClick={() => setFilters((current) => ({ ...current, tag: null }))}
+                  className="eka-chip eka-chip-active"
+                >
+                  #{filters.tag} <span aria-hidden="true">×</span>
+                  <span className="sr-only">Clear tag filter</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          {showCreatePanel ? (
+            <section className="eka-card eka-grid-surface space-y-3 p-5">
+              <div>
+                <p className="eka-kicker">New project</p>
+                <h2 className="mt-1 font-display text-xl font-medium text-ink">
+                  Initialize a project
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  Pick a template or start from a custom folder. Categories and tags stay in this
+                  workspace.
+                </p>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <label className="block">
+                  <span className="eka-label">Project name</span>
+                  <input
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="invoice-app"
+                    className="eka-input mt-1"
+                  />
+                </label>
+                <label className="block">
+                  <span className="eka-label">Template</span>
+                  <select
+                    value={template}
+                    onChange={(event) => {
+                      const next = event.target.value as ProjectTemplateId | "";
+                      setTemplate(next);
+                      setCreateCategory(
+                        resolveCategoryForTemplate(next, categoryTouched ? createCategory : null),
+                      );
+                    }}
+                    className="eka-input mt-1"
+                  >
+                    <option value="">None (custom project)</option>
+                    {projectTemplateSummaries.map((summary) => (
+                      <option key={summary.id} value={summary.id}>
+                        {summary.name} (v{summary.version})
+                      </option>
+                    ))}
+                  </select>
+                  {template ? (
+                    <span className="mt-1 block text-xs leading-relaxed text-muted">
+                      {
+                        projectTemplateSummaries.find((summary) => summary.id === template)
+                          ?.description
+                      }
+                    </span>
+                  ) : null}
+                </label>
+                <CategorySelect
+                  id="create-category"
+                  label="Category"
+                  value={createCategory}
+                  onChange={(next) => {
+                    setCreateCategory(next);
+                    setCategoryTouched(true);
+                  }}
+                />
+                <TagEditor
+                  id="create-tags"
+                  tags={createTags}
+                  suggestions={tagSuggestions}
+                  onChange={setCreateTags}
+                />
+              </div>
+              <label className="block">
+                <span className="eka-label">One-sentence idea (optional)</span>
+                <textarea
+                  value={idea}
+                  onChange={(event) => setIdea(event.target.value)}
+                  rows={3}
+                  placeholder="An invoice app for freelancers with PDF export."
+                  className="eka-textarea mt-1"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void initialize()}
+                  disabled={createProject.isPending || name.trim().length === 0}
+                  className="eka-button eka-button-primary"
+                >
+                  {createProject.isPending ? "Initializing…" : "Initialize project"}
+                </button>
+                {createOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => setCreateOpen(false)}
+                    className="eka-button eka-button-quiet"
+                  >
+                    Cancel
+                  </button>
+                ) : null}
+              </div>
+              {createProject.error ? (
+                <ErrorBanner error={createProject.error} title="Initialization failed" />
+              ) : null}
+              {detection ? (
+                <dl className="grid grid-cols-2 gap-2 border-t border-line pt-3 text-xs">
+                  <div>
+                    <dt className="eka-label">Git</dt>
+                    <dd className="font-mono">
+                      {detection.git.isRepo ? "repository" : "not a repo"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="eka-label">Package manager</dt>
+                    <dd className="font-mono">{detection.packageManager ?? "unknown"}</dd>
+                  </div>
+                  <div>
+                    <dt className="eka-label">Framework</dt>
+                    <dd className="font-mono">{detection.framework}</dd>
+                  </div>
+                  <div>
+                    <dt className="eka-label">Tests</dt>
+                    <dd className="font-mono">{detection.testRunner ?? "none detected"}</dd>
+                  </div>
+                </dl>
+              ) : null}
+            </section>
+          ) : null}
+
+          {projects.isLoading ? (
+            <p className="text-sm text-muted">Loading projects…</p>
+          ) : groupedProjects.length > 0 ? (
+            groupedProjects.map((group) => (
+              <section key={group.category} className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display text-lg font-medium text-ink">{group.label}</h2>
+                  <span className="eka-chip font-mono text-[10px]">{group.projects.length}</span>
+                </div>
+                <ul className="grid gap-3 md:grid-cols-2">
+                  {group.projects.map((project) => (
+                    <li key={project.id} className="eka-card eka-card-interactive p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(`/p/${project.id}`)}
+                          className="text-left font-display text-lg font-medium text-ink hover:text-accent"
+                        >
+                          {project.name}
+                        </button>
+                        <span className="eka-chip">{projectCategoryLabel(project.category)}</span>
+                      </div>
+                      <p className="mt-1 break-all font-mono text-[11px] text-muted">
+                        {project.rootPath}
+                      </p>
+                      <p className="mt-2 text-xs text-muted">
+                        Default model:{" "}
+                        <span className="font-mono">{project.modelDefault ?? "not set"}</span>
+                      </p>
+                      {project.tags.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {project.tags.map((tag) => (
+                            <button
+                              key={tag}
+                              type="button"
+                              onClick={() =>
+                                setFilters((current) => ({
+                                  ...current,
+                                  tag: toggleProjectTagFilter(current.tag, tag),
+                                }))
+                              }
+                              aria-pressed={filters.tag === tag}
+                              className={`eka-chip text-[11px] ${
+                                filters.tag === tag ? "eka-chip-active" : ""
+                              }`}
+                            >
+                              #{tag}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className="mt-3 flex flex-wrap gap-1 border-t border-line pt-3">
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(`/p/${project.id}`)}
+                          className="eka-button eka-button-primary"
+                        >
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(`/p/${project.id}/plan`)}
+                          className="eka-button eka-button-quiet"
+                        >
+                          Plan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(`/p/${project.id}/board`)}
+                          className="eka-button eka-button-quiet"
+                        >
+                          Board
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(`/p/${project.id}/settings`)}
+                          className="eka-button eka-button-quiet"
+                        >
+                          Settings
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          ) : (
+            <div className="eka-card p-6 text-center">
+              <p className="font-display text-lg font-medium text-ink">
+                No projects match these filters.
+              </p>
+              <p className="mt-1 text-sm text-muted">Try a different search, category, or tag.</p>
+              <button
+                type="button"
+                onClick={() => setFilters(DEFAULT_PROJECT_FILTERS)}
+                className="eka-button eka-button-secondary mt-3"
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+        </section>
+      ) : selected ? (
         <>
           <section className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
             <article className="eka-card p-5 sm:p-6">
@@ -261,6 +610,21 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
                   <h2 className="mt-1 font-display text-2xl font-medium text-ink">
                     {selected.name}
                   </h2>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="eka-chip">{projectCategoryLabel(selected.category)}</span>
+                    {selected.tags.map((tag) => (
+                      <span key={tag} className="eka-chip text-[11px]">
+                        #{tag}
+                      </span>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(`/p/${selected.id}/settings`)}
+                      className="eka-button eka-button-quiet text-xs"
+                    >
+                      Edit organization
+                    </button>
+                  </div>
                   <p className="mt-1 break-all font-mono text-[11px] text-muted">
                     {selected.rootPath}
                   </p>
@@ -437,89 +801,21 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
           ) : null}
         </>
       ) : (
-        <section className="eka-card eka-grid-surface mx-auto max-w-2xl p-6">
-          <p className="eka-kicker">First run</p>
-          <h2 className="mt-1 font-display text-2xl font-medium text-ink">
-            Initialize this folder
+        <section className="eka-card p-6">
+          <p className="eka-kicker">Project not found</p>
+          <h2 className="mt-1 font-display text-xl font-medium text-ink">
+            This project is not in the active workspace.
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            The server initializes the folder it was started in. Give the project a name and, if you
-            like, a one-sentence idea. You can also run <code>eka init</code> in a terminal.
+          <p className="mt-1 text-sm text-muted">
+            It may have been archived or deleted from this workspace.
           </p>
-          <div className="mt-4 space-y-3">
-            <label className="block">
-              <span className="eka-label">Project name</span>
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="invoice-app"
-                className="eka-input mt-1"
-              />
-            </label>
-            <label className="block">
-              <span className="eka-label">Template</span>
-              <select
-                value={template}
-                onChange={(event) => setTemplate(event.target.value as ProjectTemplateId | "")}
-                className="eka-input mt-1"
-              >
-                <option value="">None (custom project)</option>
-                {projectTemplateSummaries.map((summary) => (
-                  <option key={summary.id} value={summary.id}>
-                    {summary.name} (v{summary.version})
-                  </option>
-                ))}
-              </select>
-              {template ? (
-                <span className="mt-1 block text-xs leading-relaxed text-muted">
-                  {projectTemplateSummaries.find((summary) => summary.id === template)?.description}
-                </span>
-              ) : null}
-            </label>
-            <label className="block">
-              <span className="eka-label">One-sentence idea (optional)</span>
-              <textarea
-                value={idea}
-                onChange={(event) => setIdea(event.target.value)}
-                rows={3}
-                placeholder="An invoice app for freelancers with PDF export."
-                className="eka-textarea mt-1"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => void initialize()}
-              disabled={createProject.isPending || name.trim().length === 0}
-              className="eka-button eka-button-primary"
-            >
-              {createProject.isPending ? "Initializing…" : "Initialize project"}
-            </button>
-          </div>
-          {createProject.error ? (
-            <div className="mt-3">
-              <ErrorBanner error={createProject.error} title="Initialization failed" />
-            </div>
-          ) : null}
-          {detection ? (
-            <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-line pt-3 text-xs">
-              <div>
-                <dt className="eka-label">Git</dt>
-                <dd className="font-mono">{detection.git.isRepo ? "repository" : "not a repo"}</dd>
-              </div>
-              <div>
-                <dt className="eka-kicker">Package manager</dt>
-                <dd className="font-mono">{detection.packageManager ?? "unknown"}</dd>
-              </div>
-              <div>
-                <dt className="eka-label">Framework</dt>
-                <dd className="font-mono">{detection.framework}</dd>
-              </div>
-              <div>
-                <dt className="eka-label">Tests</dt>
-                <dd className="font-mono">{detection.testRunner ?? "none detected"}</dd>
-              </div>
-            </dl>
-          ) : null}
+          <button
+            type="button"
+            onClick={() => onNavigate("/")}
+            className="eka-button eka-button-secondary mt-3"
+          >
+            Back to all projects
+          </button>
         </section>
       )}
 
@@ -574,6 +870,24 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-ink">{backup.projectName}</p>
+                  {(() => {
+                    const backupProject =
+                      projects.data?.projects.find((item) => item.id === backup.projectId) ??
+                      archivedProjects.data?.projects.find((item) => item.id === backup.projectId);
+                    if (!backupProject) return null;
+                    return (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <span className="eka-status-badge border-line bg-surface text-muted">
+                          {projectCategoryLabel(backupProject.category)}
+                        </span>
+                        {backupProject.tags.map((tag) => (
+                          <span key={tag} className="eka-chip text-[10px]">
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   <p className="break-all font-mono text-[11px] text-muted">
                     {backup.id} · {formatBackupSize(backup.sizeBytes)} ·{" "}
                     {new Date(backup.createdAt).toLocaleString()}
@@ -609,6 +923,16 @@ export function ProjectOverview({ projectId, onNavigate }: ProjectOverviewProps)
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-ink">{project.name}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="eka-status-badge border-line bg-surface text-muted">
+                      {projectCategoryLabel(project.category)}
+                    </span>
+                    {project.tags.map((tag) => (
+                      <span key={tag} className="eka-chip text-[10px]">
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
                   <p className="break-all font-mono text-[11px] text-muted">
                     {project.rootPath}
                     {project.archivedAt

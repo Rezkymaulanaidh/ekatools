@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDb, type DbHandle } from "../src/db/client";
 import { runMigrations } from "../src/db/migrations";
-import { initProject } from "../src/projects/init";
 import { readProjectConfig } from "../src/projects/config";
+import { initProject } from "../src/projects/init";
 import { registerWorkspaceProject } from "../src/projects/workspace";
 import { makeTempDir, removeDir } from "./helpers";
 

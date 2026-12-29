@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanupDirs, createTestApp, jsonRequest, readError, tempDir } from "./helpers";
+import { cleanupDirs, createTestApp, jsonRequest, readError } from "./helpers";
 
 afterEach(() => {
   cleanupDirs();
@@ -86,14 +86,19 @@ describe("project organization routes", () => {
       };
       expect(patchedBody.project.category).toBe("desktop-app");
       expect(patchedBody.project.tags).toEqual(["tauri", "rust"]);
-      expect(patchedBody.config).toMatchObject({ category: "desktop-app", tags: ["tauri", "rust"] });
+      expect(patchedBody.config).toMatchObject({
+        category: "desktop-app",
+        tags: ["tauri", "rust"],
+      });
 
       const configPut = await jsonRequest(app.app, `/api/projects/${body.project.id}/config`, {
         method: "PUT",
         body: { category: "mobile-app", tags: ["Expo"] },
       });
       expect(configPut.status).toBe(200);
-      const configBody = (await configPut.json()) as { config: { category: string; tags: string[] } };
+      const configBody = (await configPut.json()) as {
+        config: { category: string; tags: string[] };
+      };
       expect(configBody.config).toMatchObject({ category: "mobile-app", tags: ["expo"] });
       const disk = JSON.parse(
         readFileSync(join(body.project.rootPath, ".ekatools", "project.json"), "utf8"),
@@ -127,7 +132,11 @@ describe("project organization routes", () => {
       expect(list.status).toBe(200);
       const listed = (await list.json()) as { projects: ProjectBody[] };
       expect(listed.projects).toHaveLength(1);
-      expect(listed.projects[0]).toMatchObject({ id: body.project.id, category: "other", tags: [] });
+      expect(listed.projects[0]).toMatchObject({
+        id: body.project.id,
+        category: "other",
+        tags: [],
+      });
     } finally {
       app.close();
     }

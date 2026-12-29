@@ -1,7 +1,12 @@
 import {
+  defaultProjectCategoryForTemplate,
+  MAX_PROJECT_TAG_LENGTH,
+  MAX_PROJECT_TAGS,
+  normalizeProjectTag,
   PROJECT_CATEGORIES,
   type ProjectCategory,
   type ProjectDto,
+  type ProjectTemplateId,
   projectCategoryLabel,
 } from "@ekatools/shared";
 
@@ -85,4 +90,41 @@ export function getTagSuggestions(projects: ProjectDto[], limit = 12): string[] 
     .sort(([tagA, countA], [tagB, countB]) => countB - countA || tagA.localeCompare(tagB))
     .slice(0, limit)
     .map(([tag]) => tag);
+}
+
+export function resolveCategoryForTemplate(
+  template: ProjectTemplateId | "" | null | undefined,
+  manualCategory: ProjectCategory | null,
+): ProjectCategory {
+  return manualCategory ?? defaultProjectCategoryForTemplate(template || null);
+}
+
+export function toggleProjectTagFilter(active: string | null, tag: string): string | null {
+  return active === tag ? null : tag;
+}
+
+export type AddProjectTagResult = { ok: true; tags: string[] } | { ok: false; error: string };
+
+export function addProjectTag(raw: string, tags: readonly string[]): AddProjectTagResult {
+  const tag = normalizeProjectTag(raw);
+  if (tag.length === 0) {
+    return { ok: false, error: "Enter a tag using letters or numbers." };
+  }
+  if (tag.length > MAX_PROJECT_TAG_LENGTH) {
+    return {
+      ok: false,
+      error: `Tags must be at most ${MAX_PROJECT_TAG_LENGTH} characters after normalization.`,
+    };
+  }
+  if (tags.includes(tag)) {
+    return { ok: false, error: `Tag "${tag}" is already added.` };
+  }
+  if (tags.length >= MAX_PROJECT_TAGS) {
+    return { ok: false, error: `A project can have at most ${MAX_PROJECT_TAGS} tags.` };
+  }
+  return { ok: true, tags: [...tags, tag] };
+}
+
+export function removeProjectTag(tags: readonly string[], tag: string): string[] {
+  return tags.filter((value) => value !== tag);
 }

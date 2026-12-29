@@ -14,6 +14,8 @@ import {
   parsePositiveNumber,
 } from "../../lib/settings";
 import { ErrorBanner } from "../ErrorBanner";
+import { CategorySelect } from "../projects/CategorySelect";
+import { TagEditor } from "../projects/TagEditor";
 
 export interface ProjectSettingsFormProps {
   projectId: string;
@@ -365,6 +367,34 @@ export function ProjectSettingsForm({
               <option value="auto">Auto</option>
             </select>
           </Field>
+        </section>
+
+        <section id="organization" className="eka-card scroll-mt-24 space-y-3 p-5">
+          <div>
+            <p className="eka-kicker">Organization</p>
+            <h2 className="mt-1 font-display text-xl font-medium text-ink">Category and tags</h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Group this project in the workspace and make it easier to filter and search.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CategorySelect
+              id="project-category-setting"
+              value={draft.category}
+              onChange={(value) => {
+                setDraft((current) => ({ ...current, category: value }));
+                queuePatch({ category: value });
+              }}
+            />
+            <TagEditor
+              id="project-tags-setting"
+              tags={draft.tags}
+              onChange={(tags) => {
+                setDraft((current) => ({ ...current, tags }));
+                queuePatch({ tags });
+              }}
+            />
+          </div>
         </section>
 
         <section id="budget" className="eka-card scroll-mt-24 space-y-3 p-5">

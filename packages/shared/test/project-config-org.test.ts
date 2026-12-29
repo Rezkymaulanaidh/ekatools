@@ -30,6 +30,8 @@ describe("project organization config", () => {
     });
     expect(parsed.category).toBe("backend-api");
     expect(parsed.tags).toEqual(["api", "hono"]);
-    expect(createProjectRequestSchema.safeParse({ name: "Demo", category: "nope" }).success).toBe(false);
+    expect(createProjectRequestSchema.safeParse({ name: "Demo", category: "nope" }).success).toBe(
+      false,
+    );
   });
 });

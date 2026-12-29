@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { recordAnalyticsEvent } from "../lib/analytics";
+import { groupProjectsByCategory } from "../lib/project-organization";
 import { useProjects } from "../lib/queries";
 import {
   applyTheme,
@@ -175,10 +176,14 @@ export function Layout({
                 className="eka-select h-9 min-h-0 appearance-none py-1.5 pl-3 pr-8 text-[13px]"
               >
                 <option value="">Projects overview</option>
-                {projectList.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
+                {groupProjectsByCategory(projectList).map((group) => (
+                  <optgroup key={group.category} label={group.label}>
+                    {group.projects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
               <Icon
