@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   DEFAULT_BUDGET_TOKENS,
+  type DesignInput,
   defaultProjectCategoryForTemplate,
   defaultProjectConfig,
   EKATOOLS_DIR,
@@ -22,6 +23,7 @@ import {
 } from "../db/repositories/projects";
 import { setSetting } from "../db/repositories/settings";
 import type { Database } from "../db/schema";
+import { assertDesignFileAbsent, writeDesignFile } from "../design/design-md";
 import { writeProjectJsonAtomic } from "./config";
 import { detectProject } from "./detect";
 import { ensureGitignoreBlock, type InitProjectResult } from "./init";
@@ -37,6 +39,7 @@ export interface RegisterWorkspaceProjectInput {
   template?: string;
   category?: ProjectCategory;
   tags?: string[];
+  design?: DesignInput;
 }
 
 function projectIdeaKey(projectId: string): string {
@@ -91,10 +94,18 @@ export async function registerWorkspaceProject(
     });
   }
 
+  if (input.design !== undefined) {
+    assertDesignFileAbsent(rootPath);
+  }
+
   if (template) {
     scaffoldProjectTemplate(rootPath, template);
   } else {
     mkdirSync(rootPath, { recursive: true });
+  }
+
+  if (input.design !== undefined) {
+    writeDesignFile(rootPath, input.design);
   }
 
   const detection = detectProject(rootPath);

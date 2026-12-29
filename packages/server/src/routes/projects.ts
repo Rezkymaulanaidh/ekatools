@@ -5,17 +5,21 @@ import {
   listArchivedProjects,
   listProjectBackups,
   listProjects,
+  readDesignFile,
   readProjectConfig,
   recordAnalyticsEvent,
   registerWorkspaceProject,
+  removeDesignFile,
   removeProjectFromWorkspace,
   restoreProject,
   restoreProjectBackup,
   updateProject,
+  writeDesignFile,
   writeProjectJsonAtomic,
 } from "@ekatools/core";
 import {
   createProjectRequestSchema,
+  designInputSchema,
   EkaError,
   patchProjectRequestSchema,
   projectConfigSchema,
@@ -44,6 +48,7 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
       ...(body.template !== undefined ? { template: body.template } : {}),
       ...(body.category !== undefined ? { category: body.category } : {}),
       ...(body.tags !== undefined ? { tags: body.tags } : {}),
+      ...(body.design !== undefined ? { design: body.design } : {}),
     });
     await recordAnalyticsEvent(ctx.db, "project_created", {
       template: body.template ?? "blank",
@@ -63,6 +68,22 @@ export function registerProjectRoutes(app: Hono, ctx: RouteContext): void {
     const project = await requireProjectById(ctx, c.req.param("id"));
     const config = readProjectConfig(project.rootPath);
     return c.json({ project: enrichProjectDto(project), config });
+  });
+
+  app.get("/api/projects/:id/design", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    return c.json(readDesignFile(project.rootPath));
+  });
+
+  app.put("/api/projects/:id/design", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    const body = await parseJsonBody(c, designInputSchema);
+    return c.json(writeDesignFile(project.rootPath, body));
+  });
+
+  app.delete("/api/projects/:id/design", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    return c.json(removeDesignFile(project.rootPath));
   });
 
   app.delete("/api/projects/:id", async (c) => {

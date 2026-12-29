@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   DEFAULT_BUDGET_TOKENS,
+  type DesignInput,
   type DetectionReport,
   defaultProjectCategoryForTemplate,
   defaultProjectConfig,
@@ -18,6 +19,7 @@ import { createDb } from "../db/client";
 import { runMigrations } from "../db/migrations";
 import { insertProject, type ProjectRow } from "../db/repositories/projects";
 import { setSetting } from "../db/repositories/settings";
+import { assertDesignFileAbsent, writeDesignFile } from "../design/design-md";
 import { writeProjectJsonAtomic } from "./config";
 import { detectProject } from "./detect";
 import {
@@ -38,6 +40,7 @@ export interface InitProjectInput {
   template?: string;
   category?: ProjectCategory;
   tags?: string[];
+  design?: DesignInput;
 }
 
 export interface InitProjectResult {
@@ -73,10 +76,18 @@ export async function initProject(input: InitProjectInput): Promise<InitProjectR
     });
   }
 
+  if (input.design !== undefined) {
+    assertDesignFileAbsent(rootPath);
+  }
+
   if (template) {
     scaffoldProjectTemplate(rootPath, template);
   } else {
     mkdirSync(rootPath, { recursive: true });
+  }
+
+  if (input.design !== undefined) {
+    writeDesignFile(rootPath, input.design);
   }
 
   const detection = detectProject(rootPath);

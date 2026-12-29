@@ -8,6 +8,7 @@ import {
   taskIdSchema,
   taskStatusSchema,
 } from "./common";
+import { designInputSchema } from "./design";
 import { sandboxConfigPatchSchema } from "./project";
 import { taskDtoSchema } from "./workspace";
 
@@ -21,6 +22,7 @@ export const createProjectRequestSchema = z.strictObject({
   template: z.enum(PROJECT_TEMPLATE_IDS).optional(),
   category: projectCategorySchema.optional(),
   tags: projectTagsSchema.optional(),
+  design: designInputSchema.optional(),
 });
 
 export const planRequestSchema = z.strictObject({
