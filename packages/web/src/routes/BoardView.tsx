@@ -1,9 +1,11 @@
 import type { TaskBoard, TaskBoardItem, TaskStatus } from "@ekatools/shared";
+import { useState } from "react";
 import { ContinuousControls } from "../components/ContinuousControls";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Icon } from "../components/Icon";
 import { getSessionToken } from "../lib/api";
-import { useBoard, useProject } from "../lib/queries";
+import { useBoard, useProject, useRerunTaskMutation } from "../lib/queries";
+import { groupBoardTasks, rerunRunPath } from "../lib/task-rerun";
 
 export interface BoardViewProps {
   projectId: string;
@@ -22,39 +24,29 @@ const statusStyles: Record<TaskStatus, string> = {
   cancelled: "border-status-neutral-border bg-status-neutral-bg text-status-neutral-text",
 };
 
-interface BoardColumn {
-  key: string;
-  title: string;
-  statuses: TaskStatus[];
-}
-
-const COLUMNS: BoardColumn[] = [
-  { key: "blocked", title: "Blocked", statuses: ["blocked"] },
-  { key: "ready", title: "Ready", statuses: ["ready"] },
-  {
-    key: "active",
-    title: "In progress",
-    statuses: ["running", "review", "changes"],
-  },
-  { key: "done", title: "Done", statuses: ["done"] },
-  { key: "other", title: "Other", statuses: ["backlog", "failed", "cancelled"] },
-];
-
 function TaskCard({
   task,
   projectId,
   onNavigate,
+  rerunPending,
+  rerunError,
+  onRerun,
 }: {
   task: TaskBoardItem;
   projectId: string;
   onNavigate: (path: string) => void;
+  rerunPending: boolean;
+  rerunError: unknown;
+  onRerun: () => void;
 }) {
-  const reviewable =
-    task.boardStatus !== "done" &&
-    task.boardStatus !== "cancelled" &&
-    task.boardStatus !== "failed";
+  const failed = task.boardStatus === "failed";
+  const reviewable = task.boardStatus !== "done" && task.boardStatus !== "cancelled" && !failed;
   return (
-    <article className="rounded-xl border border-line bg-surface p-3.5 transition-[border-color,transform] duration-150 ease-[var(--eka-ease)] hover:border-line-strong">
+    <article
+      className={`rounded-xl border border-line bg-surface p-3.5 transition-[border-color,transform] duration-150 ease-[var(--eka-ease)] hover:border-line-strong ${
+        task.boardStatus === "running" ? "eka-running-pulse" : ""
+      }`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-mono text-[11px] font-medium text-muted">
@@ -82,7 +74,30 @@ function TaskCard({
           {task.blockedBy.map((dependency) => `${dependency.id} (${dependency.status})`).join(", ")}
         </p>
       ) : null}
-      {reviewable ? (
+      {failed ? (
+        <div className="mt-2.5 space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onRerun}
+              disabled={rerunPending}
+              className="eka-button eka-button-primary px-2.5 py-1.5 text-xs"
+            >
+              <Icon name="refresh" size={14} />
+              {rerunPending ? "Rerunning…" : "Rerun"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate(`/p/${projectId}/tasks/${task.id}`)}
+              className="eka-button eka-button-quiet px-2.5 py-1.5 text-xs"
+            >
+              Open task
+              <Icon name="arrow-right" size={14} />
+            </button>
+          </div>
+          {rerunError ? <ErrorBanner error={rerunError} title="Could not rerun task" /> : null}
+        </div>
+      ) : reviewable ? (
         <button
           type="button"
           onClick={() => onNavigate(`/p/${projectId}/tasks/${task.id}`)}
@@ -100,8 +115,22 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
   const tokenPresent = getSessionToken() !== null;
   const board = useBoard(projectId);
   const project = useProject(projectId);
+  const rerun = useRerunTaskMutation(projectId);
+  const [rerunError, setRerunError] = useState<{ taskId: string; error: unknown } | null>(null);
   const projectName = project.data?.project.name ?? projectId;
   const data: TaskBoard | undefined = board.data;
+
+  const rerunTask = async (taskId: string) => {
+    setRerunError(null);
+    try {
+      const result = await rerun.mutateAsync(taskId);
+      onNavigate(rerunRunPath(projectId, taskId, result.runId));
+    } catch (error) {
+      setRerunError({ taskId, error });
+      void board.refetch();
+      void project.refetch();
+    }
+  };
 
   if (!tokenPresent) {
     return (
@@ -198,35 +227,33 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
       ) : null}
 
       <div className="eka-stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {COLUMNS.map((column) => {
-          const tasks = (data?.tasks ?? []).filter((task) =>
-            column.statuses.includes(task.boardStatus),
-          );
-          return (
-            <section key={column.key} className="rounded-2xl border border-line bg-canvas/60 p-4">
-              <div className="flex items-center justify-between gap-2 px-0.5 pb-3">
-                <h2 className="font-display text-lg font-medium text-ink">{column.title}</h2>
-                <span className="eka-chip tabular-nums">{tasks.length}</span>
-              </div>
-              <div className="space-y-2.5">
-                {tasks.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-line bg-surface/60 px-3 py-6 text-center text-[11px] text-muted">
-                    Nothing here.
-                  </p>
-                ) : (
-                  tasks.map((task) => (
-                    <TaskCard
-                      key={task.id}
-                      task={task}
-                      projectId={projectId}
-                      onNavigate={onNavigate}
-                    />
-                  ))
-                )}
-              </div>
-            </section>
-          );
-        })}
+        {groupBoardTasks(data?.tasks ?? []).map(({ column, tasks }) => (
+          <section key={column.key} className="rounded-2xl border border-line bg-canvas/60 p-4">
+            <div className="flex items-center justify-between gap-2 px-0.5 pb-3">
+              <h2 className="font-display text-lg font-medium text-ink">{column.title}</h2>
+              <span className="eka-chip tabular-nums">{tasks.length}</span>
+            </div>
+            <div className="space-y-2.5">
+              {tasks.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-line bg-surface/60 px-3 py-6 text-center text-[11px] text-muted">
+                  Nothing here.
+                </p>
+              ) : (
+                tasks.map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    projectId={projectId}
+                    onNavigate={onNavigate}
+                    rerunPending={rerun.isPending && rerun.variables === task.id}
+                    rerunError={rerunError?.taskId === task.id ? rerunError.error : null}
+                    onRerun={() => void rerunTask(task.id)}
+                  />
+                ))
+              )}
+            </div>
+          </section>
+        ))}
       </div>
 
       {!board.isLoading && data && data.tasks.length === 0 ? (

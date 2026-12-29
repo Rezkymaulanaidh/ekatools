@@ -21,6 +21,7 @@ import {
   useApproveTask,
   useRejectTask,
   useRequestChanges,
+  useRerunTaskMutation,
   useStartRun,
   useStartTask,
   useTaskAudit,
@@ -37,6 +38,7 @@ import {
   toggleFile,
   toggleHunk,
 } from "../lib/review";
+import { canRerunTask, rerunRunPath } from "../lib/task-rerun";
 
 export interface TaskReviewViewProps {
   projectId: string;
@@ -215,6 +217,7 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
   const adapters = useAdapters();
   const adapterAck = useAdapterAck(projectId);
   const startRun = useStartRun(projectId);
+  const rerun = useRerunTaskMutation(projectId);
   const [approved, setApproved] = useState<ApproveTaskResponse | null>(null);
   const [rejected, setRejected] = useState<RejectTaskResponse | null>(null);
   const [requested, setRequested] = useState<RequestChangesResponse | null>(null);
@@ -278,6 +281,18 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
       return;
     }
     void startRunWithAgent();
+  };
+
+  const rerunTask = async () => {
+    setApproved(null);
+    setRejected(null);
+    setRequested(null);
+    try {
+      const result = await rerun.mutateAsync(taskId);
+      onNavigate(rerunRunPath(projectId, taskId, result.runId));
+    } catch {
+      // Rendered through ErrorBanner.
+    }
   };
 
   const approve = async () => {
@@ -398,6 +413,17 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
           >
             Preview
           </button>
+          {task && canRerunTask({ status: task.status }) ? (
+            <button
+              type="button"
+              onClick={() => void rerunTask()}
+              disabled={rerun.isPending}
+              className="eka-button eka-button-primary"
+            >
+              <Icon name="refresh" size={14} />
+              {rerun.isPending ? "Rerunning…" : "Rerun task"}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onRunAgent}
@@ -413,6 +439,7 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
         <ErrorBanner error={startTask.error} title="Could not start task" />
       ) : null}
       {approvalError ? <ErrorBanner error={approvalError} title="Action failed" /> : null}
+      {rerun.error ? <ErrorBanner error={rerun.error} title="Could not rerun task" /> : null}
       {diff.error && !diff.isLoading ? (
         <ErrorBanner error={diff.error} title="Could not load diff" />
       ) : null}

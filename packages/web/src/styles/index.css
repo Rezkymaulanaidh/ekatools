@@ -416,6 +416,10 @@ html[data-theme="dark"] {
     animation: eka-breathe 1.6s ease-in-out infinite;
   }
 
+  .eka-running-pulse {
+    animation: eka-breathe 2.2s ease-in-out infinite;
+  }
+
   .eka-nav-item {
     display: flex;
     align-items: center;
@@ -540,7 +544,8 @@ html[data-theme="dark"] {
     scroll-behavior: auto !important;
   }
 
-  .eka-live-pulse {
+  .eka-live-pulse,
+  .eka-running-pulse {
     animation: none;
   }
 }

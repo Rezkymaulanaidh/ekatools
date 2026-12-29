@@ -2,7 +2,7 @@ import type { RunDto, RunEvent } from "@ekatools/shared";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Icon } from "../components/Icon";
 import { getSessionToken } from "../lib/api";
-import { useCancelRun, useRun, useRunEvents } from "../lib/queries";
+import { useCancelRun, useRerunTaskMutation, useRun, useRunEvents } from "../lib/queries";
 import {
   budgetPercent,
   formatTokens,
@@ -12,6 +12,7 @@ import {
   runStatusStyle,
   summarizeRun,
 } from "../lib/run";
+import { canRerunRunStatus, rerunAttemptLabel, rerunRunPath } from "../lib/task-rerun";
 
 export interface TaskRunViewProps {
   projectId: string;
@@ -94,6 +95,16 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
   const run = useRun(runId);
   const stream = useRunEvents(runId);
   const cancelRun = useCancelRun();
+  const rerun = useRerunTaskMutation(projectId);
+
+  const rerunTask = async () => {
+    try {
+      const result = await rerun.mutateAsync(taskId);
+      onNavigate(rerunRunPath(projectId, taskId, result.runId));
+    } catch {
+      // Rendered through ErrorBanner.
+    }
+  };
 
   if (!tokenPresent) {
     return (
@@ -147,10 +158,22 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
                 </span>
               ) : null}
               {runData.model ? <span className="font-mono">{runData.model}</span> : null}
+              <span className="font-mono">{rerunAttemptLabel(runData)}</span>
             </p>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          {runData && canRerunRunStatus(runData.status) ? (
+            <button
+              type="button"
+              disabled={rerun.isPending}
+              onClick={() => void rerunTask()}
+              className="eka-button eka-button-primary"
+            >
+              <Icon name="refresh" size={14} />
+              {rerun.isPending ? "Rerunning…" : "Rerun task"}
+            </button>
+          ) : null}
           {canCancel ? (
             <button
               type="button"
@@ -178,6 +201,7 @@ export function TaskRunView({ projectId, taskId, runId, onNavigate }: TaskRunVie
       {cancelRun.error ? (
         <ErrorBanner error={cancelRun.error} title="Could not cancel run" />
       ) : null}
+      {rerun.error ? <ErrorBanner error={rerun.error} title="Could not rerun task" /> : null}
 
       <section className="eka-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

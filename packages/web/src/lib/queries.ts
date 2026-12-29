@@ -30,6 +30,7 @@ import type {
   RejectTaskResponse,
   RequestChangesRequest,
   RequestChangesResponse,
+  RerunTaskResponse,
   RunDto,
   RunEvent,
   StartDeploymentResponse,
@@ -998,6 +999,27 @@ export function useStartRun(projectId: string) {
         queryClient.invalidateQueries({ queryKey: ["runs"] }),
         queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),
         queryClient.invalidateQueries({ queryKey: ["board", projectId] }),
+      ]);
+    },
+  });
+}
+
+export function useRerunTaskMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (taskId: string) =>
+      apiFetch<RerunTaskResponse>(`/tasks/${encodeURIComponent(taskId)}/rerun`, {
+        method: "POST",
+        body: {},
+      }),
+    onSettled: async (_data, _error, taskId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["runs"] }),
+        queryClient.invalidateQueries({ queryKey: ["run"] }),
+        queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["board", projectId] }),
+        queryClient.invalidateQueries({ queryKey: ["task-diff", taskId] }),
+        queryClient.invalidateQueries({ queryKey: ["task-audit", taskId] }),
       ]);
     },
   });
