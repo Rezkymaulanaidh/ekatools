@@ -3,16 +3,23 @@ import {
   createRun,
   getProjectById,
   getRunById,
+  getRunExecution,
   getTaskById,
   hasQueuedRunForTask,
   listRunEvents,
   listRuns,
   listTasks,
+  planTaskRerun,
   readProjectConfig,
   recordAuditEvent,
   updateRunStatus,
 } from "@ekatools/core";
-import { EkaError, type RunEvent, startRunRequestSchema } from "@ekatools/shared";
+import {
+  EkaError,
+  type RerunTaskResponse,
+  type RunEvent,
+  startRunRequestSchema,
+} from "@ekatools/shared";
 import type { Hono } from "hono";
 import type { ContinuousScheduler } from "../runs/scheduler";
 import type { RunRegistry } from "../runs/store";
@@ -52,6 +59,128 @@ function requireTaskInContext(ctx: RouteContext, taskId: string) {
   });
 }
 
+const taskStartLocks = new Map<string, Promise<void>>();
+
+async function withTaskStartLock<T>(taskId: string, fn: () => Promise<T>): Promise<T> {
+  const previous = taskStartLocks.get(taskId) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.catch(() => {}).then(() => gate);
+  taskStartLocks.set(taskId, tail);
+  await previous.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+    void tail.finally(() => {
+      if (taskStartLocks.get(taskId) === tail) {
+        taskStartLocks.delete(taskId);
+      }
+    });
+  }
+}
+
+interface StartTaskRunInput {
+  taskId: string;
+  agent: string;
+  model?: string;
+  budgetTokens?: number;
+  parentRunId?: string;
+  attempt?: number;
+}
+
+interface StartedTaskRun {
+  runId: string;
+  taskId: string;
+  status: string;
+  attempt: number;
+  parentRunId: string | null;
+  eventsUrl: string;
+}
+
+async function ensureTaskNotRunning(
+  ctx: RouteContext,
+  registry: RunRegistry,
+  taskId: string,
+): Promise<void> {
+  if (registry.isActiveTask(taskId) || (await hasQueuedRunForTask(ctx.db, taskId))) {
+    throw new EkaError("CONFLICT_TASK_RUNNING", `Task ${taskId} already has a running run`, {
+      details: { taskId },
+      remediation: "Cancel the active run first or wait for it to finish.",
+    });
+  }
+}
+
+async function startTaskRunUnlocked(
+  ctx: RouteContext,
+  registry: RunRegistry,
+  scheduler: ContinuousScheduler | undefined,
+  input: StartTaskRunInput,
+): Promise<StartedTaskRun> {
+  const recordInput = {
+    taskId: input.taskId,
+    agent: input.agent,
+    ...(input.model !== undefined ? { model: input.model } : {}),
+    ...(input.budgetTokens !== undefined ? { budgetTokens: input.budgetTokens } : {}),
+    queueSource: "manual" as const,
+    ...(input.parentRunId !== undefined ? { parentRunId: input.parentRunId } : {}),
+    ...(input.attempt !== undefined ? { attempt: input.attempt } : {}),
+  };
+  const run = ctx.createRunRecord
+    ? await ctx.createRunRecord(recordInput)
+    : await createRun(ctx.db, recordInput);
+  const eventsUrl = `/api/runs/${run.id}/events`;
+
+  if (scheduler !== undefined) {
+    await scheduler.ready;
+    await scheduler.tick();
+    const current = await getRunById(ctx.db, run.id);
+    return {
+      runId: run.id,
+      taskId: input.taskId,
+      status: current?.status === "queued" ? "queued" : "running",
+      attempt: run.attempt,
+      parentRunId: run.parentRunId,
+      eventsUrl,
+    };
+  }
+
+  await updateRunStatus(ctx.db, run.id, {
+    status: "running",
+    startedAt: new Date().toISOString(),
+  });
+  registry.start({
+    runId: run.id,
+    taskId: input.taskId,
+    agent: input.agent,
+    ...(input.model !== undefined ? { model: input.model } : {}),
+    ...(input.budgetTokens !== undefined ? { budgetTokens: input.budgetTokens } : {}),
+    starter: ctx.runStarter ?? (() => Promise.resolve({ status: "succeeded", exitCode: 0 })),
+  });
+  return {
+    runId: run.id,
+    taskId: input.taskId,
+    status: "running",
+    attempt: run.attempt,
+    parentRunId: run.parentRunId,
+    eventsUrl,
+  };
+}
+
+async function startTaskRun(
+  ctx: RouteContext,
+  registry: RunRegistry,
+  scheduler: ContinuousScheduler | undefined,
+  input: StartTaskRunInput,
+): Promise<StartedTaskRun> {
+  return withTaskStartLock(input.taskId, async () => {
+    await ensureTaskNotRunning(ctx, registry, input.taskId);
+    return startTaskRunUnlocked(ctx, registry, scheduler, input);
+  });
+}
+
 async function requireRunInContext(ctx: RouteContext, runId: string) {
   const run = await getRunById(ctx.db, runId);
   if (!run) {
@@ -70,66 +199,73 @@ export function registerRunRoutes(
   app.post("/api/tasks/:id/run", async (c) => {
     const { task } = await requireTaskInContext(ctx, c.req.param("id"));
     const body = await parseJsonBody(c, startRunRequestSchema, { allowEmpty: true });
-    if (registry.isActiveTask(task.id) || (await hasQueuedRunForTask(ctx.db, task.id))) {
-      throw new EkaError("CONFLICT_TASK_RUNNING", `Task ${task.id} already has a running run`, {
-        details: { taskId: task.id },
-        remediation: "Cancel the active run first or wait for it to finish.",
-      });
-    }
-    const agent = body.agent ?? "builtin";
-    const run = ctx.createRunRecord
-      ? await ctx.createRunRecord({
-          taskId: task.id,
-          agent,
-          ...(body.model !== undefined ? { model: body.model } : {}),
-          ...(body.budgetTokens !== undefined ? { budgetTokens: body.budgetTokens } : {}),
-          queueSource: "manual",
-        })
-      : await createRun(ctx.db, {
-          taskId: task.id,
-          agent,
-          ...(body.model !== undefined ? { model: body.model } : {}),
-          ...(body.budgetTokens !== undefined ? { budgetTokens: body.budgetTokens } : {}),
-          queueSource: "manual",
-        });
-
-    if (scheduler !== undefined) {
-      await scheduler.ready;
-      await scheduler.tick();
-      const current = await getRunById(ctx.db, run.id);
-      const status = current?.status === "queued" ? "queued" : "running";
-      return c.json(
-        {
-          runId: run.id,
-          taskId: task.id,
-          status,
-          eventsUrl: `/api/runs/${run.id}/events`,
-        },
-        202,
-      );
-    }
-
-    await updateRunStatus(ctx.db, run.id, {
-      status: "running",
-      startedAt: new Date().toISOString(),
-    });
-    registry.start({
-      runId: run.id,
+    const started = await startTaskRun(ctx, registry, scheduler, {
       taskId: task.id,
-      agent,
+      agent: body.agent ?? "builtin",
       ...(body.model !== undefined ? { model: body.model } : {}),
       ...(body.budgetTokens !== undefined ? { budgetTokens: body.budgetTokens } : {}),
-      starter: ctx.runStarter ?? (() => Promise.resolve({ status: "succeeded", exitCode: 0 })),
     });
     return c.json(
       {
-        runId: run.id,
-        taskId: task.id,
-        status: "running",
-        eventsUrl: `/api/runs/${run.id}/events`,
+        runId: started.runId,
+        taskId: started.taskId,
+        status: started.status,
+        eventsUrl: started.eventsUrl,
       },
       202,
     );
+  });
+
+  app.post("/api/tasks/:id/rerun", async (c) => {
+    const { task } = await requireTaskInContext(ctx, c.req.param("id"));
+    const { started, plan, execution } = await withTaskStartLock(task.id, async () => {
+      await ensureTaskNotRunning(ctx, registry, task.id);
+      const planned = await planTaskRerun(ctx.db, task.id);
+      const previousExecution = await getRunExecution(ctx.db, planned.previousRun.id);
+      const result = await startTaskRunUnlocked(ctx, registry, scheduler, {
+        taskId: task.id,
+        agent: planned.previousRun.agent,
+        ...(planned.previousRun.model !== null ? { model: planned.previousRun.model } : {}),
+        ...(previousExecution?.budgetTokens !== null &&
+        previousExecution?.budgetTokens !== undefined
+          ? { budgetTokens: previousExecution.budgetTokens }
+          : {}),
+        parentRunId: planned.previousRun.id,
+        attempt: planned.nextAttempt,
+      });
+      return { started: result, plan: planned, execution: previousExecution };
+    });
+    try {
+      await recordAuditEvent(ctx.db, {
+        projectId: task.projectId,
+        taskId: task.id,
+        type: "task.rerun_requested",
+        payload: {
+          projectId: task.projectId,
+          taskId: task.id,
+          runId: started.runId,
+          parentRunId: plan.previousRun.id,
+          attempt: plan.nextAttempt,
+          agent: plan.previousRun.agent,
+          model: plan.previousRun.model,
+          budgetTokens:
+            execution?.budgetTokens !== null && execution?.budgetTokens !== undefined
+              ? execution.budgetTokens
+              : null,
+        },
+      });
+    } catch {
+      // Auditing failures must not block rerun creation.
+    }
+    const response: RerunTaskResponse = {
+      runId: started.runId,
+      taskId: task.id,
+      attempt: started.attempt,
+      parentRunId: started.parentRunId ?? plan.previousRun.id,
+      status: started.status,
+      eventsUrl: started.eventsUrl,
+    };
+    return c.json(response, 202);
   });
 
   app.get("/api/runs", async (c) => {

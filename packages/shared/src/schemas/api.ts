@@ -173,6 +173,15 @@ export const startRunRequestSchema = z.strictObject({
   budgetTokens: z.number().int().positive().optional(),
 });
 
+export const rerunTaskResponseSchema = z.strictObject({
+  runId: nonEmptyString,
+  taskId: nonEmptyString,
+  attempt: z.number().int().positive(),
+  parentRunId: nonEmptyString,
+  status: nonEmptyString,
+  eventsUrl: nonEmptyString,
+});
+
 export const listRunsQuerySchema = z.strictObject({
   taskId: z.string().min(1).optional(),
   projectId: z.string().min(1).optional(),
@@ -392,6 +401,7 @@ export type ExportRequest = z.infer<typeof exportRequestSchema>;
 export type UpdateConfigRequest = z.infer<typeof updateConfigRequestSchema>;
 export type PatchProjectRequest = z.infer<typeof patchProjectRequestSchema>;
 export type StartRunRequest = z.infer<typeof startRunRequestSchema>;
+export type RerunTaskResponse = z.infer<typeof rerunTaskResponseSchema>;
 export type ListRunsQuery = z.infer<typeof listRunsQuerySchema>;
 export type AdapterInfoDto = z.infer<typeof adapterInfoSchema>;
 export type ListAdaptersResponse = z.infer<typeof listAdaptersResponseSchema>;
