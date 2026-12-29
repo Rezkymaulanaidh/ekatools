@@ -380,6 +380,10 @@ html[data-theme="dark"] {
     animation: eka-rise 420ms var(--eka-ease) both;
   }
 
+  .eka-sidebar-grid {
+    transition: grid-template-columns 180ms var(--eka-ease);
+  }
+
   .eka-stagger > * {
     animation: eka-rise 420ms var(--eka-ease) both;
   }
@@ -547,5 +551,9 @@ html[data-theme="dark"] {
   .eka-live-pulse,
   .eka-running-pulse {
     animation: none;
+  }
+
+  .eka-sidebar-grid {
+    transition: none;
   }
 }

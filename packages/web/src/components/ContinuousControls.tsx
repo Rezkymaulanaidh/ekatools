@@ -11,12 +11,14 @@ export interface ContinuousControlsProps {
   projectId: string;
   projectName: string;
   compact?: boolean;
+  rail?: boolean;
 }
 
 export function ContinuousControls({
   projectId,
   projectName,
   compact = false,
+  rail = false,
 }: ContinuousControlsProps) {
   const statusQuery = useContinuousStatus(projectId);
   const action = useContinuousAction(projectId);
@@ -34,6 +36,75 @@ export function ContinuousControls({
   };
 
   const isLive = status?.state === "running";
+  const controlError = action.error ?? statusQuery.error;
+
+  if (compact && rail) {
+    const label = !status
+      ? "Start"
+      : status.state === "paused"
+        ? "Resume"
+        : status.state === "stopped"
+          ? "Start"
+          : "Pause";
+    const actionName: ContinuousAction =
+      !status || status.state === "stopped"
+        ? "start"
+        : status.state === "paused"
+          ? "resume"
+          : "pause";
+    const actionIcon =
+      !status || status.state === "stopped" || status.state === "paused" ? "play" : "pause";
+    return (
+      <div className="flex flex-col items-center gap-1.5">
+        {status ? (
+          <span
+            role="status"
+            aria-label={`Continuous mode: ${continuousStateLabel(status.state)}`}
+            title={describeContinuousStatus(status)}
+            className="inline-flex h-7 w-9 items-center justify-center rounded-lg border border-line bg-canvas"
+          >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${
+                isLive ? "eka-live-dot bg-status-ok-text" : "bg-status-neutral-border"
+              }`}
+            />
+          </span>
+        ) : null}
+        <button
+          type="button"
+          aria-label={`${label} continuous mode`}
+          title={`${label} continuous mode`}
+          className="eka-button eka-button-secondary eka-button-icon h-8 min-h-0 w-9"
+          disabled={disabled}
+          onClick={() => runAction(actionName)}
+        >
+          <Icon name={actionIcon} size={13} />
+        </button>
+        {status && status.state !== "stopped" ? (
+          <button
+            type="button"
+            aria-label="Stop continuous mode"
+            title="Stop continuous mode"
+            className="eka-button eka-button-quiet eka-button-icon h-8 min-h-0 w-9"
+            disabled={disabled}
+            onClick={stop}
+          >
+            <Icon name="square" size={12} />
+          </button>
+        ) : null}
+        {controlError ? (
+          <span
+            role="alert"
+            title={controlError instanceof Error ? controlError.message : "Continuous mode error"}
+            className="text-[11px] font-semibold text-status-danger-text"
+          >
+            !
+          </span>
+        ) : null}
+      </div>
+    );
+  }
 
   if (compact) {
     return (
@@ -95,9 +166,7 @@ export function ContinuousControls({
             <Icon name="square" size={12} />
           </button>
         ) : null}
-        {(action.error ?? statusQuery.error) ? (
-          <ErrorBanner error={action.error ?? statusQuery.error} title="Continuous mode error" />
-        ) : null}
+        {controlError ? <ErrorBanner error={controlError} title="Continuous mode error" /> : null}
       </div>
     );
   }
