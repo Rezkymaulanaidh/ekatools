@@ -321,6 +321,37 @@ CREATE INDEX idx_analytics_events_created ON analytics_events(created_at);
 CREATE INDEX idx_analytics_events_type ON analytics_events(type);
 `;
 
+const expandedChatToolsSql = `
+CREATE TABLE chat_tool_calls_new (
+  id           TEXT PRIMARY KEY,
+  session_id   TEXT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+  message_id   TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+  tool_name    TEXT NOT NULL CHECK (tool_name IN ('read_file','list_dir','search_files','write_file','edit_file','run_command','git_diff','git_log','project_summary','read_artifact','task_details')),
+  input_json   TEXT NOT NULL,
+  scope        TEXT NOT NULL CHECK (scope IN ('inside_project','outside_project')),
+  risk_warning TEXT,
+  decision     TEXT NOT NULL CHECK (decision IN ('pending','approved','denied')),
+  status       TEXT NOT NULL CHECK (status IN ('pending','approved','running','succeeded','failed','denied','cancelled')),
+  result_text  TEXT,
+  error_text   TEXT,
+  created_at   TEXT NOT NULL,
+  decided_at   TEXT,
+  finished_at  TEXT
+);
+INSERT INTO chat_tool_calls_new (
+  id, session_id, message_id, tool_name, input_json, scope, risk_warning,
+  decision, status, result_text, error_text, created_at, decided_at, finished_at
+)
+SELECT
+  id, session_id, message_id, tool_name, input_json, scope, risk_warning,
+  decision, status, result_text, error_text, created_at, decided_at, finished_at
+FROM chat_tool_calls;
+DROP TABLE chat_tool_calls;
+ALTER TABLE chat_tool_calls_new RENAME TO chat_tool_calls;
+CREATE INDEX idx_chat_tool_calls_session ON chat_tool_calls(session_id, created_at);
+CREATE INDEX idx_chat_tool_calls_message ON chat_tool_calls(message_id, created_at);
+`;
+
 export const migrations: Migration[] = [
   { version: 1, name: "init", sql: initSql },
   { version: 2, name: "workspace_audit", sql: workspaceAuditSql },
@@ -331,6 +362,7 @@ export const migrations: Migration[] = [
   { version: 7, name: "project_archive", sql: projectArchiveSql },
   { version: 8, name: "chat_archive", sql: chatArchiveSql },
   { version: 9, name: "local_analytics", sql: analyticsSql },
+  { version: 10, name: "expanded_chat_tools", sql: expandedChatToolsSql },
 ];
 
 function readSchemaVersion(raw: SqliteDatabase): number {

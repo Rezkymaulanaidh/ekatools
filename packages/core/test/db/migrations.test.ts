@@ -124,6 +124,59 @@ describe("runMigrations", () => {
     ]);
   });
 
+  it("migrates chat_tool_calls to expanded tool names while preserving rows", () => {
+    const handle = open(freshDbPath());
+    const first = runMigrations(
+      handle.raw,
+      migrations.filter((migration) => migration.version <= 9),
+    );
+    expect(first.currentVersion).toBe(9);
+    handle.raw.exec(`
+      INSERT INTO projects (id, name, root_path, base_branch, output_language, agent_default, created_at, updated_at)
+      VALUES ('prj_chat', 'Chat', '/tmp/chat', 'main', 'en', 'builtin', '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z');
+      INSERT INTO chat_sessions (id, project_id, title, created_at, updated_at)
+      VALUES ('chs_1', 'prj_chat', 'Chat', '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z');
+      INSERT INTO chat_messages (id, session_id, role, content, status, created_at, updated_at)
+      VALUES ('chm_1', 'chs_1', 'assistant', 'hi', 'complete', '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z');
+      INSERT INTO chat_tool_calls (id, session_id, message_id, tool_name, input_json, scope, decision, status, result_text, created_at)
+      VALUES ('cht_1', 'chs_1', 'chm_1', 'read_file', '{"path":"README.md"}', 'inside_project', 'approved', 'succeeded', 'content', '2026-12-20T00:00:00.000Z');
+    `);
+
+    const second = runMigrations(handle.raw);
+    expect(second.applied).toEqual([10]);
+    expect(second.currentVersion).toBe(LATEST_VERSION);
+
+    const existing = handle.raw
+      .query(
+        "SELECT tool_name, result_text, decision, status FROM chat_tool_calls WHERE id = 'cht_1'",
+      )
+      .get() as { tool_name: string; result_text: string; decision: string; status: string };
+    expect(existing).toEqual({
+      tool_name: "read_file",
+      result_text: "content",
+      decision: "approved",
+      status: "succeeded",
+    });
+
+    handle.raw.exec(`
+      INSERT INTO chat_tool_calls (id, session_id, message_id, tool_name, input_json, scope, decision, status, created_at)
+      VALUES ('cht_2', 'chs_1', 'chm_1', 'git_log', '{"limit":1}', 'inside_project', 'pending', 'pending', '2026-12-20T00:00:00.000Z');
+    `);
+    const row = handle.raw
+      .query("SELECT tool_name FROM chat_tool_calls WHERE id = 'cht_2'")
+      .get() as { tool_name: string } | null;
+    expect(row?.tool_name).toBe("git_log");
+    const indexes = handle.raw
+      .query(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'chat_tool_calls' AND name NOT LIKE 'sqlite_autoindex%' ORDER BY name",
+      )
+      .all() as Array<{ name: string }>;
+    expect(indexes.map((index) => index.name)).toEqual([
+      "idx_chat_tool_calls_message",
+      "idx_chat_tool_calls_session",
+    ]);
+  });
+
   it("enables WAL journaling and foreign keys on the connection", () => {
     const handle = open(freshDbPath());
 
