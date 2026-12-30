@@ -104,7 +104,7 @@ export function detectPreviewCommand(dir: string): PreviewCommand | null {
         framework ?? (pkg.deps.has("hono") ? "hono" : pkg.deps.has("bun") ? "bun-server" : null);
       return {
         command: packageManagerRunCommand(pm, scriptName),
-        framework: framework ?? "custom",
+        framework: frameworkKey ?? "custom",
         defaultPort: frameworkKey !== null ? frameworkPort(frameworkKey) : 3000,
       };
     }

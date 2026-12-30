@@ -245,10 +245,24 @@ export const adapterAckRequestSchema = z.strictObject({
 });
 
 export const startPreviewRequestSchema = z.strictObject({
+  appId: nonEmptyString.optional(),
   command: z.array(nonEmptyString).optional(),
   confirmCommand: z.boolean().optional(),
   installFirst: z.boolean().optional(),
   envOptIn: z.boolean().optional(),
+});
+
+export const previewAppSchema = z.object({
+  id: nonEmptyString,
+  label: nonEmptyString,
+  dir: nonEmptyString,
+  framework: nonEmptyString,
+  command: z.array(nonEmptyString).min(1),
+  defaultPort: z.number().int().min(1).max(65535),
+});
+
+export const previewAppsResponseSchema = z.object({
+  apps: z.array(previewAppSchema),
 });
 
 export const previewStatusSchema = z.enum(["starting", "ready", "stopping", "stopped", "crashed"]);
@@ -256,6 +270,9 @@ export const previewStatusSchema = z.enum(["starting", "ready", "stopping", "sto
 export const previewDtoSchema = z.strictObject({
   id: z.string().min(1),
   taskId: z.string().min(1),
+  appId: z.string().nullable().optional(),
+  appLabel: z.string().nullable().optional(),
+  appDir: z.string().nullable().optional(),
   port: z.number().int().positive(),
   url: z.string().min(1),
   status: previewStatusSchema,
@@ -390,6 +407,8 @@ export interface StartPreviewResponse {
 export type StartPreviewRequest = z.infer<typeof startPreviewRequestSchema>;
 export type PreviewStatus = z.infer<typeof previewStatusSchema>;
 export type PreviewDto = z.infer<typeof previewDtoSchema>;
+export type PreviewApp = z.infer<typeof previewAppSchema>;
+export type PreviewAppsResponse = z.infer<typeof previewAppsResponseSchema>;
 export type ListPreviewsQuery = z.infer<typeof listPreviewsQuerySchema>;
 
 export const providerProtocolSchema = z.enum(["openai-compatible", "anthropic"]);

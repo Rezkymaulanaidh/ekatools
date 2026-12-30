@@ -52,6 +52,7 @@ export * from "./planning/service";
 export * from "./planning/stack";
 export * from "./planning/stale";
 export * from "./planning/tasks";
+export * from "./preview/apps";
 export * from "./preview/detect";
 export * from "./preview/manager";
 export * from "./projects/backups";

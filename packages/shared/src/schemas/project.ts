@@ -53,6 +53,19 @@ export const sandboxConfigPatchSchema = z.strictObject({
 export type ContinuousConfig = z.infer<typeof continuousConfigSchema>;
 export type SandboxConfig = z.infer<typeof sandboxConfigSchema>;
 
+export const previewAppConfigSchema = z.strictObject({
+  id: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9_-]{0,47}$/, "Preview app ids must be lowercase slugs"),
+  label: nonEmptyString,
+  dir: nonEmptyString,
+  command: z.array(nonEmptyString).min(1).nullable(),
+  port: z.number().int().min(1).max(65535).nullable(),
+});
+
+export type PreviewAppConfig = z.infer<typeof previewAppConfigSchema>;
+
 export const projectConfigSchema = z.strictObject({
   schemaVersion: z.literal(1),
   id: z.string().min(1),
@@ -83,6 +96,7 @@ export const projectConfigSchema = z.strictObject({
     command: z.string().nullable(),
     port: z.number().int().nullable(),
     idleTimeoutMinutes: z.number().int().positive(),
+    apps: z.array(previewAppConfigSchema).default([]),
   }),
   deploy: z.strictObject({
     provider: z.enum(["vercel", "netlify", "cloudflare"]).nullable(),
@@ -130,7 +144,7 @@ export function defaultProjectConfig(
     model: overrides.model ?? { planner: null, executor: null },
     budget: overrides.budget ?? { tokensPerRun: DEFAULT_BUDGET_TOKENS, usdPerDay: 10 },
     policy: overrides.policy ?? DEFAULT_POLICY,
-    preview: overrides.preview ?? { command: null, port: null, idleTimeoutMinutes: 60 },
+    preview: overrides.preview ?? { command: null, port: null, idleTimeoutMinutes: 60, apps: [] },
     deploy: overrides.deploy ?? { provider: "vercel", buildCommand: null, outputDir: null },
     contextPolicy: overrides.contextPolicy ?? "standard",
     notifications: overrides.notifications ?? { desktop: false },

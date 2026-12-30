@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { EkaError } from "@ekatools/shared";
+import { EkaError } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDb, type DbHandle } from "../../src/db/client";
 import { runMigrations } from "../../src/db/migrations";
@@ -400,6 +400,112 @@ process.on("SIGTERM", () => { server.close(() => process.exit(0)); });
       const devLog = readFileSync(join(root, ".ekatools", "previews", "T-env", "dev.log"), "utf8");
       expect(devLog).not.toContain("leaked");
       expect(devLog).toContain("[redacted]");
+    } finally {
+      await mgr.dispose();
+    }
+  }, 15_000);
+  it("requires appId for multiple preview apps and runs each app in its own directory", async () => {
+    const handle = freshDb();
+    const root = projectDir();
+    ensureTask(handle, "T-apps");
+    const webDir = join(root, "apps", "web");
+    const apiDir = join(root, "apps", "api");
+    mkdirSync(webDir, { recursive: true });
+    mkdirSync(apiDir, { recursive: true });
+    const body = `const http = require("node:http");
+const port = Number(process.env.PORT);
+const server = http.createServer((req, res) => res.end(process.cwd()));
+server.listen(port, "127.0.0.1", () => console.log("ready " + port));
+process.on("SIGTERM", () => { server.close(() => process.exit(0)); });
+`;
+    const webCommand = writeScript(webDir, "server.js", body);
+    const apiCommand = writeScript(apiDir, "server.js", body);
+    const previewConfig = {
+      apps: [
+        { id: "web", label: "Web app", dir: "apps/web", command: webCommand, port: null },
+        { id: "api", label: "API", dir: "apps/api", command: apiCommand, port: null },
+      ],
+    };
+    const mgr = manager(handle, root);
+    await mgr.start();
+    try {
+      await expect(
+        mgr.startPreview({ taskId: "T-apps", worktree: root, previewConfig }),
+      ).rejects.toMatchObject({
+        code: "PREVIEW_APP_REQUIRED",
+        httpStatus: 409,
+        details: { appIds: ["web", "api"] },
+      });
+      const web = await mgr.startPreview({
+        taskId: "T-apps",
+        worktree: root,
+        previewConfig,
+        appId: "web",
+      });
+      expect(web.appId).toBe("web");
+      expect(web.appLabel).toBe("Web app");
+      expect(web.appDir).toBe("apps/web");
+      expect(web.logPath).toBe(join(root, ".ekatools", "previews", "T-apps", "web", "dev.log"));
+      expect(existsSync(web.logPath)).toBe(true);
+      const webBody = await (await fetch(`http://127.0.0.1:${web.port}/`)).text();
+      expect(webBody).toBe(realpathSync(webDir));
+      await expect(
+        mgr.startPreview({
+          taskId: "T-apps",
+          worktree: root,
+          previewConfig,
+          appId: "web",
+        }),
+      ).rejects.toMatchObject({ code: "PREVIEW_ALREADY_RUNNING" });
+
+      const api = await mgr.startPreview({
+        taskId: "T-apps",
+        worktree: root,
+        previewConfig,
+        appId: "api",
+      });
+      expect(api.appId).toBe("api");
+      expect(api.logPath).toBe(join(root, ".ekatools", "previews", "T-apps", "api", "dev.log"));
+      expect(api.id).not.toBe(web.id);
+      const apiBody = await (await fetch(`http://127.0.0.1:${api.port}/`)).text();
+      expect(apiBody).toBe(realpathSync(apiDir));
+      expect(mgr.list("T-apps")).toHaveLength(2);
+      await mgr.stop(web.id);
+      await mgr.stop(api.id);
+      await expect(
+        mgr.startPreview({
+          taskId: "T-apps",
+          worktree: root,
+          previewConfig,
+          appId: "missing",
+        }),
+      ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    } finally {
+      await mgr.dispose();
+    }
+  }, 20_000);
+
+  it("auto-selects a single configured app when appId is omitted", async () => {
+    const handle = freshDb();
+    const root = projectDir();
+    ensureTask(handle, "T-single-app");
+    const appDir = join(root, "apps", "web");
+    mkdirSync(appDir, { recursive: true });
+    const command = writeScript(appDir, "server.js", `console.log("x"); process.exit(1);\n`);
+    const mgr = manager(handle, root, { readinessTimeoutMs: 500 });
+    await mgr.start();
+    try {
+      const session = await mgr
+        .startPreview({
+          taskId: "T-single-app",
+          worktree: root,
+          previewConfig: {
+            apps: [{ id: "web", label: "Web", dir: "apps/web", command, port: null }],
+          },
+        })
+        .catch((error: EkaError) => error);
+      expect(session).toBeInstanceOf(EkaError);
+      expect(mgr.list().find((item) => item.taskId === "T-single-app")?.appId).toBe("web");
     } finally {
       await mgr.dispose();
     }

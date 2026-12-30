@@ -7,9 +7,10 @@ import {
   truncateSync,
 } from "node:fs";
 import { join } from "node:path";
-import { EkaError } from "@ekatools/shared";
+import { EkaError, type PreviewApp } from "@ekatools/shared";
 import type { DbHandle } from "../db/client";
 import { createStreamRedactor, type StreamRedactor } from "../deploy/secrets";
+import { detectPreviewApps, type PreviewAppsConfig, resolveAppDirectory } from "./apps";
 import { type PreviewCommand, resolvePreviewCommand } from "./detect";
 
 export type PreviewStatus = "starting" | "ready" | "stopping" | "stopped" | "crashed";
@@ -17,6 +18,9 @@ export type PreviewStatus = "starting" | "ready" | "stopping" | "stopped" | "cra
 export interface PreviewSession {
   id: string;
   taskId: string;
+  appId: string | null;
+  appLabel: string | null;
+  appDir: string | null;
   worktree: string;
   command: string[];
   framework: string;
@@ -50,6 +54,7 @@ export interface PreviewManagerOptions {
 
 interface InternalSession {
   session: PreviewSession;
+  cwd: string;
   projectId: string;
   proc: Bun.Subprocess<"ignore", "pipe", "pipe"> | null;
   stopping: boolean;
@@ -100,8 +105,26 @@ function nowIso(ms: number): string {
   return new Date(ms).toISOString();
 }
 
-function previewId(taskId: string, clock: () => number): string {
-  return `pv_${taskId}_${clock().toString(36)}`;
+function sanitizeAppId(appId: string): string {
+  const safe = appId.replace(/[^a-zA-Z0-9_-]/g, "-").replace(/^-+|-+$/g, "");
+  return safe.length > 0 ? safe : "app";
+}
+
+function previewId(
+  taskId: string,
+  clock: () => number,
+  appId: string | null,
+  sessions: Map<string, InternalSession>,
+): string {
+  const appSegment = appId === null ? "" : `${sanitizeAppId(appId)}_`;
+  const base = `pv_${taskId}_${appSegment}${clock().toString(36)}`;
+  let candidate = base;
+  let suffix = 2;
+  while (sessions.has(candidate)) {
+    candidate = `${base}_${suffix}`;
+    suffix += 1;
+  }
+  return candidate;
 }
 
 async function defaultPortCheck(port: number): Promise<boolean> {
@@ -199,6 +222,8 @@ export class PreviewManager {
     worktree: string;
     projectRoot?: string;
     projectId?: string;
+    appId?: string;
+    previewConfig?: PreviewAppsConfig;
     command?: string[];
     installFirst?: boolean;
     envOptIn?: boolean;
@@ -211,25 +236,74 @@ export class PreviewManager {
         { details: { running: this.sessions.size } },
       );
     }
+
+    const apps = detectPreviewApps(input.worktree, input.previewConfig);
+    let selected: PreviewApp | undefined;
+    if (input.appId !== undefined) {
+      selected = apps.find((app) => app.id === input.appId);
+      if (selected === undefined) {
+        throw new EkaError("VALIDATION_ERROR", `Unknown preview app: ${input.appId}`, {
+          details: { appId: input.appId, appIds: apps.map((app) => app.id) },
+        });
+      }
+    } else if (apps.length === 1) {
+      selected = apps[0];
+    } else if (apps.length > 1) {
+      throw new EkaError(
+        "PREVIEW_APP_REQUIRED",
+        "Multiple preview apps were detected; choose one with appId",
+        {
+          httpStatus: 409,
+          details: { appIds: apps.map((app) => app.id) },
+          remediation: "Select an app in the preview screen or pass appId when starting a preview.",
+        },
+      );
+    }
+
+    const selectedDirectory =
+      selected === undefined ? null : resolveAppDirectory(input.worktree, selected.dir);
+    const cwd = selectedDirectory?.abs ?? input.worktree;
+    const appId = selected?.id ?? null;
+    const appLabel = selected?.label ?? null;
+    const appDir = selected?.dir ?? null;
     for (const internal of this.sessions.values()) {
-      if (internal.session.worktree === input.worktree) {
+      const sameTaskApp =
+        internal.session.taskId === input.taskId && internal.session.appId === appId;
+      const legacyWorktreeConflict =
+        internal.session.appId === null &&
+        appId === null &&
+        internal.session.worktree === input.worktree;
+      if (sameTaskApp || legacyWorktreeConflict) {
         throw new EkaError(
           "PREVIEW_ALREADY_RUNNING",
-          `A preview is already running for worktree ${input.worktree}`,
-          { details: { previewId: internal.session.id } },
+          `A preview is already running for ${appId === null ? `worktree ${input.worktree}` : `app ${appId} of task ${input.taskId}`}`,
+          { details: { previewId: internal.session.id, ...(appId !== null ? { appId } : {}) } },
         );
       }
     }
 
     const stored = input.storedCommand ?? null;
-    const resolved =
-      input.command !== undefined
-        ? { command: input.command, framework: "custom", defaultPort: 3000 }
-        : resolvePreviewCommand(input.worktree, stored);
+    let resolved: PreviewCommand;
+    if (selected !== undefined) {
+      resolved =
+        input.command !== undefined
+          ? { command: input.command, framework: "custom", defaultPort: selected.defaultPort }
+          : {
+              command: selected.command,
+              framework: selected.framework,
+              defaultPort: selected.defaultPort,
+            };
+    } else {
+      resolved =
+        input.command !== undefined
+          ? { command: input.command, framework: "custom", defaultPort: 3000 }
+          : resolvePreviewCommand(input.worktree, stored);
+    }
     const command = resolved.command;
-    const id = previewId(input.taskId, this.clock);
+    const id = previewId(input.taskId, this.clock, appId, this.sessions);
     const logRoot = input.projectRoot ?? this.projectRoot;
-    const logDir = join(logRoot, ".ekatools", "previews", input.taskId);
+    const logBase = join(logRoot, ".ekatools", "previews", input.taskId);
+    const logDir = appId === null ? logBase : join(logBase, sanitizeAppId(appId));
     mkdirSync(logDir, { recursive: true });
     const logPath = join(logDir, "dev.log");
     if (existsSync(logPath)) truncateSync(logPath);
@@ -239,7 +313,7 @@ export class PreviewManager {
         logPath,
         `[preview] installing dependencies with ${resolved.command[0] ?? "npm"}\n`,
       );
-      await this.installDependencies(input.worktree, resolved);
+      await this.installDependencies(cwd, resolved);
       appendFileSync(logPath, "[preview] dependency install finished\n");
     }
 
@@ -247,6 +321,9 @@ export class PreviewManager {
     const session: PreviewSession = {
       id,
       taskId: input.taskId,
+      appId,
+      appLabel,
+      appDir,
       worktree: input.worktree,
       command,
       framework: resolved.framework,
@@ -259,6 +336,7 @@ export class PreviewManager {
     };
     const internal: InternalSession = {
       session,
+      cwd,
       projectId: input.projectId ?? this.projectId,
       proc: null,
       stopping: false,
@@ -455,7 +533,7 @@ export class PreviewManager {
       EKA_TASK_ID: internal.session.taskId,
     };
     if (envOptIn) {
-      const envPath = join(internal.session.worktree, ".ekatools", ".env.local");
+      const envPath = join(internal.cwd, ".ekatools", ".env.local");
       if (existsSync(envPath)) {
         const parsed = this.parseEnvFile(envPath);
         internal.secrets = collectPreviewEnvSecrets(parsed);
@@ -467,7 +545,7 @@ export class PreviewManager {
       }
     }
     const proc = Bun.spawn(command, {
-      cwd: internal.session.worktree,
+      cwd: internal.cwd,
       stdout: "pipe",
       stderr: "pipe",
       stdin: "ignore",

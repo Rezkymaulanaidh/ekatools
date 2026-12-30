@@ -142,7 +142,12 @@ describe("projectConfigSchema", () => {
     expect(config.policy.allow).toEqual(["bun install", "bun test", "bun run build", "npm test"]);
     expect(config.policy.deny).toEqual(["sudo", "rm -rf /", "git push --force", "curl * | sh"]);
     expect(config.policy.requireConfirmation).toEqual(["rm -rf node_modules", "git reset --hard"]);
-    expect(config.preview).toEqual({ command: null, port: null, idleTimeoutMinutes: 60 });
+    expect(config.preview).toEqual({
+      command: null,
+      port: null,
+      idleTimeoutMinutes: 60,
+      apps: [],
+    });
     expect(config.deploy).toEqual({ provider: "vercel", buildCommand: null, outputDir: null });
     expect(config.contextPolicy).toBe("standard");
   });
