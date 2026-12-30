@@ -179,6 +179,19 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     ...(opts.fetchImpl !== undefined ? { fetchImpl: opts.fetchImpl } : {}),
   });
 
+  const toPreviewDto = (session: NonNullable<ReturnType<typeof previewManager.get>>) => ({
+    id: session.id,
+    taskId: session.taskId,
+    appId: session.appId,
+    appLabel: session.appLabel,
+    appDir: session.appDir,
+    port: session.port,
+    url: `/preview/${session.id}/`,
+    status: session.status,
+    framework: session.framework,
+    startedAt: session.startedAt,
+    lastActivityAt: session.startedAt,
+  });
   const appHandle = createApp({
     projectRoot,
     token,
@@ -199,20 +212,13 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
           worktree: input.worktree,
           ...(input.projectRoot !== undefined ? { projectRoot: input.projectRoot } : {}),
           ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+          ...(input.appId !== undefined ? { appId: input.appId } : {}),
+          ...(input.previewConfig !== undefined ? { previewConfig: input.previewConfig } : {}),
           ...(input.command !== undefined ? { command: input.command } : {}),
           ...(input.installFirst !== undefined ? { installFirst: input.installFirst } : {}),
           ...(input.envOptIn !== undefined ? { envOptIn: input.envOptIn } : {}),
         });
-        return {
-          id: session.id,
-          taskId: session.taskId,
-          port: session.port,
-          url: `/preview/${session.id}/`,
-          status: session.status,
-          framework: session.framework,
-          startedAt: session.startedAt,
-          lastActivityAt: session.startedAt,
-        };
+        return toPreviewDto(session);
       },
       stop: async (id) => {
         await previewManager.stop(id);
@@ -221,28 +227,9 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
       get: (id) => {
         const session = previewManager.get(id);
         if (!session) return undefined;
-        return {
-          id: session.id,
-          taskId: session.taskId,
-          port: session.port,
-          url: `/preview/${session.id}/`,
-          status: session.status,
-          framework: session.framework,
-          startedAt: session.startedAt,
-          lastActivityAt: session.startedAt,
-        };
+        return toPreviewDto(session);
       },
-      list: (taskId) =>
-        previewManager.list(taskId).map((session) => ({
-          id: session.id,
-          taskId: session.taskId,
-          port: session.port,
-          url: `/preview/${session.id}/`,
-          status: session.status,
-          framework: session.framework,
-          startedAt: session.startedAt,
-          lastActivityAt: session.startedAt,
-        })),
+      list: (taskId) => previewManager.list(taskId).map(toPreviewDto),
       log: (id, lines) => previewManager.log(id, lines),
     },
     deployEngine: {

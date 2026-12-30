@@ -21,6 +21,7 @@ import type {
   GraphResponse,
   PlanningSessionDto,
   PlanResult,
+  PreviewApp,
   ProjectCategory,
   ProjectConfig,
   ProjectDto,
@@ -1180,6 +1181,9 @@ export function useCancelRun() {
 export interface PreviewDto {
   id: string;
   taskId: string;
+  appId?: string | null;
+  appLabel?: string | null;
+  appDir?: string | null;
   port: number;
   url: string;
   status: "starting" | "ready" | "stopping" | "stopped" | "crashed";
@@ -1190,6 +1194,10 @@ export interface PreviewDto {
 
 export interface PreviewsResponse {
   previews: PreviewDto[];
+}
+
+export interface PreviewAppsResponse {
+  apps: PreviewApp[];
 }
 
 export interface PreviewResponse {
@@ -1255,15 +1263,36 @@ export function usePreviews(taskId: string | null | undefined) {
   });
 }
 
+export interface PreviewStartRequest {
+  appId?: string;
+  command?: string[];
+  confirmCommand?: boolean;
+  installFirst?: boolean;
+  envOptIn?: boolean;
+}
+
 export interface StartPreviewVariables {
   taskId: string;
-  request?: { command?: string; installFirst?: boolean };
+  request?: PreviewStartRequest;
+}
+
+export function usePreviewApps(projectId: string, taskId?: string) {
+  const enabled = Boolean(projectId) && getSessionToken() !== null;
+  const query = taskId !== undefined ? `?taskId=${encodeURIComponent(taskId)}` : "";
+  return useQuery({
+    queryKey: ["preview-apps", projectId, taskId ?? "base"],
+    queryFn: () =>
+      apiFetch<PreviewAppsResponse>(
+        `/projects/${encodeURIComponent(projectId)}/preview/apps${query}`,
+      ),
+    enabled,
+  });
 }
 
 export function useStartPreview(taskId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (variables: StartPreviewVariables["request"]) =>
+    mutationFn: (variables: PreviewStartRequest) =>
       apiFetch<PreviewResponse>(`/tasks/${encodeURIComponent(taskId)}/preview/start`, {
         method: "POST",
         body: variables ?? {},
@@ -1274,12 +1303,7 @@ export function useStartPreview(taskId: string) {
   });
 }
 
-export interface BasePreviewRequestVariables {
-  command?: string[];
-  confirmCommand?: boolean;
-  installFirst?: boolean;
-  envOptIn?: boolean;
-}
+export type BasePreviewRequestVariables = PreviewStartRequest;
 
 export function useStartBasePreview(projectId: string) {
   const queryClient = useQueryClient();

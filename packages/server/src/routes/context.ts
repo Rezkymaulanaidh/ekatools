@@ -28,6 +28,8 @@ export interface PreviewManagerLike {
     worktree: string;
     projectRoot?: string;
     projectId?: string;
+    appId?: string;
+    previewConfig?: import("@ekatools/shared").ProjectConfig["preview"];
     command?: string[];
     installFirst?: boolean;
     envOptIn?: boolean;

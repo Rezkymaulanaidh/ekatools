@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import {
   createPolicy,
+  detectPreviewApps,
   evaluateToolCall,
   getProjectById,
   getTaskById,
   readProjectConfig,
   resolvePreviewCommand,
 } from "@ekatools/core";
-import type { PreviewDto } from "@ekatools/shared";
+import type { PreviewApp, PreviewDto, ProjectConfig } from "@ekatools/shared";
 import { EkaError, listPreviewsQuerySchema, startPreviewRequestSchema } from "@ekatools/shared";
 import type { Hono } from "hono";
 import type { RouteContext } from "./context";
@@ -18,6 +19,7 @@ const HEARTBEAT_MS = 15_000;
 
 const PREVIEW_ERROR_STATUS: Record<string, number> = {
   PREVIEW_ALREADY_RUNNING: 409,
+  PREVIEW_APP_REQUIRED: 409,
   PREVIEW_NO_WORKTREE: 409,
   PREVIEW_LIMIT: 409,
   CONFIRMATION_REQUIRED: 409,
@@ -104,8 +106,56 @@ async function requireTaskInContext(ctx: RouteContext, taskId: string) {
   if (!project) {
     throw new EkaError("NOT_FOUND", `Task ${task.id} not found`);
   }
-  readProjectConfig(project.rootPath);
-  return { task, project };
+  const config = readProjectConfig(project.rootPath);
+  return { task, project, config };
+}
+
+interface PreviewSelection {
+  apps: PreviewApp[];
+  selected: PreviewApp | undefined;
+  appDir: string;
+}
+
+function resolvePreviewSelection(
+  worktree: string,
+  config: ProjectConfig,
+  requestedAppId: string | undefined,
+): PreviewSelection {
+  const apps = detectPreviewApps(worktree, config.preview);
+  let selected: PreviewApp | undefined;
+  if (requestedAppId !== undefined) {
+    selected = apps.find((app) => app.id === requestedAppId);
+    if (selected === undefined) {
+      throw new EkaError("VALIDATION_ERROR", `Unknown preview app: ${requestedAppId}`, {
+        details: { appId: requestedAppId, appIds: apps.map((app) => app.id) },
+      });
+    }
+  } else if (apps.length === 1) {
+    selected = apps[0];
+  } else if (apps.length > 1) {
+    throw new EkaError(
+      "PREVIEW_APP_REQUIRED",
+      "Multiple preview apps were detected; choose one with appId",
+      {
+        httpStatus: 409,
+        details: { appIds: apps.map((app) => app.id) },
+        remediation: "Select an app in the preview screen and retry.",
+      },
+    );
+  }
+  const appDir = selected === undefined ? worktree : join(worktree, selected.dir);
+  return { apps, selected, appDir };
+}
+
+function rethrowPreviewError(error: unknown): never {
+  if (error instanceof EkaError && Object.hasOwn(PREVIEW_ERROR_STATUS, error.code)) {
+    throw new EkaError(error.code, error.message, {
+      httpStatus: previewErrorStatus(error.code),
+      ...(error.details !== undefined ? { details: error.details } : {}),
+      ...(error.remediation !== undefined ? { remediation: error.remediation } : {}),
+    });
+  }
+  throw error;
 }
 
 export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
@@ -118,8 +168,31 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
     );
   }
 
+  app.get("/api/projects/:id/preview/apps", async (c) => {
+    const project = await requireProjectById(ctx, c.req.param("id"));
+    const config = readProjectConfig(project.rootPath);
+    const taskId = c.req.query("taskId");
+    let worktree = project.rootPath;
+    if (taskId !== undefined && taskId.length > 0) {
+      const task = await getTaskById(ctx.db, taskId);
+      if (!task || task.projectId !== project.id) {
+        throw new EkaError("NOT_FOUND", `Task ${taskId} not found`);
+      }
+      if (task.worktreePath === null) {
+        throw previewError(
+          "PREVIEW_NO_WORKTREE",
+          `Task ${task.id} has no worktree yet`,
+          "Start the task with `eka task start <id>` first, then retry.",
+        );
+      }
+      worktree = task.worktreePath;
+    }
+    const apps = detectPreviewApps(worktree, config.preview);
+    return c.json({ apps });
+  });
+
   app.post("/api/tasks/:id/preview/start", async (c) => {
-    const { task, project } = await requireTaskInContext(ctx, c.req.param("id"));
+    const { task, project, config } = await requireTaskInContext(ctx, c.req.param("id"));
     const body = await parseJsonBody(c, startPreviewRequestSchema, { allowEmpty: true });
     if (task.worktreePath === null) {
       throw previewError(
@@ -128,11 +201,15 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
         "Start the task with `eka task start <id>` first, then retry the preview.",
       );
     }
-    const commandToCheck = effectivePreviewCommand(body.command, task.worktreePath);
+    const selection = resolvePreviewSelection(task.worktreePath, config, body.appId);
+    const commandToCheck =
+      body.command ??
+      selection.selected?.command ??
+      effectivePreviewCommand(body.command, selection.appDir);
     if (commandToCheck !== undefined) {
       const shown = commandToCheck.join(" ");
       if (
-        isDangerousPreviewCommand(commandToCheck, task.worktreePath) &&
+        isDangerousPreviewCommand(commandToCheck, selection.appDir) &&
         body.confirmCommand !== true
       ) {
         throw previewError(
@@ -148,27 +225,31 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
         worktree: task.worktreePath,
         projectRoot: project.rootPath,
         projectId: project.id,
+        previewConfig: config.preview,
+        ...(selection.selected !== undefined ? { appId: selection.selected.id } : {}),
         ...(body.command !== undefined ? { command: body.command } : {}),
         ...(body.installFirst !== undefined ? { installFirst: body.installFirst } : {}),
         ...(body.envOptIn !== undefined ? { envOptIn: body.envOptIn } : {}),
       });
       return c.json({ preview }, 201);
     } catch (error) {
-      if (error instanceof EkaError && Object.hasOwn(PREVIEW_ERROR_STATUS, error.code)) {
-        throw previewError(error.code, error.message, error.remediation);
-      }
-      throw error;
+      rethrowPreviewError(error);
     }
   });
 
   app.post("/api/projects/:id/preview/start", async (c) => {
     const project = await requireProjectById(ctx, c.req.param("id"));
+    const config = readProjectConfig(project.rootPath);
     const body = await parseJsonBody(c, startPreviewRequestSchema, { allowEmpty: true });
-    const commandToCheck = effectivePreviewCommand(body.command, project.rootPath);
+    const selection = resolvePreviewSelection(project.rootPath, config, body.appId);
+    const commandToCheck =
+      body.command ??
+      selection.selected?.command ??
+      effectivePreviewCommand(body.command, selection.appDir);
     if (commandToCheck !== undefined) {
       const shown = commandToCheck.join(" ");
       if (
-        isDangerousPreviewCommand(commandToCheck, project.rootPath) &&
+        isDangerousPreviewCommand(commandToCheck, selection.appDir) &&
         body.confirmCommand !== true
       ) {
         throw previewError(
@@ -184,16 +265,15 @@ export function registerPreviewRoutes(app: Hono, ctx: RouteContext): void {
         worktree: project.rootPath,
         projectRoot: project.rootPath,
         projectId: project.id,
+        previewConfig: config.preview,
+        ...(selection.selected !== undefined ? { appId: selection.selected.id } : {}),
         ...(body.command !== undefined ? { command: body.command } : {}),
         ...(body.installFirst !== undefined ? { installFirst: body.installFirst } : {}),
         ...(body.envOptIn !== undefined ? { envOptIn: body.envOptIn } : {}),
       });
       return c.json({ preview }, 201);
     } catch (error) {
-      if (error instanceof EkaError && Object.hasOwn(PREVIEW_ERROR_STATUS, error.code)) {
-        throw previewError(error.code, error.message, error.remediation);
-      }
-      throw error;
+      rethrowPreviewError(error);
     }
   });
 

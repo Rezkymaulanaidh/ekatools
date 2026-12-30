@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Icon } from "../components/Icon";
+import { PreviewAppSelector } from "../components/PreviewAppSelector";
 import { PreviewFrame } from "../components/PreviewFrame";
 import { getSessionToken } from "../lib/api";
 import { type ConsoleEntry, groupConsoleErrors } from "../lib/preview";
+import { previewStartPayload } from "../lib/preview-apps";
 import {
   usePreview,
+  usePreviewApps,
   usePreviews,
   useStartBasePreview,
   useStartPreview,
@@ -36,6 +39,11 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
   const [source, setSource] = useState<"base" | "task">("task");
   const isBase = source === "base";
   const previews = usePreviews(isBase ? "base" : taskId);
+  const appsQuery = usePreviewApps(projectId, isBase ? undefined : taskId);
+  const apps = appsQuery.data?.apps ?? [];
+  const [appChoice, setAppChoice] = useState("");
+  const selectedAppId =
+    apps.find((app) => app.id === appChoice)?.id ?? (apps.length === 1 ? (apps[0]?.id ?? "") : "");
   const startPreview = useStartPreview(taskId);
   const startBasePreview = useStartBasePreview(projectId);
   const stopPreview = useStopPreview();
@@ -73,11 +81,13 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
   };
 
   const start = async () => {
+    if (apps.length > 1 && selectedAppId.length === 0) return;
+    const payload = previewStartPayload(selectedAppId);
     if (isBase) {
-      await startBasePreview.mutateAsync({ installFirst: false }).catch(() => {});
+      await startBasePreview.mutateAsync(payload).catch(() => {});
       return;
     }
-    await startPreview.mutateAsync({ installFirst: false }).catch(() => {});
+    await startPreview.mutateAsync(payload).catch(() => {});
   };
 
   const restart = async () => {
@@ -89,6 +99,7 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
   const selectSource = (next: "base" | "task") => {
     if (next === source) return;
     setSource(next);
+    setAppChoice("");
     setConsoleEntries([]);
     setShowConsole(false);
   };
@@ -161,6 +172,20 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
         <ErrorBanner error={stopPreview.error} title="Could not stop preview" />
       ) : null}
 
+      <PreviewAppSelector
+        apps={apps}
+        selectedAppId={selectedAppId}
+        onSelect={setAppChoice}
+        loading={appsQuery.isLoading}
+        error={
+          appsQuery.error
+            ? appsQuery.error instanceof Error
+              ? appsQuery.error.message
+              : String(appsQuery.error)
+            : null
+        }
+      />
+
       {preview === undefined ? (
         <section className="eka-card eka-grid-surface p-5">
           <p className="eka-kicker">No preview yet</p>
@@ -177,7 +202,7 @@ export function TaskPreviewView({ projectId, taskId, onNavigate }: TaskPreviewVi
           <button
             type="button"
             onClick={() => void start()}
-            disabled={startPending}
+            disabled={startPending || (apps.length > 1 && selectedAppId.length === 0)}
             className="eka-button eka-button-primary mt-4"
           >
             {startPending ? "Starting…" : isBase ? "Start base branch preview" : "Start preview"}

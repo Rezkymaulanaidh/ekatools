@@ -84,6 +84,7 @@ export function PreviewFrame({
       >
         <span className="eka-status-badge border-current/25 bg-transparent">{preview.status}</span>
         <span className="font-mono text-[11px]">
+          {preview.appLabel ? `${preview.appLabel} · ` : ""}
           {preview.framework} · port {preview.port}
         </span>
         {consoleEntries.length > 0 ? (
