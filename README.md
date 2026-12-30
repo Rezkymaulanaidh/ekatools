@@ -20,12 +20,15 @@ own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.4.4` beta (prerelease). The 0.4.4 release
-adds project categories and tags with a grouped, filterable workspace, optional
-`DESIGN.md` design guides, live browser-tab vision for chat, rerunnable failed
-tasks, five read-only inspection tools, a collapsible desktop sidebar, and a
-`Ctrl/Cmd+K` command palette, with focused UI improvements throughout. It is
-built on the `0.4.3` studio refresh and the `0.4.2` beta line with built-in agent
+The full loop is implemented in the `0.5.0` beta (release preparation; tagging
+and publication await explicit approval). The 0.5.0 release adds a visual
+`DESIGN.md` preview, guided custom planning chat, canonical Markdown and
+long-form PRDs with compact board digests, and an `eka mcp` stdio server for
+external harnesses, with UI improvements throughout. It retains the `0.4.4`
+project categories and tags, optional `DESIGN.md` design guides, live
+browser-tab vision for chat, rerunnable failed tasks, read-only inspection
+tools, a collapsible desktop sidebar, and a `Ctrl/Cmd+K` command palette, built
+on the `0.4.3` studio refresh and the `0.4.2` beta line with built-in agent
 and external adapters, per-hunk approval,
 optional GitHub pull requests, loopback-only studio UI, previews, opt-in desktop
 notifications, deploys to Vercel, Netlify, and Cloudflare Pages with provider API
@@ -239,8 +242,11 @@ Projects can optionally include a `DESIGN.md` at the project root (maximum 64
 KiB UTF-8, non-empty, no NUL bytes) to describe visual direction and UI
 conventions. Add one from four built-in templates — Clean product UI, Editorial
 & content, Dense developer tool, or Bold launch site — or import existing
-Markdown. The settings preview renders plain text, never raw HTML. Replace or
-remove it at any time.
+Markdown. Settings and the design chooser render a safe visual preview from
+whitelisted CSS custom-property tokens in fenced `css` blocks — Light/Dark theme
+controls, color swatches, typography, buttons, statuses, and spacing/radius
+samples — with a plain-text fallback when no safe color tokens are present. Raw
+HTML is never rendered. Replace or remove it at any time.
 
 The guide is treated as untrusted project data, not system instructions. It is
 injected into PRD, stack, and task planning prompts and into UI task execution
@@ -295,6 +301,31 @@ args = ["mcp", "--workspace", "/path/to/workspace", "--project", "/path/to/proje
   }
 }
 ```
+
+## Guided custom planning
+
+Every project has a dedicated planning chat separate from the standard plan
+generator. The planner asks focused clarifying questions, then **Draft prompt**
+produces an editable prompt you can refine before choosing **Generate plan from
+prompt**. This runs a custom plan from your prompt without changing the default
+auto-generation flow. You can reset the chat at any time. Planning sessions are
+stored per project (migration v11); transcripts are bounded to the last 40
+messages and redacted for known secrets. A configured planner model key is
+required.
+
+## Markdown and long-form PRDs
+
+New PRDs are stored as canonical Markdown artifacts. Short requests use one PRD
+generation call; long or explicitly detailed custom prompts use an adaptive
+staged flow that first outlines sections and then writes each section, with no
+artificial line cap, before combining them into one Markdown document. The full
+PRD is passed to stack and task planning, and task coverage and stale detection
+follow `### R-xx` requirement IDs.
+
+Plan shows a compact PRD digest with **Open full PRD** and a **PRD Markdown**
+editor; Board shows a compact PRD digest whose **Open full PRD** action opens
+the Plan view. Legacy JSON PRDs remain readable, editable, and exportable as
+Markdown or JSON.
 
 ## Live AI screen
 
@@ -609,7 +640,19 @@ policy allowing the `pull_request_target` event.
   validation govern whether frames are accepted.
 - `DESIGN.md` is optional, limited to 64 KiB UTF-8 at the project root, and
   treated as untrusted project data rather than system instructions. Changing
-  it does not rewrite existing plans, tasks, or completed artifacts.
+  it does not rewrite existing plans, tasks, or completed artifacts. The visual
+  preview recognizes whitelisted CSS custom-property tokens in fenced `css`
+  blocks; anything else falls back to plain text, and no PNG export is provided.
+- Guided planning chat is available in the web UI and via MCP `generate_plan`
+  (no `eka plan --prompt` flag) and requires a configured planner model key.
+  Long-form PRD generation may make multiple model calls (outline plus one per
+  section), so it costs more than single-pass generation.
+- Legacy JSON PRDs are not migrated automatically; new and regenerated PRDs use
+  Markdown. Planning sessions are one per project with the last 40 messages
+  retained.
+- `eka mcp` is stdio-only (no HTTP/SSE transport); `--read-only` omits action
+  tools from `tools/list` and rejects direct action calls. Cursor auto mode is
+  deferred to a later release.
 
 ## Project structure
 
@@ -642,7 +685,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for what comes after `0.4.4`. The product plan lives
+[ROADMAP.md](ROADMAP.md) for what comes after `0.5.0`. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation

@@ -3,6 +3,48 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.5.0 — 2026-12-30
+
+No new runtime dependencies. Adds a visual `DESIGN.md` preview, guided custom
+planning chat, Markdown and long-form PRDs with compact board digests, and an
+`eka mcp` stdio server for external harnesses.
+
+### Added
+
+- **Visual `DESIGN.md` preview.** Settings and the design chooser render a safe
+  visual preview from whitelisted CSS custom-property tokens in fenced `css`
+  blocks, including Light/Dark theme controls, color swatches, typography,
+  buttons, statuses, and spacing/radius samples. Design guides without tokens
+  fall back to a plain-text preview; raw HTML is never rendered.
+- **Guided custom planning chat.** Each project has a dedicated planning chat
+  where the planner asks focused clarifying questions, drafts an editable plan
+  prompt, and generates a custom plan from that prompt separately from the
+  standard auto-generated plan. Transcripts are bounded and redacted, planning
+  sessions are stored per project (migration v11), and chat routes support
+  create/get, messages, draft prompt, and reset.
+- **Markdown and long-form PRDs.** New PRDs are canonical Markdown artifacts
+  with `### R-xx` requirement headings. Long or explicitly detailed custom
+  requests use staged outline-then-section generation with no artificial line
+  cap, and the full PRD is passed to stack and task planning. Plan shows a PRD
+  digest with `Open full PRD` and Markdown editing; Board shows a compact digest
+  linking to Plan. Legacy JSON PRDs remain readable and exportable, and stale
+  task detection follows requirement IDs.
+- **`eka mcp` stdio server.** A minimal newline-delimited JSON-RPC 2.0 MCP
+  server exposes inspection tools (`list_projects`, `get_project`,
+  `read_artifact`, `get_plan_digest`, `list_tasks`, `get_task`, `get_run`,
+  `get_run_events`) and guarded action tools (`generate_plan`, `run_task`,
+  `rerun_task`, `cancel_run`). `--read-only` omits and rejects action tools;
+  stdout carries protocol messages only. README documents Cursor, Claude Code,
+  Codex, and OpenCode setup.
+
+### Changed
+
+- **UI improvements.** Planning and board views surface compact PRD digests
+  with full-document access while preserving the existing palette and visual
+  system.
+- Version bumped to `0.5.0`.
+- Cursor auto mode remains deferred to a later release.
+
 ## 0.4.4 — 2026-12-29
 
 No new runtime dependencies. Adds project organization, an optional design
