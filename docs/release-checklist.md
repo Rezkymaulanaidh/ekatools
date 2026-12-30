@@ -1,18 +1,21 @@
-# Release checklist (0.5.0 release preparation and 0.4.4, 0.4.3, 0.4.2, 0.4.1, 0.4.0, and 0.3.1 prerelease history)
+# Release checklist (0.5.0 prerelease and 0.4.4, 0.4.3, 0.4.2, 0.4.1, 0.4.0, and 0.3.1 prerelease history)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
 
-**Status (2026-12-30 UTC):** `0.5.0` release preparation is complete with a
-visual `DESIGN.md` token preview, guided custom planning chat and editable
-prompt draft, canonical Markdown and adaptive long-form PRDs with compact
-Plan/Board digests, and the `eka mcp` stdio server for external harnesses.
-Version manifests/constants are bumped, documentation is updated, and the full
-local automated verification gate passed on 2026-12-30 (evidence below). The
-release is **not tagged or published**; tagging/publishing awaits explicit
-approval. Cursor auto mode is deferred to a later release. Manual
+**Status (2026-12-30 UTC):** `0.5.0` is a **pre-release** published on
+2026-12-30 at
+https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.5.0 by release
+workflow run `52760471997` (9 assets; tag `v0.5.0` points to `3dea6aa`). It
+delivers a visual `DESIGN.md` token preview, guided custom planning chat and
+editable prompt draft, canonical Markdown and adaptive long-form PRDs with
+compact Plan/Board digests, and the `eka mcp` stdio server for external
+harnesses. Version manifests/constants are bumped, documentation is updated,
+the full local automated verification gate passed on 2026-12-30, and the
+release workflow verify job plus all four platform builds passed (evidence
+below). Cursor auto mode is deferred to a later release. Manual
 browser/live-provider/MCP-client checks remain deferred to `v1.0`.
 
 ## 0.5.0 — automated gates
@@ -26,7 +29,7 @@ browser/live-provider/MCP-client checks remain deferred to `v1.0`.
 | Web production build | `bun run build:web` | PASS (2026-12-30, 0.5.0): Vite v6.4.6 built 1621 modules in 30.24s; `dist/assets/index-CsQaFJJM.js` (915.75 kB, gzip 284.48 kB) and `dist/assets/index-C_UuBPvx.css` (42.43 kB, gzip 8.49 kB); known Rollup annotation/chunk-size warnings only |
 | CLI E2E | `bun run test:e2e` | PASS (2026-12-30, 0.5.0): 1 file / 1 test (6.50s) |
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-30, 0.5.0): 43 eka commands in 15 files |
-| Release binaries | `.github/workflows/release.yml` (tag push `v0.5.0`) | **PENDING** — awaiting explicit approval to tag/push and run release workflow |
+| Release binaries | `.github/workflows/release.yml` (tag push `v0.5.0`) | PASS (2026-12-30, 0.5.0 prerelease): `v0.5.0` prerelease published by run `52760471997` with 9 assets; verify job passed (tag match, lint, typecheck, full tests, e2e, docs), all four platform builds and Linux x64 smoke test passed, tag `v0.5.0` points to `3dea6aa`; https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.5.0 |
 | Installer script | `scripts/install.test.ts` included in full test suite | PASS at test level (2026-12-30, 0.5.0): included in the full suite run; live install of 0.5.0 deferred to `v1.0` |
 | AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING** — GitHub AI Scan monthly quota; retry from Security UI next month |
 
