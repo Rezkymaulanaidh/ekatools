@@ -8,12 +8,12 @@ import { recordAuditEvent } from "../db/repositories/audit";
 import { getGitStatus, runGit } from "../workspace/git";
 import { getEnvValues } from "./env-store";
 import {
-  DEPLOY_PROVIDER_SPECS,
   type DeployProviderId,
   detectProviderCli,
   findOnPath,
   parseDeployProviderId,
   parseDeployUrl,
+  requireBuiltinDeployProviderSpec,
 } from "./providers";
 import { createStreamRedactor, redactDeployLog } from "./secrets";
 
@@ -95,7 +95,7 @@ function resolveToken(
     homeDir: string;
   },
 ): string | null {
-  const spec = DEPLOY_PROVIDER_SPECS[provider];
+  const spec = requireBuiltinDeployProviderSpec(provider);
   const envValue = opts.env[spec.tokenEnvKey];
   if (envValue !== undefined && envValue.length > 0) return envValue;
   const projectValue = readEnvFile(join(opts.projectRoot, ".ekatools", ".env.local"))[
@@ -164,7 +164,7 @@ export class DeployEngine {
   }
   async preflight(input: PreflightInput): Promise<PreflightResult> {
     const projectRoot = input.projectRoot ?? this.projectRoot;
-    const spec = DEPLOY_PROVIDER_SPECS[input.provider];
+    const spec = requireBuiltinDeployProviderSpec(input.provider);
     const warnings: string[] = [];
     const env: Record<string, string | undefined> = { ...process.env };
     const projectEnv = readEnvFile(join(projectRoot, ".ekatools", ".env.local"));
@@ -232,7 +232,7 @@ export class DeployEngine {
       );
     }
     const projectRoot = input.projectRoot ?? this.projectRoot;
-    const spec = DEPLOY_PROVIDER_SPECS[input.provider];
+    const spec = requireBuiltinDeployProviderSpec(input.provider);
     const lockKey = `${input.projectId}:${input.provider}:${input.environment}`;
     if (this.locks.has(lockKey)) {
       throw new EkaError(
@@ -458,7 +458,7 @@ export class DeployEngine {
         },
       );
     }
-    const spec = DEPLOY_PROVIDER_SPECS[previous.provider];
+    const spec = requireBuiltinDeployProviderSpec(previous.provider);
     const lockKey = `${input.projectId}:${previous.provider}:${previous.environment}`;
     if (this.locks.has(lockKey)) {
       throw new EkaError(

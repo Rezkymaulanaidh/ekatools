@@ -1,7 +1,9 @@
 import type { RunEvent } from "@ekatools/shared";
 import type { ProcessExecutor } from "../sandbox/executor";
 
-export type AdapterId = "opencode" | "claude-code" | "cursor" | "aider";
+export type BuiltinAdapterId = "opencode" | "claude-code" | "cursor" | "aider";
+
+export type AdapterId = string;
 
 export interface AdapterInfo {
   id: AdapterId;

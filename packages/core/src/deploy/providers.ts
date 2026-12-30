@@ -1,7 +1,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { EkaError } from "@ekatools/shared";
 
-export type DeployProviderId = "vercel" | "netlify" | "cloudflare";
+export type BuiltinDeployProviderId = "vercel" | "netlify" | "cloudflare";
+
+export type DeployProviderId = string;
 
 export interface DeployUploadInput {
   outputDir: string;
@@ -28,6 +31,8 @@ export interface DeployProviderSpec {
     deploymentId: string;
     config: Record<string, string | undefined>;
   }): string | null;
+  /** Optional parser for provider deployment ids printed by the plugin CLI. */
+  deployIdPattern?: RegExp;
 }
 
 const VERSION_ARGS = ["--version"];
@@ -58,7 +63,7 @@ function defaultBuildArgs(projectDir?: string): string[] {
   return [manager, "run", "build"];
 }
 
-export const DEPLOY_PROVIDER_SPECS: Record<DeployProviderId, DeployProviderSpec> = {
+export const DEPLOY_PROVIDER_SPECS: Record<BuiltinDeployProviderId, DeployProviderSpec> = {
   vercel: {
     id: "vercel",
     label: "Vercel",
@@ -162,11 +167,29 @@ export interface DetectProviderCliOptions {
  * injectable, so the PATH is searched manually (the codebase learned this in
  * the preview/adapters work).
  */
-export async function detectProviderCli(
+export function builtinDeployProviderSpec(
   provider: DeployProviderId,
+): DeployProviderSpec | undefined {
+  return (DEPLOY_PROVIDER_SPECS as Record<string, DeployProviderSpec | undefined>)[provider];
+}
+
+export function requireBuiltinDeployProviderSpec(provider: DeployProviderId): DeployProviderSpec {
+  const spec = builtinDeployProviderSpec(provider);
+  if (spec === undefined) {
+    throw new EkaError("VALIDATION_ERROR", `Unknown deploy provider: ${provider}`, {
+      details: {
+        provider,
+        supported: Object.keys(DEPLOY_PROVIDER_SPECS),
+      },
+    });
+  }
+  return spec;
+}
+
+export async function detectDeployProviderSpecCli(
+  spec: DeployProviderSpec,
   opts: DetectProviderCliOptions = {},
 ): Promise<{ available: boolean; version: string | null }> {
-  const spec = DEPLOY_PROVIDER_SPECS[provider];
   const pathEnv = opts.pathEnv ?? process.env.PATH ?? "";
   const binaryPath = findOnPath(spec.cliBinary, pathEnv);
   if (binaryPath === null) return { available: false, version: null };
@@ -200,19 +223,48 @@ export async function detectProviderCli(
   }
 }
 
+export async function detectProviderCli(
+  provider: DeployProviderId,
+  opts: DetectProviderCliOptions = {},
+): Promise<{ available: boolean; version: string | null }> {
+  const spec = builtinDeployProviderSpec(provider);
+  if (spec === undefined) return { available: false, version: null };
+  return detectDeployProviderSpecCli(spec, opts);
+}
+
 /** Extract the first deployment URL from CLI output. */
 export function parseDeployUrl(output: string, provider: DeployProviderId): string | null {
-  const match = DEPLOY_PROVIDER_SPECS[provider].urlPattern.exec(output);
+  const spec = builtinDeployProviderSpec(provider);
+  if (spec === undefined) return null;
+  return parseDeployUrlWithSpec(output, spec);
+}
+
+export function parseDeployUrlWithSpec(output: string, spec: DeployProviderSpec): string | null {
+  if (spec.urlPattern.global) spec.urlPattern.lastIndex = 0;
+  const match = spec.urlPattern.exec(output);
   return match === null ? null : (match[0] ?? null);
 }
 
 /** Deployment id printed by each CLI, when present. */
 export function parseDeployProviderId(output: string, provider: DeployProviderId): string | null {
-  const patterns: Record<DeployProviderId, RegExp> = {
+  const patterns: Record<BuiltinDeployProviderId, RegExp> = {
     vercel: /Deployment id:\s*(\S+)/i,
     netlify: /Deploy ID:\s*(\S+)/i,
     cloudflare: /Deployment ID:\s*(\S+)/i,
   };
-  const match = patterns[provider].exec(output);
+  const pattern = (patterns as Record<string, RegExp | undefined>)[provider];
+  if (pattern === undefined) return null;
+  const match = pattern.exec(output);
   return match === null ? null : (match[1] ?? null);
+}
+
+export function parseDeployProviderIdWithSpec(
+  output: string,
+  spec: DeployProviderSpec,
+): string | null {
+  if (spec.deployIdPattern === undefined) return parseDeployProviderId(output, spec.id);
+  if (spec.deployIdPattern.global) spec.deployIdPattern.lastIndex = 0;
+  const match = spec.deployIdPattern.exec(output);
+  if (match === null) return null;
+  return match[1] ?? match[0] ?? null;
 }

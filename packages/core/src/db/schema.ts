@@ -160,7 +160,7 @@ export interface PreviewsTable {
 export interface DeploymentsTable {
   id: string;
   projectId: string;
-  provider: "vercel" | "netlify" | "cloudflare";
+  provider: string;
   environment: Generated<string>;
   branch: string;
   commitSha: string;

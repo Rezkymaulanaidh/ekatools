@@ -96,7 +96,7 @@ describe("DeployEngine against the deploy-app fixture", () => {
 
   for (const provider of PROVIDERS) {
     it(`preflights ${provider} with the stub CLI on PATH`, async () => {
-      const spec = DEPLOY_PROVIDER_SPECS[provider];
+      const spec = DEPLOY_PROVIDER_SPECS[provider as keyof typeof DEPLOY_PROVIDER_SPECS];
       const envDir = join(appDir, ".ekatools");
       mkdirSync(envDir, { recursive: true });
       const extra = provider === "vercel" ? "" : `${spec.extraConfigKeys[0] ?? ""}=cfg\n`;
@@ -130,7 +130,9 @@ describe("DeployEngine against the deploy-app fixture", () => {
       });
       expect(record.status).toBe("ready");
       expect(record.url).not.toBeNull();
-      expect(record.url).toMatch(DEPLOY_PROVIDER_SPECS[provider].urlPattern);
+      expect(record.url).toMatch(
+        DEPLOY_PROVIDER_SPECS[provider as keyof typeof DEPLOY_PROVIDER_SPECS].urlPattern,
+      );
       expect(record.providerId).not.toBeNull();
       expect(record.logPath).not.toBeNull();
       expect(existsSync(record.logPath ?? "")).toBe(true);

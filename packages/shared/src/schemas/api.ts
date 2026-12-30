@@ -152,7 +152,12 @@ export const updateConfigRequestSchema = z.strictObject({
     .optional(),
   deploy: z
     .strictObject({
-      provider: z.enum(["vercel", "netlify", "cloudflare"]).nullable().optional(),
+      provider: z
+        .string()
+        .trim()
+        .regex(/^[a-z0-9][a-z0-9_-]{0,47}$/)
+        .nullable()
+        .optional(),
       buildCommand: z.string().nullable().optional(),
       outputDir: z.string().nullable().optional(),
     })
@@ -285,7 +290,10 @@ export const listPreviewsQuerySchema = z.strictObject({
   taskId: z.string().min(1).optional(),
 });
 
-export const deployProviderSchema = z.enum(["vercel", "netlify", "cloudflare"]);
+export const deployProviderSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9][a-z0-9_-]{0,47}$/, "Deploy provider must be a lowercase slug");
 
 export const deploymentStatusSchema = z.enum([
   "queued",

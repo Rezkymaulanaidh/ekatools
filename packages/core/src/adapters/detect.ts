@@ -1,7 +1,14 @@
 import { EkaError } from "@ekatools/shared";
-import type { AdapterId, AdapterInfo } from "./types";
+import type { AdapterId, AdapterInfo, BuiltinAdapterId } from "./types";
 
-export type { AdapterId, AdapterInfo };
+export type { AdapterId, AdapterInfo, BuiltinAdapterId };
+
+export const BUILTIN_ADAPTER_IDS: readonly BuiltinAdapterId[] = [
+  "opencode",
+  "claude-code",
+  "cursor",
+  "aider",
+];
 
 export interface AdapterSpec {
   id: AdapterId;
@@ -11,7 +18,7 @@ export interface AdapterSpec {
   flagProbes: string[][];
 }
 
-export const ADAPTER_SPECS: Record<AdapterId, AdapterSpec> = {
+export const ADAPTER_SPECS: Record<BuiltinAdapterId, AdapterSpec> = {
   opencode: {
     id: "opencode",
     binary: "opencode",
@@ -80,11 +87,22 @@ export function flagsFor(spec: AdapterSpec, supported: boolean): string[] {
   return spec.flagProbes.map((flag) => flag.join(" "));
 }
 
+function builtinAdapterSpec(id: AdapterId): AdapterSpec {
+  const spec = (ADAPTER_SPECS as Record<string, AdapterSpec | undefined>)[id];
+  if (spec === undefined) {
+    throw new EkaError("ADAPTER_NOT_FOUND", `Adapter "${id}" is not registered`, {
+      details: { adapter: id },
+      remediation: "Run `eka adapters` to list available adapters.",
+    });
+  }
+  return spec;
+}
+
 export async function detectAdapter(
   id: AdapterId,
   options: DetectOptions = {},
 ): Promise<AdapterInfo> {
-  const spec = ADAPTER_SPECS[id];
+  const spec = builtinAdapterSpec(id);
   const found = which(spec.binary, options.pathEnv);
   if (!found) {
     return {
@@ -119,7 +137,7 @@ export async function requireAdapter(
   id: AdapterId,
   options: DetectOptions = {},
 ): Promise<AdapterInfo> {
-  const spec = ADAPTER_SPECS[id];
+  const spec = builtinAdapterSpec(id);
   const info = await detectAdapter(id, options);
   if (!info.available) {
     throw new EkaError(

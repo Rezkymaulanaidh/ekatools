@@ -5,6 +5,14 @@ import { visionOverrideSchema } from "../vision";
 
 const nonEmptyString = z.string().trim().min(1);
 
+const deployProviderSlug = z
+  .string()
+  .trim()
+  .regex(
+    /^[a-z0-9][a-z0-9_-]{0,47}$/,
+    "Deploy provider must be a lowercase slug (a-z, 0-9, _ and -)",
+  );
+
 const envAllowlistNameSchema = z
   .string()
   .regex(/^[A-Z][A-Z0-9_]*$/, "Environment names must use uppercase A-Z, 0-9, and _")
@@ -99,7 +107,7 @@ export const projectConfigSchema = z.strictObject({
     apps: z.array(previewAppConfigSchema).default([]),
   }),
   deploy: z.strictObject({
-    provider: z.enum(["vercel", "netlify", "cloudflare"]).nullable(),
+    provider: deployProviderSlug.nullable(),
     buildCommand: z.string().nullable(),
     outputDir: z.string().nullable(),
   }),
