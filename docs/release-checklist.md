@@ -5,13 +5,15 @@ Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
 
-**Status (2026-12-29 UTC):** `0.4.4` release preparation is complete with
+**Status (2026-12-30 UTC):** `0.4.4` release preparation is complete with
 project categories/tags, optional `DESIGN.md`, live browser-tab screen, failed
 task rerun, expanded read-only chat tools, collapsible sidebar, command palette,
 and UI improvements. Version manifests/constants are bumped, documentation is
 updated, and the full local automated verification gate passed on 2026-12-29
-(evidence below). Manual browser/live-provider checks remain deferred to `v1.0`.
-Tagging, pushing, and publishing are **PENDING** explicit user approval.
+(evidence below). It was published as a **prerelease** on 2026-12-30 at
+https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.4 by release
+workflow run `52663952240` (9 assets; tag `v0.4.4` points to `fd9d559`). Manual
+browser/live-provider checks remain deferred to `v1.0`.
 
 ## 0.4.4 (prerelease) — automated gates
 
@@ -24,7 +26,7 @@ Tagging, pushing, and publishing are **PENDING** explicit user approval.
 | Web production build | `bun run build:web` | PASS (2026-12-29, 0.4.4): Vite v6.4.6 built 1616 modules in 1m 32s; `dist/assets/index-06M4Bw3j.js` (898.72 kB, gzip 279.46 kB) and `dist/assets/index-DxjZjcV4.css` (41.96 kB, gzip 8.39 kB); known Rollup annotation/chunk-size warnings only |
 | CLI E2E | `bun run test:e2e` | PASS (2026-12-29, 0.4.4): 1 file / 1 test (19.27s) |
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-29, 0.4.4): 43 eka commands in 15 files |
-| Release binaries | `.github/workflows/release.yml` (tag push `v0.4.4`) | **PENDING** — no tag, push, or publication until explicit user approval |
+| Release binaries | `.github/workflows/release.yml` (tag push `v0.4.4`) | PASS (2026-12-30, 0.4.4 prerelease): `v0.4.4` prerelease published by run `52663952240` with 9 assets; verify job passed (tag match, lint, typecheck, full tests, e2e, docs), all four platform builds and Linux x64 smoke test passed, tag `v0.4.4` points to `fd9d559`; https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.4 |
 | Installer script | `scripts/install.test.ts` included in full test suite | PASS at test level (2026-12-29, 0.4.4): included in the full suite run; live install of 0.4.4 deferred to `v1.0` |
 | AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING** — GitHub AI Scan monthly quota; retry from Security UI next month |
 
@@ -36,7 +38,7 @@ Tagging, pushing, and publishing are **PENDING** explicit user approval.
 | Live screen with a real browser tab and vision-capable live provider (permission, local preview, frame upload, Stop/cleanup, vision override, provider error handling) | Manual run with provider keys and browser tab capture | **PENDING** — manual live-provider smoke deferred to `v1.0` |
 | Live provider build + live deploy/rollback + real-project upgrade | Manual run with provider keys | **PENDING** — manual smoke deferred to `v1.0` |
 | Real-Docker sandbox run | Optional `EKA_DOCKER_TESTS=1` integration test | **PENDING** — manual smoke deferred to `v1.0` |
-| Live `install.sh` on Linux/macOS and real-machine binary upgrade | Manual run | **PENDING** — released assets not published yet; deferred to `v1.0` |
+| Live `install.sh` on Linux/macOS and real-machine binary upgrade | Manual run | **PENDING** — release assets published; live install not run; deferred to `v1.0` |
 
 **Status (2026-12-28 UTC):** `0.4.3` is a UI improvements prerelease focused
 on the refreshed web studio, enlarged and fullscreen AI chat panels, and
