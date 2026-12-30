@@ -34,6 +34,7 @@ import type {
   RerunTaskResponse,
   RunDto,
   RunEvent,
+  ServerNetworkInfo,
   StartDeploymentResponse,
   StartRunRequest,
   StartRunResponse,
@@ -192,6 +193,15 @@ export function useHealth() {
   return useQuery({
     queryKey: ["health"],
     queryFn: () => apiFetch<HealthResponse>("/health"),
+  });
+}
+
+export function useNetwork() {
+  const enabled = getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["network"],
+    queryFn: () => apiFetch<ServerNetworkInfo>("/network"),
+    enabled,
   });
 }
 

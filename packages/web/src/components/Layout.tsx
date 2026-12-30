@@ -12,8 +12,9 @@ import {
   isCommandPaletteShortcut,
   type PaletteCommand,
 } from "../lib/command-palette";
+import { networkBadge } from "../lib/network";
 import { groupProjectsByCategory } from "../lib/project-organization";
-import { useProjects } from "../lib/queries";
+import { useNetwork, useProjects } from "../lib/queries";
 import { readSidebarCollapsed, writeSidebarCollapsed } from "../lib/sidebar";
 import {
   applyTheme,
@@ -56,6 +57,8 @@ export function Layout({
   onProjectSelect,
 }: LayoutProps) {
   const projects = useProjects();
+  const network = useNetwork();
+  const badge = networkBadge(network.data);
   const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => readSidebarCollapsed());
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
@@ -517,8 +520,8 @@ export function Layout({
             <div className="flex flex-col items-center gap-2">
               <span
                 role="img"
-                title="Loopback · 127.0.0.1"
-                aria-label="Loopback · 127.0.0.1"
+                title={badge.title}
+                aria-label={badge.label}
                 className="grid h-6 w-6 place-items-center"
               >
                 <span
@@ -544,7 +547,7 @@ export function Layout({
                   aria-hidden="true"
                   className="eka-live-dot h-1.5 w-1.5 rounded-full bg-status-ok-text"
                 />
-                Loopback · 127.0.0.1
+                {badge.label}
               </span>
               <button
                 type="button"

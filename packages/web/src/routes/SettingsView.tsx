@@ -3,8 +3,9 @@ import { AnalyticsSection } from "../components/settings/AnalyticsSection";
 import { CustomProvidersSection } from "../components/settings/CustomProvidersSection";
 import { ProjectSettingsForm } from "../components/settings/ProjectSettingsForm";
 import { ProviderCard } from "../components/settings/ProviderCard";
+import { WebAccessSection } from "../components/settings/WebAccessSection";
 import { getSessionToken } from "../lib/api";
-import { useHealth, useProjectConfig, useProjects, useProviders } from "../lib/queries";
+import { useHealth, useNetwork, useProjectConfig, useProjects, useProviders } from "../lib/queries";
 
 export interface SettingsViewProps {
   projectId: string | null;
@@ -39,6 +40,7 @@ export function SettingsView({ projectId, onNavigate }: SettingsViewProps) {
 
 function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
   const health = useHealth();
+  const networkQuery = useNetwork();
   const projectsQuery = useProjects();
   const projects = projectsQuery.data?.projects ?? [];
   const selected =
@@ -88,6 +90,7 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
       >
         {[
           ["start", "Start here"],
+          ["web-access", "Web access"],
           ["providers", "AI providers"],
           ["custom-providers", "Custom providers"],
           ["analytics", "Local analytics"],
@@ -112,6 +115,18 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
           </a>
         ))}
       </nav>
+
+      <WebAccessSection
+        network={networkQuery.data}
+        loading={networkQuery.isLoading}
+        error={
+          networkQuery.error
+            ? networkQuery.error instanceof Error
+              ? networkQuery.error.message
+              : String(networkQuery.error)
+            : null
+        }
+      />
 
       {missingRequested ? (
         <section className="eka-card space-y-3 p-5">

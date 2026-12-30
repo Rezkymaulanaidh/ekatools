@@ -4,7 +4,13 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { Icon } from "../components/Icon";
 import { MermaidDiagram } from "../components/MermaidDiagram";
 import { getSessionToken } from "../lib/api";
-import { formatPercent, INSIGHTS_TABS, type InsightsTab, statusChips } from "../lib/insights";
+import {
+  formatPercent,
+  INSIGHTS_TABS,
+  type InsightsTab,
+  moduleMapSummary,
+  statusChips,
+} from "../lib/insights";
 import { useGraph, useProject } from "../lib/queries";
 
 export interface InsightsViewProps {
@@ -153,6 +159,33 @@ function ProgressChart({ counts, total }: { counts: Record<TaskStatus, number>; 
   );
 }
 
+export function ModuleMapPanel({
+  module,
+  loading = false,
+}: {
+  module?: GraphResponse["module"] | null;
+  loading?: boolean;
+}) {
+  const summary = moduleMapSummary(module);
+  return (
+    <PanelShell title="Module map" subtitle={summary.subtitle}>
+      {summary.warning ? (
+        <p
+          role="status"
+          className="mb-3 rounded-xl border border-status-warn-border bg-status-warn-bg px-3.5 py-2.5 text-xs text-status-warn-text"
+        >
+          {summary.warning}
+        </p>
+      ) : null}
+      {module ? (
+        <MermaidDiagram code={module.mermaid} title="Module map" />
+      ) : (
+        <p className="text-xs text-muted">{loading ? "Loading…" : "No module map."}</p>
+      )}
+    </PanelShell>
+  );
+}
+
 export function InsightsView({ projectId, onNavigate }: InsightsViewProps) {
   const tokenPresent = getSessionToken() !== null;
   const project = useProject(projectId);
@@ -248,20 +281,7 @@ export function InsightsView({ projectId, onNavigate }: InsightsViewProps) {
       ) : null}
 
       {tab === "module" ? (
-        <PanelShell
-          title="Module map"
-          subtitle={
-            graph.data?.module
-              ? `${graph.data.module.nodeCount} nodes · ${graph.data.module.edgeCount} edges${graph.data.module.truncated ? " · truncated" : ""}`
-              : "Imports"
-          }
-        >
-          {graph.data?.module ? (
-            <MermaidDiagram code={graph.data.module.mermaid} />
-          ) : (
-            <p className="text-xs text-muted">{graph.isLoading ? "Loading…" : "No module map."}</p>
-          )}
-        </PanelShell>
+        <ModuleMapPanel module={graph.data?.module} loading={graph.isLoading} />
       ) : null}
 
       {tab === "progress" ? (

@@ -1,5 +1,22 @@
 import type { GraphKind, TaskStatus } from "@ekatools/shared";
 
+export interface ModuleMapSummary {
+  subtitle: string;
+  warning: string | null;
+}
+
+export const MODULE_MAP_TRUNCATION_WARNING = "Showing the first files and packages only.";
+
+export function moduleMapSummary(
+  module?: { nodeCount: number; edgeCount: number; truncated?: boolean } | null,
+): ModuleMapSummary {
+  if (!module) return { subtitle: "Imports", warning: null };
+  return {
+    subtitle: `${module.nodeCount} nodes · ${module.edgeCount} edges`,
+    warning: module.truncated ? MODULE_MAP_TRUNCATION_WARNING : null,
+  };
+}
+
 export type InsightsTab = "task" | "module" | "progress";
 
 export interface InsightsTabDefinition {
