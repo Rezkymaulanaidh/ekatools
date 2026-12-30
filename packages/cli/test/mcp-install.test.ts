@@ -585,6 +585,46 @@ describe("eka mcp install command", () => {
     expect(existsSync(join(resolve(workspace), ".mcp.json"))).toBe(true);
   });
 
+  it("respects workspace, project, and read-only flags when cwd differs from the workspace", async () => {
+    const home = tempDir("eka-home-");
+    const cwd = tempDir("eka-cwd-");
+    const workspace = tempDir("eka-workspace-");
+    const project = tempDir("eka-project-");
+    const exe = makeEka();
+    const result = await runEka(
+      [
+        "--json",
+        "mcp",
+        "install",
+        "--harness",
+        "claude",
+        "--scope",
+        "global",
+        "--dry-run",
+        "--eka",
+        exe,
+        "--workspace",
+        workspace,
+        "--project",
+        project,
+        "--read-only",
+      ],
+      { cwd, homeDir: home, env: {} },
+    );
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe("");
+    const output = JSON.parse(result.stdout);
+    expect(output.installs[0].command).toEqual([
+      resolve(exe),
+      "mcp",
+      "--workspace",
+      resolve(workspace),
+      "--project",
+      resolve(project),
+      "--read-only",
+    ]);
+  });
+
   it("returns validation errors for invalid --eka and harness", async () => {
     const home = tempDir("eka-home-");
     const workspace = tempDir("eka-workspace-");

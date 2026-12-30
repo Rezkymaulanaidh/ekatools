@@ -6,9 +6,11 @@ beyond a local, single-user setup.
 
 ## Threat model
 
-ekatools is a **local, single-user, loopback-only** tool. It runs an agent that
-reads a git repository, executes commands in an isolated git worktree, and can
-start a dev server and deploy it. The assets at risk are:
+ekatools is a **local, single-user** tool that binds to loopback by default.
+It can optionally listen on a **private LAN** address for trusted devices on
+the same Wi-Fi or hotspot, but never on the public internet. It runs an agent
+that reads a git repository, executes commands in an isolated git worktree,
+and can start a dev server and deploy it. The assets at risk are:
 
 - the user's files outside the task worktree,
 - the user's secrets (API keys, tokens, `.env` values),
@@ -32,9 +34,14 @@ Threats considered:
    auto-enqueues tasks and can auto-approve low-risk diffs; opt-in Docker
    sandbox mode runs model-generated commands and adapter processes inside a
    container, while host file tools and the Docker daemon remain on the host.
+8. **Untrusted plugin code** — a user-level plugin module executes arbitrary
+   JavaScript with the CLI/server user's privileges.
+9. **Private-network exposure** — an attacker on the same LAN or Wi-Fi trying
+   to reach or drive the studio while private-LAN access is explicitly enabled.
 
-Out of scope: multi-tenant hosting, remote access, and adversarial users on
-the same machine. If you need those, do not use this tool as-is.
+Out of scope: multi-tenant hosting, public-internet or untrusted-network
+remote access, TLS termination, port forwarding/tunnels, and adversarial users
+on the same machine. If you need those, do not use this tool as-is.
 
 ## What the policy denies by default
 
@@ -106,7 +113,7 @@ shows every blocked attempt.
 
 ## Continuous mode and auto-approval
 
-Continuous mode is opt-in (`continuous.enabled` default `false`) and only runs inside the loopback single-process studio server. Guarded auto-approval is also off by default (`continuous.autoApprove` default `false`) and applies only to projects with continuous mode enabled. It runs once per successful completed run, uses the normal full squash approval path (never partial or force merges), and requires every changed path to be allowlisted (`docs/**`, any `*.md`, test fixture directories). Hard exclusions always win: `package.json`, lockfiles, `.github/**` and other CI configs, `.env`/`.env.*`, root YAML files, and anything outside the allowlist. Paths are URL-decoded and rejected if absolute, Windows-drive, backslash, NUL, empty, or traversal segments; renames are checked on both sides. Skipped or failed auto-approvals stay in `review` and are audited.
+Continuous mode is opt-in (`continuous.enabled` default `false`) and only runs inside the single-process studio server. Guarded auto-approval is also off by default (`continuous.autoApprove` default `false`) and applies only to projects with continuous mode enabled. It runs once per successful completed run, uses the normal full squash approval path (never partial or force merges), and requires every changed path to be allowlisted (`docs/**`, any `*.md`, test fixture directories). Hard exclusions always win: `package.json`, lockfiles, `.github/**` and other CI configs, `.env`/`.env.*`, root YAML files, and anything outside the allowlist. Paths are URL-decoded and rejected if absolute, Windows-drive, backslash, NUL, empty, or traversal segments; renames are checked on both sides. Skipped or failed auto-approvals stay in `review` and are audited.
 
 Stopping continuous mode cancels only queued `continuous` runs with reason `continuous_stop`; active runs keep running until finished or individually cancelled, and manual queued runs are unaffected. Server boot marks any persisted `running` run `interrupted` and its task `failed` rather than silently retrying. Continuous actions, queue cancellations, boot reconciliation, auto-approval outcomes, and sandbox preflight/cleanup failures write project audit events with task/run ids where applicable. See [docs/continuous.md](continuous.md).
 
@@ -120,15 +127,36 @@ ekatools never pulls images automatically; the configured image must already exi
 
 ## Server boundaries
 
-- **Loopback only.** The studio server binds to `127.0.0.1`. There is no
-  remote mode.
+- **Loopback by default, private LAN by explicit opt-in.** The studio server
+  binds to `127.0.0.1` unless started with `eka open --host <host|lan>` or
+  `EKATOOLS_HOST`. Accepted bind addresses are `localhost`/loopback and
+  private LAN IPv4/IPv6 addresses (`10/8`, `172.16-31/12`, `192.168/16`,
+  `169.254/16`, `100.64-127/10`, `fc00::/7`, `fe80::/10`); `lan` auto-detects a
+  private address. Public addresses are rejected. There is no public mode, no
+  TLS, and no supported port-forwarding/tunnel deployment.
+- **Trusted network only.** Private-LAN access is intended for a phone or
+  laptop on the same Wi-Fi/hotspot. Anyone who can reach the bound port and
+  possesses the session token can use the API; do not enable it on shared or
+  untrusted networks. Settings shows read-only web-access status and never
+  stores an editable host field in project config.
 - **Bearer token.** Every `/api/*` route except `/api/health` requires the
   session token; a wrong token is a 401.
 - **CSRF.** Every mutating request must carry the `X-EKA-CSRF` header and the
   `eka_csrf` cookie with matching values; otherwise 403.
-- **Origin guard.** Requests with an `Origin` header that is not loopback
-  (`127.0.0.1`, `localhost`, `[::1]`) are refused with 403, even with a valid
-  token.
+- **Origin and Host guards.** In loopback mode, requests with an `Origin`
+  header that is not loopback (`127.0.0.1`, `localhost`, `[::1]`) are refused
+  with 403, even with a valid token. In private-LAN mode, both `Host` and
+  `Origin` are checked against the exact bound host and port (only the bound
+  origin is accepted), so cross-origin or DNS-rebinding-style requests are
+  rejected.
+- **Plugins execute user code.** Plugins are arbitrary JavaScript modules with
+  the same filesystem and network privileges as the CLI/server. They load only
+  from user-level `~/.config/ekatools/plugins.json` (or
+  `$EKA_CONFIG_DIR/plugins.json`) and `EKATOOLS_PLUGIN_PATHS`; ekatools never
+  auto-loads plugins from a project checkout or the current working directory.
+  There is no hot reload. Review plugin code before enabling it, and remove or
+  disable the entry if a plugin is untrusted. See
+  [docs/plugins.md](plugins.md).
 - **Preview proxy.** `/preview/<id>/...` requires the session token via query
   param or `eka_session` cookie; without it, 401. Before forwarding HTTP or
   WebSocket traffic upstream, the proxy strips the studio `token` query
@@ -177,15 +205,16 @@ before a fix is available.
   agent loop stay on the host, and Docker daemon access is root-equivalent.
   See [docs/sandbox.md](sandbox.md) for the exact scope.
 - **Continuous mode is single-server and explicit.** Scheduling assumes one
-  loopback studio process against one SQLite database; do not run multiple server
+  studio server process against one SQLite database; do not run multiple server
   processes on the same state. Auto-approval is off by default and restricted
   to the documented allowlist, while failed/interrupted runs are never retried
   silently.
 - **Prompt injection from repo files is data, not commands.** ekatools does
   not attempt to detect or sanitize injected instructions in file content;
   it relies on the policy layer denying the resulting dangerous calls.
-- **Loopback-only server.** The studio must be accessed from the same
-  machine. Do not tunnel or forward it without adding your own auth.
+- **Local/private-network only.** The studio binds to loopback by default; the
+  opt-in private-LAN mode is only for trusted same-network devices and has no
+  TLS. Do not expose it to the public internet, port-forward it, or tunnel it.
 - **No telemetry.** Nothing is sent anywhere by ekatools; all network access
   goes to the LLM provider and deploy provider the user configures. Optional
   local-only analytics are stored in the local SQLite database, can be disabled

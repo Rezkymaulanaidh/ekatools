@@ -3,6 +3,60 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.6.0 — 2026-12-30 (release preparation; not published)
+
+No new runtime dependencies. Repairs MCP setup for OpenCode, Claude Code, Codex,
+and Cursor; adds opt-in private-LAN studio access; and delivers the 0.6 roadmap
+features: module-map export/truncation, monorepo multi-app previews, and a
+user-level plugin API for adapters and deploy providers.
+
+### Added
+
+- **MCP installer for real harnesses.** `eka mcp install` configures the
+  existing stdio MCP server for `opencode`, `claude`, `codex`, or `cursor`
+  (or `--harness all`) in global or project scope. It merges safely into
+  existing configuration, creates backups before overwriting, supports
+  `--dry-run`, and prefers the `opencode mcp add` CLI when available. OpenCode
+  V2 writes `mcp.servers.<name> = { type: "local", command: [...] }`; JSONC
+  files without the OpenCode CLI fail safely instead of being rewritten. The
+  bare stdio JSON-RPC protocol and all 0.5 MCP tools are unchanged.
+- **Opt-in private-LAN studio access.** `eka open --host <host|lan>` (or
+  `EKATOOLS_HOST`) can bind to a private LAN IPv4/IPv6 address so a phone on
+  the same Wi-Fi or hotspot can use the studio. The default remains loopback;
+  public addresses, port forwarding, and TLS are not supported. Exact
+  Host/Origin allowlisting applies in private mode while bearer-token, CSRF,
+  and SameSite=Strict protections stay in force. Settings shows a read-only
+  web-access status with restart instructions and never stores an editable host
+  field.
+- **Module-map visualization and export.** The Insights module map warns when
+  scanning is truncated at the 400-file cap and can copy the Mermaid source or
+  download SVG and 2x PNG images. Module scans reject symlink escapes and are
+  deterministic.
+- **Monorepo multi-app previews.** Configure apps in `project.json`
+  `preview.apps` (configured apps replace auto-detection) or let bounded
+  auto-detection find up to 20 apps to depth 3. A single app is selected
+  automatically; multiple apps require an explicit `appId` (API) or the web app
+  selector, otherwise preview start returns `409 PREVIEW_APP_REQUIRED`. Preview
+  sessions and logs are keyed per app.
+- **User-level plugin API.** Plugins can contribute agent adapters and deploy
+  providers through modules loaded only from
+  `~/.config/ekatools/plugins.json` (or `$EKA_CONFIG_DIR/plugins.json`) and
+  `EKATOOLS_PLUGIN_PATHS`; project checkouts and the current directory are
+  never auto-loaded. New `eka plugins list` and `eka plugins validate <path>`
+  commands inspect and validate modules; `eka doctor`, deploy commands, server
+  routes, and project-config validation use the active registry. Errors surface
+  as `PLUGIN_CONFIG_INVALID`, `PLUGIN_LOAD_FAILED`, and `PLUGIN_CONFLICT`.
+- **Plugin deploy-provider schema support.** Migration v12 accepts custom
+  deploy-provider slugs while preserving all existing deployment rows and
+  built-in providers.
+
+### Changed
+
+- Version bumped to `0.6.0`.
+- Existing project configs (`schemaVersion: 1`), the graph API/CLI, single-app
+  previews, built-in adapter and deploy-provider IDs, and 0.5 MCP tools remain
+  compatible.
+
 ## 0.5.0 — 2026-12-30
 
 No new runtime dependencies. Adds a visual `DESIGN.md` preview, guided custom

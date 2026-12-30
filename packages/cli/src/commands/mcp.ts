@@ -66,7 +66,11 @@ export function registerMcpCommand(program: Command, ctx: CliContext): void {
     .option("--project <id|path>", "project id or path to expose to tools")
     .option("--read-only", "expose only inspection tools and reject actions")
     .option("--eka <path>", "explicit eka executable path")
-    .action((options: McpInstallCliOptions) => {
+    .action((_options: McpInstallCliOptions, command: Command) => {
+      // Parent `eka mcp` defines --workspace/--project/--read-only too; Commander
+      // assigns those flags to the parent even when they follow `install`, so
+      // merge local and ancestor options instead of reading only child opts.
+      const options = command.optsWithGlobals() as McpInstallCliOptions;
       const harness = (options.harness ?? "opencode") as McpHarness | "all";
       const scope = (options.scope ?? "global") as McpInstallScope;
       const workspaceRoot = resolve(ctx.io.cwd, options.workspace ?? ".");

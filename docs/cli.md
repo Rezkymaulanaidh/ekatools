@@ -60,13 +60,13 @@ eka projects remove <id> --yes
 
 ## eka doctor
 
-Check runtime, project, providers, and agent CLIs.
+Check runtime, project, plugins, providers, and agent CLIs.
 
 ```text
 eka doctor
 ```
 
-Prints one line per check with status (`✓`, `!`, `✗`) and a remediation when failing. Checks: Bun >= 1.5, Git >= 2.30, project initialization, each model provider key, Ollama reachability, agent CLIs (`opencode`, `claude`, `cursor-agent`, `aider`), deploy tokens. Exits `1` when any check fails (warnings do not fail). JSON: `{ok, version, checks: [{id, label, status, detail, remediation?}]}`.
+Prints one line per check with status (`✓`, `!`, `✗`) and a remediation when failing. Checks: Bun >= 1.5, Git >= 2.30, project initialization, loaded user plugins (load/config errors fail the `plugins` check with remediation), each model provider key, Ollama reachability, agent CLIs detected through the active plugin registry (`opencode`, `claude`, `cursor-agent`, `aider`, plus plugin adapters), deploy tokens. Exits `1` when any check fails (warnings do not fail). JSON: `{ok, version, checks: [{id, label, status, detail, remediation?}]}`.
 
 ## eka plan
 
@@ -136,15 +136,16 @@ Supported providers: `openai`, `anthropic`, `google`, `openrouter`, `groq`, `mis
 Start the local studio server and open it in a browser.
 
 ```text
-eka open [--port <port>] [--no-open]
+eka open [--port <port>] [--host <host|lan>] [--no-open]
 ```
 
 | Flag | Meaning |
 |---|---|
 | `--port <port>` | Port to listen on (default `4321`) |
+| `--host <host\|lan>` | Bind address: `localhost`/loopback (default `127.0.0.1`), a private LAN IPv4/IPv6 address, or `lan` to auto-detect a private address; `EKATOOLS_HOST` is used when the flag is omitted |
 | `--no-open` | Print the URL without launching a browser |
 
-Binds `127.0.0.1` only. Writes the session token to `.ekatools/.env.local` so other `eka` commands use the running daemon. The process stays in the foreground; Ctrl-C stops it. The foreground server also runs the persistent continuous scheduler; set `EKA_MAX_CONCURRENT_RUNS` to an integer from `1` to `16` to bound concurrent runs (default `2`; invalid values fall back to `2`). JSON (with `--json`): `{url, port, token}`.
+Binds `127.0.0.1` by default. Private-LAN binding is explicit opt-in via `--host`/`EKATOOLS_HOST`, accepts only loopback/private addresses, and is intended for trusted Wi-Fi/hotspot devices (for example a phone). There is no public-internet binding, TLS, or supported port forwarding/tunnel. Bearer token, CSRF (`X-EKA-CSRF` + `eka_csrf` cookie, `SameSite=Strict`), and exact Host/Origin allowlisting remain enforced in private mode; Settings shows read-only web-access status and restart instructions. Writes the session token to `.ekatools/.env.local` so other `eka` commands use the running daemon. The process stays in the foreground; Ctrl-C stops it. The foreground server also runs the persistent continuous scheduler; set `EKA_MAX_CONCURRENT_RUNS` to an integer from `1` to `16` to bound concurrent runs (default `2`; invalid values fall back to `2`). JSON (with `--json`): `{url, urls: [{url, kind: "local"|"private"}], host, mode: "loopback"|"private", port, token}`.
 
 ## eka workspace
 
@@ -344,6 +345,19 @@ eka agents
 
 Requires the studio daemon (or `EKA_DAEMON_URL` + `EKA_SESSION_TOKEN`). Human output: a table of ID, binary, version, install hint. JSON: `{adapters: [{id, binary, available, version, installHint}]}`.
 
+## eka plugins
+
+Inspect and validate user-level plugins that contribute agent adapters and deploy providers. See [docs/plugins.md](plugins.md) for the module contract and security warnings.
+
+```text
+eka plugins list
+eka plugins validate <path>
+```
+
+- `plugins list` loads configured plugins from `~/.config/ekatools/plugins.json` (or `$EKA_CONFIG_DIR/plugins.json`) and `EKATOOLS_PLUGIN_PATHS`, then prints each plugin's name, version, path, and contributed adapter/deploy-provider IDs. JSON: `{plugins: [{name, version, path, apiVersion, adapters, deployProviders}]}`.
+- `plugins validate <path>` loads and validates one module (absolute, `~/`, or cwd-relative path) without changing configuration and prints `{valid: true, path, name, version, apiVersion, adapters, deployProviders}` in JSON.
+- Plugins are executable JavaScript and load only from user-level configuration, never from a project checkout or cwd. Errors: `PLUGIN_CONFIG_INVALID` (bad JSON/config), `PLUGIN_LOAD_FAILED` (missing/import/schema failure), `PLUGIN_CONFLICT` (duplicate ID or built-in collision). `eka doctor` reports the same load state in its `plugins` check.
+
 ## eka preview
 
 Start, stop and inspect live previews for task worktrees or the base branch.
@@ -368,9 +382,11 @@ eka preview log <previewId> [--lines <n>] [--follow]
 
 `start` waits up to 60 seconds for readiness, then prints the preview URL, framework, and port; a crashed preview exits `1`. `list` JSON: `{previews: [...]}`. `log` JSON: `{previewId, log}`. All preview commands require the studio daemon.
 
+Monorepo projects can declare apps in `preview.apps` (configured apps replace auto-detection) or rely on bounded auto-detection (up to 20 apps, depth 3). The preview API/UI lists apps via `GET /api/projects/:id/preview/apps?taskId=<taskId>` (`{apps}`) and accepts an optional `appId` when starting a preview; sessions and logs are keyed per app. A single app is selected automatically; when multiple apps are detected and no `appId` is supplied, start fails with `409 PREVIEW_APP_REQUIRED` and details `{appIds}`. Choose the app in the preview screen.
+
 ## eka deploy
 
-Deploy a project to Vercel, Netlify or Cloudflare Pages.
+Deploy a project to a built-in or user-level plugin deploy provider (built-ins: Vercel, Netlify, Cloudflare Pages; see [docs/plugins.md](plugins.md) for custom providers).
 
 ```text
 eka deploy --provider <provider> [--env <environment>] [--yes] [--build-command <command>] [--out-dir <dir>] [--project <id>]
@@ -384,7 +400,7 @@ eka deploy rollback <deploymentId> [--yes]
 
 | Flag | Meaning |
 |---|---|
-| `--provider <provider>` | `vercel`, `netlify`, or `cloudflare` (required on deploy) |
+| `--provider <provider>` | Deploy provider id, such as built-in `vercel`, `netlify`, or `cloudflare`, or a loaded plugin provider id (required on deploy) |
 | `--env <environment>` | Deploy environment (default `production`) |
 | `--yes` | Skip the interactive confirmation (CI); the target is still printed |
 | `--build-command <command>` | Override the build command (space-separated) |
@@ -393,7 +409,7 @@ eka deploy rollback <deploymentId> [--yes]
 | `--lines <n>` | (log) Number of trailing lines to show |
 | `--follow` | (log) Stream deployment events as they happen |
 
-`deploy history` is an alias for `deploy list`. `deploy` runs the preflight, prints the target, and asks for confirmation (declining exits `3`); `--yes` skips the prompt. A failed deployment exits `1`. `list` JSON: `{deployments: [...]}`. `status`, `cancel`, and `rollback` print the deployment record (JSON: the `DeploymentDto`). `rollback` also requires confirmation unless `--yes` is given. Rollback calls the provider restore API and requires the provider token plus target config (`VERCEL_PROJECT_ID`, `NETLIFY_SITE_ID`, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_PROJECT_NAME`); see `docs/deploy.md`.
+`deploy history` is an alias for `deploy list`. `deploy` validates the provider against the active registry, runs the preflight, prints the target using the provider label, and asks for confirmation (declining exits `3`); `--yes` skips the prompt. Unknown providers exit `1` with `VALIDATION_ERROR`. A failed deployment exits `1`. `list` JSON: `{deployments: [...]}`. `status`, `cancel`, and `rollback` print the deployment record (JSON: the `DeploymentDto`). `rollback` also requires confirmation unless `--yes` is given. Rollback calls the provider restore API and requires the provider token plus target config (`VERCEL_PROJECT_ID`, `NETLIFY_SITE_ID`, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_PROJECT_NAME`); see `docs/deploy.md`.
 
 ## eka env
 
@@ -423,7 +439,7 @@ eka graph [--kind task|module|both] [--format mermaid|json]
 eka graph tasks [--format mermaid|json]
 ```
 
-`graph tasks` renders only the task graph. JSON: `{task?: {mermaid, progress}, module?: {mermaid, nodeCount, edgeCount, truncated}}`.
+`graph tasks` renders only the task graph. JSON: `{task?: {mermaid, progress}, module?: {mermaid, nodeCount, edgeCount, truncated}}`. Module scanning is deterministic, rejects symlink escapes, and stops at 400 files; `truncated: true` means the module map covers only the scanned subset (the web UI shows a truncation warning and can copy Mermaid or download SVG/2x PNG).
 
 ## eka stats
 

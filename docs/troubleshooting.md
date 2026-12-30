@@ -25,7 +25,84 @@ A mutating API call is missing the `X-EKA-CSRF` header or the `eka_csrf` cookie,
 
 ## `EXTERNAL_ORIGIN` (403)
 
-The request carries a non-loopback `Origin` header. The server binds `127.0.0.1` only and rejects cross-origin requests. Use the local URL directly.
+The request carries an `Origin` header that the server does not allow. In the
+default loopback mode only loopback origins (`127.0.0.1`, `localhost`, `[::1]`)
+are accepted. In private-LAN mode (`eka open --host lan` or `--host <private-ip>`)
+both `Host` and `Origin` must match the exact bound host and port; use the URL
+printed by `eka open` and open it from a device on the same trusted Wi-Fi or
+hotspot. Do not proxy, port-forward, or tunnel the studio. If you changed the
+host or port, restart `eka open` with the intended value and reload the page.
+
+## Phone or another device cannot reach the studio (private LAN)
+
+1. Start with explicit private-LAN opt-in: `eka open --host lan` (or
+   `--host <private-ip>`). The default remains loopback-only; `EKATOOLS_HOST`
+   is used when the flag is omitted.
+2. Keep the phone/laptop on the same Wi-Fi or hotspot as the machine. Only
+   `localhost`, loopback, and private LAN IPv4/IPv6 addresses are accepted;
+   public addresses are rejected.
+3. Open the full URL printed by `eka open` (it includes the session token).
+   Allow the port through the machine's local firewall if needed.
+4. Settings → **Web access** shows the active host, mode, URLs, and restart
+   instructions. There is no editable host field and no host is stored in
+   project config; changing host requires restarting `eka open`.
+5. Never expose the studio to the public internet, port-forward it, or put it
+   behind a tunnel. There is no TLS; use it only on a trusted network.
+
+## Module map is truncated at 400 files
+
+Module scanning stops after 400 files for safety and determinism. The Insights
+module map shows a truncation warning, and `eka graph --format json` reports
+`module.truncated: true` with the counts of the scanned subset. Narrow the
+project scope or remove generated/vendor directories from the scan input, or
+inspect the task graph instead. Symlinked directories are not followed outside
+the project root.
+
+## Multiple preview apps: `PREVIEW_APP_REQUIRED` (409)
+
+The project is a monorepo and more than one preview app was detected or
+configured. Choose an app in the web preview selector, or pass the selected
+`appId` when calling the preview API. List detected apps with
+`GET /api/projects/:id/preview/apps?taskId=<taskId>`. Configure
+`preview.apps` in `.ekatools/project.json` to replace auto-detection; without
+configuration ekatools auto-detects up to 20 apps to depth 3 and selects a
+single app automatically. Preview sessions and logs are keyed per app.
+
+## Plugin errors: `PLUGIN_CONFIG_INVALID`, `PLUGIN_LOAD_FAILED`, `PLUGIN_CONFLICT`
+
+- `PLUGIN_CONFIG_INVALID`: `plugins.json` is malformed JSON or does not match
+  `{ "plugins": [{ "name": "...", "path": "/abs/or/~/plugin.mjs" }] }`, or
+  `EKATOOLS_PLUGIN_PATHS` is malformed. Fix the file or environment value.
+- `PLUGIN_LOAD_FAILED`: the configured module is missing, throws on import, or
+  does not satisfy API version 1. Run `eka plugins validate <path>` to see the
+  validation error, and check the module's dependencies.
+- `PLUGIN_CONFLICT`: a plugin or one of its adapter/deploy-provider IDs
+  collides with a built-in ID or another loaded plugin. Rename the duplicate ID
+  or disable/remove one source.
+- Inspect the active set with `eka plugins list`, and run `eka doctor` to see
+  the `plugins` check with remediation. Plugins load only from
+  `~/.config/ekatools/plugins.json` (or `$EKA_CONFIG_DIR/plugins.json`) and
+  `EKATOOLS_PLUGIN_PATHS`; files inside a project checkout or cwd are ignored.
+  Restart the CLI/server after changing plugin config (no hot reload).
+
+## MCP installer issues (`eka mcp install`)
+
+- Preview changes without writing with `--dry-run`; `--json` returns
+  `{installs: [...]}` with harness, scope, path, status, command, and
+  `backupPath` when a backup was created.
+- Global vs project scope selects the harness config path (`--scope global`
+  default, or `--scope project`). Pass an explicit `--eka <path>` if the
+  running binary path is not the one the harness should launch.
+- Existing files are merged, unrelated settings preserved where supported, and
+  overwritten files are backed up first. Re-running with the current config is
+  a no-op (`status: unchanged`).
+- OpenCode JSONC configs are written through `opencode mcp add` when that CLI
+  is available (preserving comments). Without it, JSONC files are refused
+  safely instead of being clobbered; install the OpenCode CLI or update the
+  JSONC file manually using the V2 `mcp.servers.<name>` shape.
+- Restart the harness after installing, and verify the server launches with
+  `eka mcp --workspace <path> --project <path>` from the same working
+  environment. Protocol messages use stdout; diagnostics go to stderr.
 
 ## `DAEMON_NOT_RUNNING` (exit 1)
 

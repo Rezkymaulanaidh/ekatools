@@ -20,27 +20,32 @@ own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.5.0` beta (release preparation; tagging
-and publication await explicit approval). The 0.5.0 release adds a visual
-`DESIGN.md` preview, guided custom planning chat, canonical Markdown and
-long-form PRDs with compact board digests, and an `eka mcp` stdio server for
-external harnesses, with UI improvements throughout. It retains the `0.4.4`
-project categories and tags, optional `DESIGN.md` design guides, live
+The full loop is implemented in the `0.6.0` beta (release preparation; tagging
+and publication await explicit approval). The 0.6.0 release repairs MCP setup
+with an installer for OpenCode, Claude Code, Codex, and Cursor, adds opt-in
+private-LAN studio access for phones on the same Wi-Fi or hotspot, and delivers
+module-map export with truncation warnings, monorepo multi-app previews, and a
+user-level plugin API for adapters and deploy providers. It retains the `0.5.0`
+visual `DESIGN.md` preview, guided custom planning chat, canonical Markdown and
+long-form PRDs with compact board digests, and `eka mcp` stdio server; the
+`0.4.4` project categories and tags, optional `DESIGN.md` design guides, live
 browser-tab vision for chat, rerunnable failed tasks, read-only inspection
-tools, a collapsible desktop sidebar, and a `Ctrl/Cmd+K` command palette, built
-on the `0.4.3` studio refresh and the `0.4.2` beta line with built-in agent
-and external adapters, per-hunk approval,
-optional GitHub pull requests, loopback-only studio UI, previews, opt-in desktop
-notifications, deploys to Vercel, Netlify, and Cloudflare Pages with provider API
-rollback, a web AI agent chat with session archive/export/import and message
+tools, a collapsible desktop sidebar, and a `Ctrl/Cmd+K` command palette; and
+the `0.4.x` studio refresh, built-in and external adapters, per-hunk approval,
+optional GitHub pull requests, previews, opt-in desktop notifications, deploys
+to Vercel, Netlify, and Cloudflare Pages plus plugin providers with provider
+API rollback, web AI agent chat with session archive/export/import and message
 deletion, versioned project templates, a multi-project workspace with project
-switching, archive/restore, safe workspace removal, and local tar.gz
-backup/recovery, **continuous mode** (durable server-side queue, pause/resume/stop,
-restart recovery, and guarded opt-in auto-approval), an opt-in **Docker sandbox**
-for task commands and external adapters, custom OpenAI-compatible and
-Anthropic-protocol providers with editable built-in endpoints, Light/Dark theme,
-and local-only analytics with local JSON/CSV export. See
-[docs/continuous.md](docs/continuous.md) and [docs/sandbox.md](docs/sandbox.md).
+switching, archive/restore, safe workspace removal, local tar.gz
+backup/recovery, **continuous mode** (durable server-side queue,
+pause/resume/stop, restart recovery, and guarded opt-in auto-approval), an
+opt-in **Docker sandbox** for task commands and external adapters, custom
+OpenAI-compatible and Anthropic-protocol providers with editable built-in
+endpoints, Light/Dark theme, and local-only analytics with local JSON/CSV
+export. The studio stays loopback-only by default; private-LAN access is
+explicit opt-in and never exposed to the public internet. See
+[docs/continuous.md](docs/continuous.md), [docs/sandbox.md](docs/sandbox.md),
+[docs/security.md](docs/security.md), and [docs/plugins.md](docs/plugins.md).
 It preserves the `0.4.1` security hardening for agent policy, path boundaries,
 secret redaction, preview proxy isolation, and preview authorization.
 
@@ -204,6 +209,10 @@ Run `eka open` and open the studio, then choose **Settings** (or open
   text/activity, explicit per-tool-call approval, project or workspace history,
   cancellation and restart recovery, optional live browser-tab vision) — see
   [docs/chat.md](docs/chat.md).
+- Inspect read-only **Web access** status in Settings (active host/mode, local
+  and private URLs, and restart instructions). There is no editable host field:
+  start the server with `eka open --host lan` (or a private IP) to enable phone
+  access on the same trusted Wi-Fi or hotspot.
 - Switch between registered projects from the header or a collapsible sidebar,
   organize projects by category and tags, and filter/search them in the grouped
   workspace. Create projects from versioned templates or presets (`next-saas`,
@@ -211,6 +220,9 @@ Run `eka open` and open the studio, then choose **Settings** (or open
   `fullstack-next-sqlite`, `bun-cli`), archive/restore projects, create local
   backups and restore them into a new or empty workspace folder, and delete a
   project from the workspace without touching its files.
+- Export the module map (copy Mermaid source, download SVG or 2x PNG), see
+  truncation warnings at the 400-file cap, and choose the preview app in
+  monorepo projects.
 - Rerun failed tasks as linked attempts from the board, run log, or review view.
 - Press `Ctrl/Cmd+K` for the command palette, collapse the desktop sidebar into a
   persistent icon rail, toggle Light/Dark theme, and inspect local-only analytics
@@ -221,6 +233,40 @@ Every change is written to disk immediately (text fields debounce for half a
 second): project settings go to `.ekatools/project.json`, provider keys go to
 `.ekatools/.env.local` (mode 0600), and deploy env vars stay encrypted in
 SQLite. Keys are only shown masked in responses and the UI.
+
+## Private-LAN studio access
+
+`eka open` binds `127.0.0.1` by default. To use the studio from a phone on the
+same Wi-Fi or hotspot:
+
+```bash
+eka open --host lan
+eka open --host 192.168.1.20
+```
+
+`--host` also reads `EKATOOLS_HOST`; `lan` auto-detects a private LAN address.
+Only `localhost`, loopback, and private LAN addresses are accepted. The server
+never binds to the public internet, provides no TLS, and should not be exposed
+through port forwarding or tunnels. Use it only on a trusted network. Bearer
+token auth, CSRF (`X-EKA-CSRF` + `eka_csrf` cookie, `SameSite=Strict`), and
+exact Host/Origin allowlisting remain enforced in private mode. The printed
+URL includes the session token; **Settings → Web access** is read-only status
+with restart instructions, and no host is stored in project config.
+
+## Module map and preview apps
+
+The Insights module map scans the project deterministically with symlink
+escape protection and caps scanning at 400 files. When truncated, the UI shows
+a warning and reports `truncated: true` in `eka graph --format json`; narrow
+the project or exclude generated folders to see the rest. The Mermaid toolbar
+copies the diagram source and downloads SVG or a 2x PNG.
+
+Monorepo previews can be configured with `preview.apps` in `.ekatools/project.json`;
+configured apps replace auto-detection. Without configuration, ekatools detects
+up to 20 apps to depth 3. A single app is selected automatically; when multiple
+apps are found, pick one in the preview screen (or pass `appId` to the preview
+API), otherwise the API returns `409 PREVIEW_APP_REQUIRED`. Preview sessions and
+logs are kept per app.
 
 ## Project organization
 
@@ -454,7 +500,7 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 
 In an interactive terminal it asks which channel to use:
 
-1. **Pre-release** (default) — newest published beta, currently `v0.4.4`.
+1. **Pre-release** (default) — newest published beta, currently `v0.5.0`.
 2. **Release** — newest stable release; gives a clear error until one exists.
 
 For scripts, pick a channel explicitly. The same script handles install,
@@ -464,7 +510,7 @@ update/upgrade, and downgrade:
 # Install (defaults to pre-release when stdin is not interactive)
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel pre-release
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel release
-curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.4.4
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.5.0
 
 # Update or upgrade (alias) to the latest build on a channel
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
@@ -492,13 +538,13 @@ bash install.sh update --channel pre-release
 ### Download a prebuilt release binary manually
 
 No Bun install is needed for the standalone binary either. Grab the build for
-your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.4.4)
-(0.4.4 is a prerelease, so `/releases/latest` will 404), verify it against
+your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.5.0)
+(0.5.0 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.4/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.4.4/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.5.0/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.5.0/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -547,13 +593,15 @@ See [docs/quickstart.md](docs/quickstart.md) for a step-by-step walkthrough.
 | Continuous mode | Opt-in durable queue in the local studio: global concurrency cap, dependency-aware auto-enqueue, pause/resume/stop, boot recovery, audit trail, guarded auto-approval for docs/markdown/fixture-only diffs, and web/CLI/API controls. |
 | Docker sandbox | Opt-in per-project container execution for `run_command` and external adapters: local image only, read-only root, dropped capabilities, no Docker socket, network off by default, explicit env allowlist, and managed-container cleanup. Host file tools stay outside the container; see limitations below. |
 | Review | Per-hunk approval (`--decisions` or interactive `--interactive`), request-changes iterations, reject with cleanup, merge strategies, optional GitHub pull requests (`--create-pr` or review checkbox), and an audit trail. |
-| Preview | Per-task dev servers on a free port, proxied through the studio with HTTP and WebSocket support. |
-| Deploy | Vercel, Netlify, and Cloudflare Pages with preflight checks, encrypted env vars, streamed logs, history, and provider API rollback. |
+| Preview | Per-task or base-branch dev servers on a free port, proxied through the studio with HTTP and WebSocket support; monorepo multi-app detection/selection (`preview.apps` or bounded auto-detect) with per-app sessions/logs. |
+| Deploy | Built-in Vercel, Netlify, and Cloudflare Pages plus user-level plugin deploy providers, with preflight checks, encrypted env vars, streamed logs, history, and provider API rollback where supported. |
 | Notifications | Opt-in, best-effort desktop notifications when a run finishes awaiting review, fails, or is cancelled. |
 | Chat | Floating, enlarged, and fullscreen web AI agent chat with project/workspace history, streaming text and honest thinking/activity, eleven tools with explicit per-call approval (including read-only `git_diff`, `git_log`, `project_summary`, `read_artifact`, and `task_details`), policy hard-deny floor, cancellation, recovery, secret redaction, and opt-in live browser-tab still-frame vision; not a sandbox. |
 | Templates and workspace | Seven versioned project templates seeded with stack/tasks presets; project categories and normalized tags with grouped/filterable/searchable workspace; multi-project registry, header and sidebar switchers, CLI `eka projects`, archive/restore, safe removal that keeps files, local `tar.gz` backup/recovery, and failed-task rerun attempts. |
 | Local analytics and theme | Optional local-only SQLite analytics with dashboard and JSON/CSV export (no network telemetry), plus a persisted Light/Dark theme toggle. |
-| Studio | Local web UI on `127.0.0.1` with a Bearer-token + CSRF protected API and SSE event streams, collapsible desktop sidebar, `Ctrl/Cmd+K` command palette, and reduced-motion-safe UI improvements. |
+| Studio | Local web UI on `127.0.0.1` by default, with opt-in private-LAN binding (`eka open --host lan`) for trusted Wi-Fi/hotspot devices, read-only Web access status, Bearer-token + CSRF protected API, exact Host/Origin allowlisting, SSE event streams, collapsible desktop sidebar, `Ctrl/Cmd+K` command palette, and reduced-motion-safe UI improvements. |
+| Plugins | User-level JavaScript modules can contribute agent adapters and deploy providers; configured only in `~/.config/ekatools/plugins.json` / `$EKA_CONFIG_DIR/plugins.json` or `EKATOOLS_PLUGIN_PATHS`, never auto-loaded from a project checkout. Inspect with `eka plugins list` and `eka plugins validate <path>`; built-in IDs stay compatible. |
+| Insights | Task graph and module map as Mermaid/JSON; module-map scanning is bounded at 400 files with truncation warnings and UI copy/SVG/2x PNG export. |
 | Maintenance | Event retention and log pruning, SQLite vacuum/export, and doctor checks with remediation hints. |
 
 State lives in `.ekatools/` (`project.json`, `state.db`, `worktrees/`,
@@ -589,9 +637,9 @@ Releases are tag-driven and automatic:
 
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
-# 2. Commit, then tag and push (example: next version v0.4.4)
-git tag v0.4.4
-git push origin v0.4.4
+# 2. Commit, then tag and push (example: next version v0.6.0)
+git tag v0.6.0
+git push origin v0.6.0
 ```
 
 The tag must equal `v` plus the root `package.json` version. `0.x` tags are
@@ -614,6 +662,23 @@ policy allowing the `pull_request_target` event.
 
 ## Known limitations
 
+- Studio access is local or trusted private-LAN only: no public internet
+  binding, TLS, port forwarding, or tunnels. Private-LAN mode requires explicit
+  `--host`/`EKATOOLS_HOST` opt-in; `localhost`/loopback/private addresses only.
+  Settings shows read-only web-access status and never persists an editable host
+  field. See [docs/security.md](docs/security.md).
+- Plugins execute arbitrary JavaScript with the CLI/server user's privileges.
+  Load only user-reviewed modules from user-level configuration or
+  `EKATOOLS_PLUGIN_PATHS`; project checkouts and the current working directory
+  are never auto-scanned. There is no plugin hot reload or web UI manager, and
+  invalid/conflicting plugins fail startup instead of being skipped. See
+  [docs/plugins.md](docs/plugins.md).
+- Module-map scanning is capped at 400 files; larger projects report
+  `truncated: true` and show a warning instead of scanning everything.
+- Monorepo previews auto-detect at most 20 apps to depth 3; multiple detected
+  apps require explicit selection (`appId` API or web selector) and otherwise
+  return `409 PREVIEW_APP_REQUIRED`. Configured `preview.apps` replace
+  auto-detection.
 - Windows native is not supported; use WSL ([docs/troubleshooting.md](docs/troubleshooting.md)).
 - External agent adapters are not a sandbox by default: they run with your full
   user privileges ([docs/security.md](docs/security.md)). The opt-in Docker
@@ -671,7 +736,7 @@ policy allowing the `pull_request_target` event.
 packages/
   shared/   Zod schemas, DTOs, errors, RunEvent union
   core/     SQLite schema/migrations, planning, agent loop, adapters, worktrees, preview, deploy, retention
-  server/   Hono API on loopback, auth/CSRF/origin guards, SSE, preview proxy, run registry
+  server/   Hono API on loopback or opt-in private LAN, auth/CSRF/Origin+Host guards, SSE, preview proxy, run registry
   cli/      `eka` command tree and local/daemon-backed commands
   web/      Studio UI served by the server
 e2e/        End-to-end CLI flow tests
@@ -696,7 +761,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for what comes after `0.5.0`. The product plan lives
+[ROADMAP.md](ROADMAP.md) for the `0.6.0` release plan and later milestones. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation
@@ -712,7 +777,8 @@ in [plan.md](plan.md).
 | [Web AI agent chat](docs/chat.md) | Floating, enlarged, and fullscreen chat panel, expanded tools, approval, live screen, limits, and security |
 | [Continuous mode](docs/continuous.md) | Durable queue, scheduler, pause/resume/stop, recovery, guarded auto-approval |
 | [Docker sandbox](docs/sandbox.md) | Opt-in container isolation, config, requirements, cleanup, limitations |
-| [Deploy](docs/deploy.md) | Providers, env vars, rollback |
+| [Deploy](docs/deploy.md) | Built-in and plugin providers, env vars, rollback |
+| [Plugins](docs/plugins.md) | User-level adapter and deploy-provider plugin API, configuration, security, validation |
 | [Troubleshooting](docs/troubleshooting.md) | Symptoms, causes, fixes |
 | [Security](docs/security.md) | Threat model and reporting |
 | [License FAQ](docs/license-faq.md) | License questions |
