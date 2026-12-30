@@ -27,6 +27,7 @@ import { registerExportRoutes } from "./routes/export";
 import { registerGraphRoutes } from "./routes/graph";
 import { registerHealthRoutes } from "./routes/health";
 import { registerPlanRoutes } from "./routes/plan";
+import { registerPlanningRoutes } from "./routes/planning";
 import { registerPreviewRoutes } from "./routes/previews";
 import { registerProjectRoutes } from "./routes/projects";
 import { registerProviderRoutes } from "./routes/providers";
@@ -129,6 +130,7 @@ export function createApp(opts: AppOptions): AppHandle {
   registerProjectRoutes(app, ctx);
   registerAdapterRoutes(app, ctx, ctx.adapterDetector ?? (() => detectAllAdapters()));
   registerPlanRoutes(app, ctx);
+  registerPlanningRoutes(app, ctx);
   registerArtifactRoutes(app, ctx);
   registerTaskRoutes(app, ctx);
   registerWorkspaceRoutes(app, ctx);

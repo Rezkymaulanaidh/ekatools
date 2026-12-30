@@ -4,7 +4,20 @@ const TIME_LENGTH = 10;
 const RANDOM_LENGTH = 16;
 
 export type IdPrefix =
-  "prj" | "tsk" | "run" | "dpl" | "art" | "evt" | "aud" | "apr" | "tool" | "chs" | "chm" | "cht";
+  | "prj"
+  | "tsk"
+  | "run"
+  | "dpl"
+  | "art"
+  | "evt"
+  | "aud"
+  | "apr"
+  | "tool"
+  | "chs"
+  | "chm"
+  | "cht"
+  | "pln"
+  | "plm";
 
 function encodeTime(timestamp: number, length: number): string {
   let remaining = timestamp;

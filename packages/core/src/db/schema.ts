@@ -220,6 +220,15 @@ export interface ChatSessionsTable {
   updatedAt: Generated<string>;
 }
 
+export interface PlanningSessionsTable {
+  id: string;
+  projectId: string;
+  messages: string;
+  promptDraft: string;
+  createdAt: Generated<string>;
+  updatedAt: Generated<string>;
+}
+
 export interface ChatMessagesTable {
   id: string;
   sessionId: string;
@@ -276,6 +285,7 @@ export interface Database {
   settings: SettingsTable;
   usageDaily: UsageDailyTable;
   chatSessions: ChatSessionsTable;
+  planningSessions: PlanningSessionsTable;
   chatMessages: ChatMessagesTable;
   chatToolCalls: ChatToolCallsTable;
   analyticsEvents: AnalyticsEventsTable;

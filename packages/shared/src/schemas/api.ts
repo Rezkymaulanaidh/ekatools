@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLANNING_MESSAGE_MAX_LENGTH, PLANNING_PROMPT_MAX_LENGTH } from "../constants";
 import { projectCategorySchema, projectTagsSchema } from "../project-categories";
 import { PROJECT_TEMPLATE_IDS } from "../templates";
 import { visionOverrideSchema } from "../vision";
@@ -33,6 +34,30 @@ export const planRequestSchema = z.strictObject({
   mode: z.enum(["auto", "custom"]).optional(),
   prompt: z.string().trim().min(1).max(2_000_000).optional(),
   longForm: z.boolean().optional(),
+});
+
+export const planningMessageSchema = z.strictObject({
+  id: z.string().min(1),
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+  createdAt: z.string().min(1),
+});
+
+export const planningSessionSchema = z.strictObject({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  messages: z.array(planningMessageSchema),
+  promptDraft: z.string().max(PLANNING_PROMPT_MAX_LENGTH),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+});
+
+export const sendPlanningMessageRequestSchema = z.strictObject({
+  content: nonEmptyString.max(PLANNING_MESSAGE_MAX_LENGTH),
+});
+
+export const draftPlanningPromptRequestSchema = z.strictObject({
+  instruction: nonEmptyString.max(4000).optional(),
 });
 
 export const updateArtifactRequestSchema = z.strictObject({
@@ -396,6 +421,10 @@ export type SetEnvVarRequest = z.infer<typeof setEnvVarRequestSchema>;
 
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 export type PlanRequest = z.infer<typeof planRequestSchema>;
+export type PlanningMessage = z.infer<typeof planningMessageSchema>;
+export type PlanningSessionDto = z.infer<typeof planningSessionSchema>;
+export type SendPlanningMessageRequest = z.infer<typeof sendPlanningMessageRequestSchema>;
+export type DraftPlanningPromptRequest = z.infer<typeof draftPlanningPromptRequestSchema>;
 export type UpdateArtifactRequest = z.infer<typeof updateArtifactRequestSchema>;
 export type RegenerateArtifactRequest = z.infer<typeof regenerateArtifactRequestSchema>;
 export type CreateTaskRequest = z.infer<typeof createTaskRequestSchema>;

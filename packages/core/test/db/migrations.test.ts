@@ -52,6 +52,7 @@ const TABLE_NAMES = [
   "chat_sessions",
   "chat_messages",
   "chat_tool_calls",
+  "planning_sessions",
   "continuous_state",
   "analytics_events",
 ];
@@ -143,7 +144,7 @@ describe("runMigrations", () => {
     `);
 
     const second = runMigrations(handle.raw);
-    expect(second.applied).toEqual([10]);
+    expect(second.applied).toEqual(ALL_VERSIONS.filter((version) => version > 9));
     expect(second.currentVersion).toBe(LATEST_VERSION);
 
     const existing = handle.raw

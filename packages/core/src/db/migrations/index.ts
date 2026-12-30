@@ -352,6 +352,17 @@ CREATE INDEX idx_chat_tool_calls_session ON chat_tool_calls(session_id, created_
 CREATE INDEX idx_chat_tool_calls_message ON chat_tool_calls(message_id, created_at);
 `;
 
+const planningSessionsSql = `
+CREATE TABLE planning_sessions (
+  id            TEXT PRIMARY KEY,
+  project_id    TEXT NOT NULL UNIQUE REFERENCES projects(id) ON DELETE CASCADE,
+  messages      TEXT NOT NULL DEFAULT '[]',
+  prompt_draft  TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL
+);
+`;
+
 export const migrations: Migration[] = [
   { version: 1, name: "init", sql: initSql },
   { version: 2, name: "workspace_audit", sql: workspaceAuditSql },
@@ -363,6 +374,7 @@ export const migrations: Migration[] = [
   { version: 8, name: "chat_archive", sql: chatArchiveSql },
   { version: 9, name: "local_analytics", sql: analyticsSql },
   { version: 10, name: "expanded_chat_tools", sql: expandedChatToolsSql },
+  { version: 11, name: "planning_sessions", sql: planningSessionsSql },
 ];
 
 function readSchemaVersion(raw: SqliteDatabase): number {
