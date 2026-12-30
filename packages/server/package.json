@@ -15,6 +15,6 @@
   "dependencies": {
     "@ekatools/core": "workspace:*",
     "@ekatools/shared": "workspace:*",
-    "hono": "~5.0.3"
+    "hono": "~5.0.6"
   }
 }
