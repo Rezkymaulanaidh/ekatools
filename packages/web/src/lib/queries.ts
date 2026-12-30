@@ -19,6 +19,7 @@ import type {
   ExportResult,
   GraphKind,
   GraphResponse,
+  PlanningSessionDto,
   PlanResult,
   ProjectCategory,
   ProjectConfig,
@@ -147,6 +148,23 @@ export interface PlanVariables {
   model?: string;
   regenerate?: boolean;
   idea?: string;
+  mode?: "auto" | "custom";
+  prompt?: string;
+  longForm?: boolean;
+}
+
+export interface PlanningSessionResponse {
+  session: PlanningSessionDto | null;
+}
+
+export interface SendPlanningMessageResponse {
+  session: PlanningSessionDto;
+  message: PlanningSessionDto["messages"][number];
+}
+
+export interface DraftPlanningPromptResponse {
+  session: PlanningSessionDto;
+  prompt: string;
 }
 
 export interface UpdateArtifactVariables {
@@ -262,6 +280,63 @@ export function usePlanMutation(projectId: string) {
         queryClient.invalidateQueries({ queryKey: ["artifact"] }),
         queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),
       ]);
+    },
+  });
+}
+
+export function usePlanningSession(projectId: string) {
+  const enabled = getSessionToken() !== null;
+  return useQuery({
+    queryKey: ["planning", projectId],
+    queryFn: () =>
+      apiFetch<PlanningSessionResponse>(`/projects/${encodeURIComponent(projectId)}/planning`),
+    enabled,
+  });
+}
+
+export function useSendPlanningMessageMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: { content: string }) =>
+      apiFetch<SendPlanningMessageResponse>(
+        `/projects/${encodeURIComponent(projectId)}/planning/messages`,
+        { method: "POST", body: variables },
+      ),
+    onSuccess: (data) => {
+      queryClient.setQueryData<PlanningSessionResponse>(["planning", projectId], {
+        session: data.session,
+      });
+    },
+  });
+}
+
+export function useDraftPlanningPromptMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: { instruction?: string }) =>
+      apiFetch<DraftPlanningPromptResponse>(
+        `/projects/${encodeURIComponent(projectId)}/planning/draft-prompt`,
+        { method: "POST", body: variables },
+      ),
+    onSuccess: (data) => {
+      queryClient.setQueryData<PlanningSessionResponse>(["planning", projectId], {
+        session: data.session,
+      });
+    },
+  });
+}
+
+export function useResetPlanningMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ reset: true }>(`/projects/${encodeURIComponent(projectId)}/planning`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      queryClient.setQueryData<PlanningSessionResponse>(["planning", projectId], {
+        session: null,
+      });
     },
   });
 }

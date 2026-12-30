@@ -5,6 +5,7 @@ import {
   useDesignGuide,
   useUpdateDesignMutation,
 } from "../../lib/queries";
+import { DesignPreview } from "../DesignPreview";
 import { ErrorBanner } from "../ErrorBanner";
 import { DesignChooser } from "../projects/DesignChooser";
 
@@ -81,9 +82,7 @@ export function DesignGuideSection({ projectId }: DesignGuideSectionProps) {
               {remove.isPending ? "Removing…" : "Remove DESIGN.md"}
             </button>
           </div>
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-line bg-canvas p-3 font-mono text-[11px] text-ink">
-            {current.content}
-          </pre>
+          <DesignPreview content={current.content} />
         </div>
       ) : (
         <p className="text-xs text-muted">No DESIGN.md in this project yet.</p>

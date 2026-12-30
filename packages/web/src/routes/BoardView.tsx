@@ -3,8 +3,9 @@ import { useState } from "react";
 import { ContinuousControls } from "../components/ContinuousControls";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Icon } from "../components/Icon";
+import { PrdDigestCard } from "../components/PrdDigestCard";
 import { getSessionToken } from "../lib/api";
-import { useBoard, useProject, useRerunTaskMutation } from "../lib/queries";
+import { useArtifacts, useBoard, useProject, useRerunTaskMutation } from "../lib/queries";
 import { groupBoardTasks, rerunRunPath } from "../lib/task-rerun";
 
 export interface BoardViewProps {
@@ -115,10 +116,12 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
   const tokenPresent = getSessionToken() !== null;
   const board = useBoard(projectId);
   const project = useProject(projectId);
+  const artifacts = useArtifacts(projectId);
   const rerun = useRerunTaskMutation(projectId);
   const [rerunError, setRerunError] = useState<{ taskId: string; error: unknown } | null>(null);
   const projectName = project.data?.project.name ?? projectId;
   const data: TaskBoard | undefined = board.data;
+  const prdArtifact = artifacts.data?.artifacts.find((artifact) => artifact.kind === "prd");
 
   const rerunTask = async (taskId: string) => {
     setRerunError(null);
@@ -189,6 +192,9 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
       </header>
 
       {board.error ? <ErrorBanner error={board.error} title="Could not load board" /> : null}
+      {artifacts.error ? (
+        <ErrorBanner error={artifacts.error} title="Could not load PRD digest" />
+      ) : null}
 
       <ContinuousControls projectId={projectId} projectName={projectName} />
 
@@ -223,6 +229,20 @@ export function BoardView({ projectId, onNavigate }: BoardViewProps) {
             {data.counts.blocked} blocked · {data.counts.ready} ready · {data.counts.running}{" "}
             running · {data.counts.review} review · {data.counts.changes} changes
           </p>
+        </section>
+      ) : null}
+
+      {prdArtifact ? (
+        <section className="eka-card p-5">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="eka-kicker">PRD digest</p>
+            <span className="eka-chip">version {prdArtifact.currentVersion}</span>
+          </div>
+          <PrdDigestCard
+            content={prdArtifact.content}
+            compact
+            onOpenFull={() => onNavigate(`/p/${projectId}/plan`)}
+          />
         </section>
       ) : null}
 

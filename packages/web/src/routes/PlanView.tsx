@@ -1,9 +1,11 @@
-import type { ArtifactDto, PrdArtifact, StackArtifact } from "@ekatools/shared";
+import { type ArtifactDto, renderPrdAsMarkdown, type StackArtifact } from "@ekatools/shared";
 import { type ReactNode, useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Icon } from "../components/Icon";
 import { JsonEditor } from "../components/JsonEditor";
 import { MermaidDiagram } from "../components/MermaidDiagram";
+import { PrdDigestCard } from "../components/PrdDigestCard";
+import { GuidedPlanningPanel } from "../components/planning/PlanningChat";
 import { TaskList } from "../components/TaskList";
 import { VersionHistory } from "../components/VersionHistory";
 import { getSessionToken } from "../lib/api";
@@ -26,11 +28,6 @@ export interface PlanViewProps {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function asPrd(content: unknown): PrdArtifact | null {
-  if (!isRecord(content) || !Array.isArray(content.requirements)) return null;
-  return content as unknown as PrdArtifact;
 }
 
 function asStack(content: unknown): StackArtifact | null {
@@ -62,69 +59,6 @@ function PanelShell({
       </div>
       <div className="mt-4 flex-1">{children}</div>
     </section>
-  );
-}
-
-function PrdSummary({ content }: { content: unknown }) {
-  const prd = asPrd(content);
-  if (!prd) {
-    return <p className="text-xs text-muted">PRD content is not in the expected shape.</p>;
-  }
-  return (
-    <div className="space-y-3 text-sm">
-      <div>
-        <p className="eka-kicker">Problem</p>
-        <p className="mt-1 leading-relaxed text-ink/90">{prd.problem}</p>
-      </div>
-      <div>
-        <p className="eka-kicker">Users</p>
-        <ul className="mt-1 space-y-1.5">
-          {prd.users.map((user) => (
-            <li key={user.persona} className="text-xs leading-relaxed">
-              <span className="font-medium text-ink">{user.persona}:</span> {user.needs.join("; ")}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div>
-        <p className="eka-kicker">Jobs</p>
-        <ul className="mt-1 space-y-1 font-mono text-[11px] leading-relaxed">
-          {prd.jobs.map((job) => (
-            <li key={job.id}>
-              <span className="font-medium text-ink">{job.id}</span> {job.statement}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div>
-        <p className="eka-kicker">Requirements</p>
-        <ol className="mt-1 space-y-2">
-          {prd.requirements.map((requirement) => (
-            <li key={requirement.id} className="rounded-lg border border-line bg-canvas p-2.5">
-              <p className="text-xs font-medium leading-snug">
-                <span className="font-mono text-[11px] text-muted">{requirement.id}</span>{" "}
-                {requirement.statement}
-              </p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] leading-relaxed text-muted">
-                {requirement.acceptance.map((criterion) => (
-                  <li key={criterion}>{criterion}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      </div>
-      {prd.non_goals.length > 0 ? (
-        <div>
-          <p className="eka-kicker">Non-goals</p>
-          <ul className="mt-1 list-disc pl-4 text-[11px] leading-relaxed text-muted">
-            {prd.non_goals.map((goal) => (
-              <li key={goal}>{goal}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -211,6 +145,8 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
   const stackDetails = useArtifactDetails(stack?.id);
 
   const [editing, setEditing] = useState<"prd" | "stack" | null>(null);
+  const [prdDraft, setPrdDraft] = useState("");
+  const [fullPrdOpen, setFullPrdOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [exported, setExported] = useState<string[]>([]);
 
@@ -221,13 +157,35 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
   const generate = async () => {
     setNotice(null);
     try {
-      const result = await plan.mutateAsync({});
+      const result = await plan.mutateAsync(hasArtifacts ? { regenerate: true } : {});
       setNotice(
         `Generated plan with ${result.model}: ${result.tasks.length} task${result.tasks.length === 1 ? "" : "s"}.`,
       );
     } catch {
       // Rendered through ErrorBanner.
     }
+  };
+
+  const generateCustom = async (prompt: string) => {
+    setNotice(null);
+    try {
+      const result = await plan.mutateAsync({ mode: "custom", prompt, regenerate: true });
+      setNotice(
+        `Generated custom plan with ${result.model}: ${result.tasks.length} task${result.tasks.length === 1 ? "" : "s"}.`,
+      );
+    } catch {
+      // Rendered through ErrorBanner.
+    }
+  };
+
+  const togglePrdEditor = () => {
+    if (editing === "prd") {
+      setEditing(null);
+      return;
+    }
+    if (!prd) return;
+    setPrdDraft(renderPrdAsMarkdown(prd.content));
+    setEditing("prd");
   };
 
   const saveArtifact = async (artifact: ArtifactDto, content: unknown) => {
@@ -428,6 +386,12 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
         </section>
       ) : null}
 
+      <GuidedPlanningPanel
+        projectId={projectId}
+        generating={plan.isPending}
+        onGeneratePrompt={generateCustom}
+      />
+
       <div className="eka-stagger grid gap-4 lg:grid-cols-3">
         <PanelShell
           title="PRD"
@@ -436,26 +400,61 @@ export function PlanView({ projectId, onNavigate }: PlanViewProps) {
             prd ? (
               <button
                 type="button"
-                onClick={() => setEditing(editing === "prd" ? null : "prd")}
+                onClick={togglePrdEditor}
                 className="eka-button eka-button-quiet"
               >
-                {editing === "prd" ? "Close editor" : "Edit JSON"}
+                {editing === "prd" ? "Close editor" : "Edit Markdown"}
               </button>
             ) : null
           }
         >
           {prd ? (
             editing === "prd" ? (
-              <JsonEditor
-                value={prd.content}
-                saving={updateArtifact.isPending}
-                label="PRD JSON"
-                onSave={(content) => saveArtifact(prd, content)}
-                onCancel={() => setEditing(null)}
-              />
+              <div className="space-y-2">
+                <label className="block">
+                  <span className="eka-label">PRD Markdown</span>
+                  <textarea
+                    value={prdDraft}
+                    onChange={(event) => setPrdDraft(event.target.value)}
+                    rows={18}
+                    aria-label="PRD Markdown"
+                    className="mt-1 w-full rounded-xl border border-line bg-canvas px-3 py-2 font-mono text-xs leading-relaxed text-ink"
+                  />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void saveArtifact(prd, prdDraft)}
+                    disabled={prdDraft.trim().length === 0 || updateArtifact.isPending}
+                    className="eka-button eka-button-primary"
+                  >
+                    {updateArtifact.isPending ? "Saving…" : "Save Markdown"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(null)}
+                    disabled={updateArtifact.isPending}
+                    className="eka-button eka-button-secondary"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
             ) : (
               <>
-                <PrdSummary content={prd.content} />
+                <PrdDigestCard
+                  content={prd.content}
+                  fullOpen={fullPrdOpen}
+                  onOpenFull={() => setFullPrdOpen((open) => !open)}
+                />
+                {fullPrdOpen ? (
+                  <div className="mt-4 border-t border-line pt-3">
+                    <p className="eka-kicker mb-2">Full PRD</p>
+                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-xl border border-line bg-canvas p-3 font-mono text-[11px] leading-relaxed text-ink">
+                      {renderPrdAsMarkdown(prd.content)}
+                    </pre>
+                  </div>
+                ) : null}
                 {prdDetails.data ? (
                   <VersionHistory
                     artifactId={prd.id}

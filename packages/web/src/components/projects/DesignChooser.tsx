@@ -1,6 +1,7 @@
 import { DESIGN_TEMPLATES, type DesignInput, getDesignTemplate } from "@ekatools/shared";
 import { useState } from "react";
-import { designPreviewExcerpt, readImportedDesignFile } from "../../lib/design-guide";
+import { readImportedDesignFile } from "../../lib/design-guide";
+import { DesignPreview } from "../DesignPreview";
 
 export interface DesignChooserProps {
   value: DesignInput | null;
@@ -83,11 +84,7 @@ export function DesignChooser({ value, onChange, id = "design-chooser" }: Design
       {importedName && value && "content" in value ? (
         <p className="text-xs text-muted">Imported {importedName}</p>
       ) : null}
-      {preview ? (
-        <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-canvas p-2 font-mono text-[11px] text-muted">
-          {designPreviewExcerpt(preview, 400)}
-        </pre>
-      ) : null}
+      {preview ? <DesignPreview content={preview} compact /> : null}
     </div>
   );
 }
