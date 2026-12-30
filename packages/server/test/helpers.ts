@@ -57,6 +57,7 @@ export interface TestAppOptions {
   deployEngine?: AppOptions["deployEngine"];
   notifyDesktop?: AppOptions["notifyDesktop"];
   chatRunner?: AppOptions["chatRunner"];
+  network?: AppOptions["network"];
   now?: AppOptions["now"];
 }
 
@@ -103,6 +104,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.deployEngine ? { deployEngine: opts.deployEngine } : {}),
     ...(opts.notifyDesktop ? { notifyDesktop: opts.notifyDesktop } : {}),
     ...(opts.chatRunner ? { chatRunner: opts.chatRunner } : {}),
+    ...(opts.network ? { network: opts.network } : {}),
     ...(opts.now ? { now: opts.now } : {}),
   });
 

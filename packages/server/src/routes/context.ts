@@ -14,6 +14,7 @@ import type {
   EnvVarDto,
   PreviewDto,
   RunDto,
+  ServerNetworkInfo,
   SetEnvVarRequest,
 } from "@ekatools/shared";
 import type { PreviewLookup } from "../preview/proxy";
@@ -117,6 +118,7 @@ export interface RouteContext {
   token: string;
   csrfToken: string;
   version: string;
+  network?: ServerNetworkInfo;
   runStarter?: RunStarter;
   createRunRecord?: (input: CreateRunRecordInput) => Promise<RunDto>;
   adapterDetector?: () => Promise<AdapterInfo[]>;

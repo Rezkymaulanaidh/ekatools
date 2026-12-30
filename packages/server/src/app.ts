@@ -8,11 +8,17 @@ import {
   type LlmClientFactory,
   runMigrations,
 } from "@ekatools/core";
-import { APP_VERSION, EKATOOLS_DIR } from "@ekatools/shared";
+import {
+  APP_VERSION,
+  classifyStudioHost,
+  EKATOOLS_DIR,
+  type ServerNetworkInfo,
+  whitelistedOrigins,
+} from "@ekatools/shared";
 import { Hono } from "hono";
 import { ChatRegistry } from "./chat/registry";
 import { authMiddleware, csrfCookieMiddleware, csrfMiddleware, isApiPath } from "./middleware/auth";
-import { originMiddleware } from "./middleware/cors";
+import { hostHeaderMiddleware, originMiddleware } from "./middleware/cors";
 import { handleError, handleNotFound, requestIdMiddleware } from "./middleware/errors";
 import { createProxyHandler, type PreviewLookup } from "./preview/proxy";
 import { registerAdapterRoutes } from "./routes/adapters";
@@ -26,6 +32,7 @@ import { registerDeploymentRoutes } from "./routes/deployments";
 import { registerExportRoutes } from "./routes/export";
 import { registerGraphRoutes } from "./routes/graph";
 import { registerHealthRoutes } from "./routes/health";
+import { registerNetworkRoutes } from "./routes/network";
 import { registerPlanRoutes } from "./routes/plan";
 import { registerPlanningRoutes } from "./routes/planning";
 import { registerPreviewRoutes } from "./routes/previews";
@@ -56,6 +63,7 @@ export interface AppOptions {
   deployEngine?: DeployEngineLike;
   notifyDesktop?: RouteContext["notifyDesktop"];
   chatRunner?: RouteContext["chatRunner"];
+  network?: ServerNetworkInfo;
   /** Reuse an existing connection instead of opening and owning one. */
   db?: RouteContext["db"];
   schedulerIntervalMs?: number;
@@ -94,6 +102,12 @@ export function createApp(opts: AppOptions): AppHandle {
     throw new Error("database handle unavailable");
   }
 
+  const network: ServerNetworkInfo = opts.network ?? {
+    host: "127.0.0.1",
+    mode: "loopback",
+    port: 4321,
+    urls: [{ url: "http://127.0.0.1:4321", kind: "local" }],
+  };
   const ctx: RouteContext = {
     db,
     projectRoot,
@@ -103,6 +117,7 @@ export function createApp(opts: AppOptions): AppHandle {
     token: opts.token,
     csrfToken: opts.csrfToken,
     version: opts.version ?? APP_VERSION,
+    network,
     ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
@@ -119,7 +134,8 @@ export function createApp(opts: AppOptions): AppHandle {
   app.notFound(handleNotFound);
 
   app.use("*", requestIdMiddleware(ctx.now));
-  app.use("*", originMiddleware());
+  app.use("*", hostHeaderMiddleware(network));
+  app.use("*", originMiddleware(network));
   app.use("*", csrfCookieMiddleware(opts.csrfToken));
 
   registerHealthRoutes(app, ctx);
@@ -155,12 +171,15 @@ export function createApp(opts: AppOptions): AppHandle {
   registerProviderRoutes(app, ctx);
   registerExportRoutes(app, ctx);
   registerGraphRoutes(app, ctx);
+  registerNetworkRoutes(app, ctx);
   if (ctx.previewManager !== undefined) registerPreviewRoutes(app, ctx);
   if (ctx.deployEngine !== undefined) registerDeploymentRoutes(app, ctx);
 
   const previewProxyHandler = createProxyHandler({
     token: opts.token,
     lookup: ctx.previewLookup ?? (() => undefined),
+    studioOrigin: () =>
+      [...whitelistedOrigins(classifyStudioHost(network.host), network.port), "'self'"].join(" "),
   });
   app.all("/preview/:previewId/*", (c) => {
     const env = c.env as { upgrade?: (req: Request, options?: { data?: unknown }) => boolean };

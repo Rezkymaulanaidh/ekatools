@@ -1,4 +1,11 @@
-import { SESSION_TOKEN_ENV } from "@ekatools/shared";
+import { networkInterfaces } from "node:os";
+import {
+  classifyStudioHost,
+  EkaError,
+  SESSION_TOKEN_ENV,
+  selectPrivateLanAddress,
+  studioUrl,
+} from "@ekatools/shared";
 
 export interface DaemonTarget {
   baseUrl: string;
@@ -35,8 +42,28 @@ export function resolveDaemonTarget(env: Record<string, string | undefined>): Da
   if (token === undefined || token.length === 0) return null;
   const port = env.EKA_DAEMON_PORT?.trim();
   const portNumber = port !== undefined && /^\d+$/.test(port) ? Number.parseInt(port, 10) : 4321;
+  const rawHost = env.EKA_DAEMON_HOST?.trim() || env.EKATOOLS_HOST?.trim() || "127.0.0.1";
+  let host = rawHost;
+  if (rawHost.toLowerCase() === "lan") {
+    const addresses = Object.values(networkInterfaces())
+      .flat()
+      .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
+      .map((entry) => ({
+        address: entry.address,
+        family: entry.family,
+        internal: entry.internal,
+      }));
+    const selected = selectPrivateLanAddress(addresses);
+    if (!selected) {
+      throw new EkaError("VALIDATION_ERROR", "No private LAN address found for host lan", {
+        remediation: "Pass EKA_DAEMON_HOST with an explicit private IP address.",
+      });
+    }
+    host = selected;
+  }
+  const studio = classifyStudioHost(host);
   return {
-    baseUrl: `http://127.0.0.1:${portNumber}`,
+    baseUrl: studioUrl(studio.host, portNumber),
     token,
     csrfToken: csrf !== undefined && csrf.length > 0 ? csrf : token,
   };

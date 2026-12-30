@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, networkInterfaces as osNetworkInterfaces } from "node:os";
 import { join, resolve } from "node:path";
 import {
   createDb,
@@ -16,7 +16,18 @@ import {
   setEnvVar as setEnvVarRecord,
   writeEnvVars,
 } from "@ekatools/core";
-import { DEFAULT_PORT, EKATOOLS_DIR, EkaError, SESSION_TOKEN_ENV } from "@ekatools/shared";
+import {
+  classifyStudioHost,
+  DEFAULT_PORT,
+  EKATOOLS_DIR,
+  EkaError,
+  type NetworkInterfaceAddress,
+  SESSION_TOKEN_ENV,
+  type ServerNetworkInfo,
+  type StudioHost,
+  selectPrivateLanAddress,
+  studioUrl,
+} from "@ekatools/shared";
 import { type AppOptions, createApp } from "./app";
 import { previewWebSocketHandlers } from "./preview/proxy";
 import { createProjectRunStarter } from "./runs/starter";
@@ -34,6 +45,7 @@ export interface StartServerOptions {
   homeDir?: string;
   llmFactory?: LlmClientFactory;
   fetchImpl?: typeof fetch;
+  networkInterfaces?: () => Record<string, NetworkInterfaceAddress[] | undefined>;
   token?: string;
   csrfToken?: string;
   projectId?: string;
@@ -42,20 +54,63 @@ export interface StartServerOptions {
 
 export interface ServerHandle {
   url: string;
+  urls: Array<{ url: string; kind: "local" | "private" }>;
+  host: string;
+  mode: "loopback" | "private";
   port: number;
   token: string;
   csrfToken: string;
   stop(): Promise<void>;
 }
 
-export async function startServer(opts: StartServerOptions): Promise<ServerHandle> {
-  const host = opts.host ?? "127.0.0.1";
-  if (host !== "127.0.0.1" && host !== "localhost") {
-    throw new EkaError("VALIDATION_ERROR", "ekatools binds loopback only", {
-      details: { host },
-      remediation: "Use host 127.0.0.1 (default).",
-    });
+export function resolveStudioHost(
+  raw: string | undefined,
+  interfaces: () =>
+    | Record<string, NetworkInterfaceAddress[] | undefined>
+    | undefined = osNetworkInterfaces,
+): StudioHost {
+  const requested = (raw ?? "127.0.0.1").trim();
+  if (requested.toLowerCase() === "lan") {
+    const map = interfaces() ?? {};
+    const addresses: NetworkInterfaceAddress[] = [];
+    for (const entries of Object.values(map)) {
+      if (!entries) continue;
+      for (const entry of entries) {
+        addresses.push({
+          address: entry.address,
+          family: entry.family,
+          internal: entry.internal,
+        });
+      }
+    }
+    const selected = selectPrivateLanAddress(addresses);
+    if (!selected) {
+      throw new EkaError("VALIDATION_ERROR", "No private LAN address found for host lan", {
+        details: { host: raw },
+        remediation:
+          "Connect to Wi-Fi or a hotspot, or pass an explicit private IP such as 192.168.1.20 with --host.",
+      });
+    }
+    return classifyStudioHost(selected);
   }
+  return classifyStudioHost(requested);
+}
+
+export async function startServer(opts: StartServerOptions): Promise<ServerHandle> {
+  const studio = resolveStudioHost(opts.host, opts.networkInterfaces);
+  const host = studio.host;
+  const requestedPort = opts.port ?? DEFAULT_PORT;
+  const network: ServerNetworkInfo = {
+    host,
+    mode: studio.mode,
+    port: requestedPort,
+    urls: [
+      {
+        url: studioUrl(host, requestedPort),
+        kind: studio.mode === "loopback" ? "local" : "private",
+      },
+    ],
+  };
 
   const projectRoot = resolve(opts.projectRoot);
   const ekatoolsDir = join(projectRoot, EKATOOLS_DIR);
@@ -132,6 +187,7 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     homeDir,
     db: previewDb.db,
     runStarter,
+    network,
     ...(opts.chatRunner ? { chatRunner: opts.chatRunner } : {}),
     ...(opts.webDistPath ? { webDistPath: opts.webDistPath } : {}),
     ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
@@ -151,7 +207,7 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
           id: session.id,
           taskId: session.taskId,
           port: session.port,
-          url: `http://127.0.0.1:${session.port}`,
+          url: `/preview/${session.id}/`,
           status: session.status,
           framework: session.framework,
           startedAt: session.startedAt,
@@ -169,7 +225,7 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
           id: session.id,
           taskId: session.taskId,
           port: session.port,
-          url: `http://127.0.0.1:${session.port}`,
+          url: `/preview/${session.id}/`,
           status: session.status,
           framework: session.framework,
           startedAt: session.startedAt,
@@ -181,7 +237,7 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
           id: session.id,
           taskId: session.taskId,
           port: session.port,
-          url: `http://127.0.0.1:${session.port}`,
+          url: `/preview/${session.id}/`,
           status: session.status,
           framework: session.framework,
           startedAt: session.startedAt,
@@ -303,7 +359,6 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
 
   await appHandle.ready();
 
-  const requestedPort = opts.port ?? DEFAULT_PORT;
   let server: ReturnType<typeof Bun.serve>;
   try {
     server = Bun.serve({
@@ -328,15 +383,21 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     previewDb.close();
     const message = error instanceof Error ? error.message : String(error);
     throw new EkaError("INTERNAL_ERROR", `Could not bind ${host}:${requestedPort}: ${message}`, {
-      remediation: `Choose another port with --port <n> or stop the process using port ${requestedPort}.`,
+      remediation: `Choose another port with --port <n>, check that ${host} is assigned to this device, or stop the process using port ${requestedPort}.`,
       cause: error,
     });
   }
 
   const port = server.port ?? requestedPort;
+  const primaryUrl = studioUrl(host, port);
+  network.port = port;
+  network.urls = [{ url: primaryUrl, kind: studio.mode === "loopback" ? "local" : "private" }];
   let closed = false;
   return {
-    url: `http://127.0.0.1:${port}`,
+    url: primaryUrl,
+    urls: network.urls,
+    host,
+    mode: studio.mode,
     port,
     token,
     csrfToken,

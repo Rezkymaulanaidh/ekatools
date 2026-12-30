@@ -26,7 +26,7 @@ export interface ProxyOptions {
   /** Studio session token; required via `token` query param or `eka_session` cookie. */
   token: string;
   /** Origin allowed to embed previews via CSP frame-ancestors (studio origin). */
-  studioOrigin?: string;
+  studioOrigin?: string | (() => string);
   lookup: PreviewLookup;
   tunnel?: ProxyTunnelOptions;
 }
@@ -161,13 +161,16 @@ export interface PreviewServer {
 export function createProxyHandler(
   options: ProxyOptions,
 ): (request: Request, server: PreviewServer) => Response | Promise<Response> {
-  const studioOrigin = options.studioOrigin ?? DEFAULT_STUDIO_ORIGIN;
-  const upgradeHandler = createUpgradeHandler(options, studioOrigin);
+  const resolveStudioOrigin = (): string =>
+    typeof options.studioOrigin === "function"
+      ? options.studioOrigin()
+      : (options.studioOrigin ?? DEFAULT_STUDIO_ORIGIN);
+  const upgradeHandler = createUpgradeHandler(options, resolveStudioOrigin());
   return async (request, server) => {
     if (request.headers.get("upgrade") !== null) {
       if (upgradeHandler(request, server)) return new Response(null, { status: 101 });
     }
-    return forwardHttp(request, options, studioOrigin);
+    return forwardHttp(request, options, resolveStudioOrigin());
   };
 }
 

@@ -6,6 +6,7 @@ export type ErrorCode =
   | "AUTH_MISSING_KEY"
   | "AUTH_NO_MODEL_CONFIGURED"
   | "EXTERNAL_ORIGIN"
+  | "EXTERNAL_HOST"
   | "NOT_FOUND"
   | "CONFLICT_ALREADY_EXISTS"
   | "CONFLICT_TASK_RUNNING"
@@ -46,6 +47,7 @@ const UNAUTHORIZED_CODES: ReadonlySet<string> = new Set([
 const FORBIDDEN_CODES: ReadonlySet<string> = new Set([
   "AUTH_CSRF_INVALID",
   "EXTERNAL_ORIGIN",
+  "EXTERNAL_HOST",
   "POLICY_DENIED",
 ]);
 
