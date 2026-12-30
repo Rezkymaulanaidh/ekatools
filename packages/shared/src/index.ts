@@ -5,6 +5,7 @@ export * from "./design-preview";
 export * from "./design-templates";
 export * from "./errors";
 export * from "./events";
+export * from "./host";
 export * from "./i18n";
 export * from "./ids";
 export * from "./prd-markdown";

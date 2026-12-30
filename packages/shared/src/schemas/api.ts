@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PLANNING_MESSAGE_MAX_LENGTH, PLANNING_PROMPT_MAX_LENGTH } from "../constants";
+import type { StudioHostMode } from "../host";
 import { projectCategorySchema, projectTagsSchema } from "../project-categories";
 import { PROJECT_TEMPLATE_IDS } from "../templates";
 import { visionOverrideSchema } from "../vision";
@@ -25,6 +26,18 @@ export const createProjectRequestSchema = z.strictObject({
   category: projectCategorySchema.optional(),
   tags: projectTagsSchema.optional(),
   design: designInputSchema.optional(),
+});
+
+export const serverNetworkInfoSchema = z.object({
+  host: z.string().min(1),
+  mode: z.enum(["loopback", "private"]),
+  port: z.number().int().min(0).max(65535),
+  urls: z.array(
+    z.object({
+      url: z.string().url(),
+      kind: z.enum(["local", "private"]),
+    }),
+  ),
 });
 
 export const planRequestSchema = z.strictObject({
@@ -420,6 +433,12 @@ export type EnvVarDto = z.infer<typeof envVarDtoSchema>;
 export type SetEnvVarRequest = z.infer<typeof setEnvVarRequestSchema>;
 
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
+export interface ServerNetworkInfo {
+  host: string;
+  mode: StudioHostMode;
+  port: number;
+  urls: Array<{ url: string; kind: "local" | "private" }>;
+}
 export type PlanRequest = z.infer<typeof planRequestSchema>;
 export type PlanningMessage = z.infer<typeof planningMessageSchema>;
 export type PlanningSessionDto = z.infer<typeof planningSessionSchema>;
