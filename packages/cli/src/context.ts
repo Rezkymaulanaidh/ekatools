@@ -12,6 +12,7 @@ export type RunStarter = (input: {
 }) => Promise<{ status: string; exitCode: number }>;
 
 export interface CliIO {
+  stdin?: NodeJS.ReadableStream;
   stdout: (chunk: string) => void;
   stderr: (chunk: string) => void;
   env: Record<string, string | undefined>;
@@ -25,6 +26,7 @@ export interface CliIO {
 }
 
 export interface ResolvedCliIO {
+  stdin?: NodeJS.ReadableStream;
   stdout: (chunk: string) => void;
   stderr: (chunk: string) => void;
   env: Record<string, string | undefined>;

@@ -25,6 +25,7 @@ export interface CliRunOptions {
   llmFactory?: LlmClientFactory;
   fetchImpl?: typeof fetch;
   openBrowser?: (url: string) => void;
+  stdin?: NodeJS.ReadableStream;
   runStarter?: (input: {
     taskId: string;
     runId: string;
@@ -59,6 +60,7 @@ export async function runEka(argv: string[], opts: CliRunOptions): Promise<CliRu
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
     ...(opts.openBrowser ? { openBrowser: opts.openBrowser } : {}),
     ...(opts.runStarter ? { runStarter: opts.runStarter } : {}),
+    ...(opts.stdin ? { stdin: opts.stdin } : {}),
   });
   return { code, stdout, stderr };
 }

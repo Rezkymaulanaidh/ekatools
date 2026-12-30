@@ -248,6 +248,54 @@ injected into PRD, stack, and task planning prompts and into UI task execution
 are told to ignore it unless relevant. Updating or removing `DESIGN.md` does not
 rewrite existing artifacts or completed work.
 
+## MCP server
+
+`eka mcp` starts a minimal stdio Model Context Protocol server (newline-delimited JSON-RPC 2.0) so external harnesses can inspect ekatools projects and, when allowed, run guarded actions. Stdout carries only MCP protocol messages and diagnostics go to stderr.
+
+```bash
+eka mcp --workspace /path/to/project --project /path/to/project
+eka mcp --workspace /path/to/workspace --project <project-id> --read-only
+```
+
+Inspect tools: `list_projects`, `get_project`, `read_artifact` (`prd`, `stack`, or `tasks`), `get_plan_digest`, `list_tasks`, `get_task`, `get_run`, `get_run_events`. Action tools: `generate_plan` (auto or custom prompt), `run_task`, `rerun_task`, `cancel_run`. `--read-only` omits action tools from `tools/list` and rejects direct action calls; tool validation failures return MCP `isError: true` content while protocol errors use JSON-RPC errors.
+
+Example harness configurations:
+
+```json
+{
+  "mcpServers": {
+    "ekatools": {
+      "command": "eka",
+      "args": ["mcp", "--workspace", "/path/to/workspace", "--project", "/path/to/project"]
+    }
+  }
+}
+```
+
+```bash
+# Claude Code
+claude mcp add ekatools -- eka mcp --workspace /path/to/workspace --project /path/to/project
+```
+
+```toml
+# Codex ~/.codex/config.toml
+[mcp_servers.ekatools]
+command = "eka"
+args = ["mcp", "--workspace", "/path/to/workspace", "--project", "/path/to/project"]
+```
+
+```json
+// OpenCode opencode.json
+{
+  "mcp": {
+    "ekatools": {
+      "type": "local",
+      "command": ["eka", "mcp", "--workspace", "/path/to/workspace", "--project", "/path/to/project"]
+    }
+  }
+}
+```
+
 ## Live AI screen
 
 In an AI chat, choose **Live screen** to share a browser tab explicitly with

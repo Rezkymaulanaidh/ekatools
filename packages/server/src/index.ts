@@ -22,6 +22,7 @@ import { previewWebSocketHandlers } from "./preview/proxy";
 import { createProjectRunStarter } from "./runs/starter";
 
 export * from "./app";
+export * from "./runs/starter";
 export * from "./static";
 
 export interface StartServerOptions {

@@ -220,6 +220,22 @@ eka runs [taskId]
 
 Human output is a table (id, task, agent, status, steps, tokens, finished at). JSON: `{runs: [...]}` with the full run records, including `queueSource` (`manual` or `continuous`) and `cancelReason` (`user`, `continuous_stop`, or `null`).
 
+## eka mcp
+
+Run a stdio Model Context Protocol server so external AI harnesses can inspect projects and, unless read-only, trigger guarded actions.
+
+```text
+eka mcp [--workspace <path>] [--project <id|path>] [--read-only]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--workspace <path>` | Workspace root containing `.ekatools/state.db` (default: current directory) |
+| `--project <id\|path>` | Project ID from the workspace registry or a project directory (default: workspace project, or the only registered project) |
+| `--read-only` | Expose and allow inspect tools only; block action tools |
+
+The server speaks newline-delimited JSON-RPC 2.0 over stdin/stdout. Stdout carries only MCP messages; diagnostics go to stderr. Inspect tools are `list_projects`, `get_project`, `read_artifact`, `get_plan_digest`, `list_tasks`, `get_task`, `get_run`, and `get_run_events`. Action tools are `generate_plan`, `run_task`, `rerun_task`, and `cancel_run`. Tool failures return MCP `isError: true` content; protocol failures use JSON-RPC error responses. `--read-only` omits action tools from `tools/list` and rejects direct calls with `READ_ONLY_MODE`.
+
 ## eka continuous
 
 Inspect and control continuous execution for the current project through the running studio daemon.

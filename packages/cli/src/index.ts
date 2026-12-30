@@ -58,6 +58,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     cwd: io?.cwd ?? process.cwd(),
     homeDir: io?.homeDir ?? homedir(),
     openBrowser: io?.openBrowser ?? defaultOpenBrowser,
+    ...(io?.stdin ? { stdin: io.stdin } : {}),
     ...(io?.llmFactory ? { llmFactory: io.llmFactory } : {}),
     ...(io?.fetchImpl ? { fetchImpl: io.fetchImpl } : {}),
     ...(io?.runStarter ? { runStarter: io.runStarter } : {}),
@@ -93,6 +94,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     { registerGraphCommand },
     { registerInitCommand },
     { registerLogsCommand },
+    { registerMcpCommand },
     { registerOpenCommand },
     { registerPlanCommand },
     { registerPreviewCommand },
@@ -117,6 +119,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     import("./commands/graph"),
     import("./commands/init"),
     import("./commands/logs"),
+    import("./commands/mcp"),
     import("./commands/open"),
     import("./commands/plan"),
     import("./commands/preview"),
@@ -144,6 +147,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerRunsCommand(program, ctx);
   registerStatsCommand(program, ctx);
   registerLogsCommand(program, ctx);
+  registerMcpCommand(program, ctx);
   registerReviewCommand(program, ctx);
   registerAuditCommand(program, ctx);
   registerAdaptersCommand(program, ctx);
