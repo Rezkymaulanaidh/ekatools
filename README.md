@@ -265,41 +265,37 @@ eka mcp --workspace /path/to/workspace --project <project-id> --read-only
 
 Inspect tools: `list_projects`, `get_project`, `read_artifact` (`prd`, `stack`, or `tasks`), `get_plan_digest`, `list_tasks`, `get_task`, `get_run`, `get_run_events`. Action tools: `generate_plan` (auto or custom prompt), `run_task`, `rerun_task`, `cancel_run`. `--read-only` omits action tools from `tools/list` and rejects direct action calls; tool validation failures return MCP `isError: true` content while protocol errors use JSON-RPC errors.
 
-Example harness configurations:
+Register the server with the installer (safe merges, backups on update, and `--dry-run` preview):
+
+```bash
+eka mcp install --harness opencode --scope global --workspace /path/to/workspace
+eka mcp install --harness all --scope project --workspace /path/to/workspace --read-only
+eka mcp install --harness claude --scope project --dry-run
+```
+
+`--harness` accepts `opencode` (default), `claude`, `codex`, `cursor`, or `all`; `--scope` accepts `global` (default) or `project`. The installer resolves the running `eka` runtime (or an explicit `--eka <path>`), writes an absolute workspace, forwards optional `--project`/`--read-only`, preserves unrelated config and comments where supported, and skips writes when the config is already current. When the OpenCode CLI is available it uses `opencode mcp add` so JSONC comments stay intact; otherwise it writes the V2 `mcp.servers` layout below. Use `--json` for machine-readable output (`{installs: [...]}`).
+
+OpenCode (`~/.config/opencode/opencode.json` for global scope):
 
 ```json
 {
-  "mcpServers": {
-    "ekatools": {
-      "command": "eka",
-      "args": ["mcp", "--workspace", "/path/to/workspace", "--project", "/path/to/project"]
+  "mcp": {
+    "servers": {
+      "ekatools": {
+        "type": "local",
+        "command": ["eka", "mcp", "--workspace", "/path/to/workspace", "--project", "/path/to/project"]
+      }
     }
   }
 }
 ```
 
-```bash
-# Claude Code
-claude mcp add ekatools -- eka mcp --workspace /path/to/workspace --project /path/to/project
-```
+Claude Code global `~/.claude.json` (or project `.mcp.json`) uses `mcpServers.ekatools` with `type: "stdio"`, `command`, and `args`. Cursor global `~/.cursor/mcp.json` (or project `.cursor/mcp.json`) uses `mcpServers.ekatools` with `command` and `args`. Codex global `~/.codex/config.toml` (or project `.codex/config.toml`) uses the TOML table:
 
 ```toml
-# Codex ~/.codex/config.toml
 [mcp_servers.ekatools]
 command = "eka"
 args = ["mcp", "--workspace", "/path/to/workspace", "--project", "/path/to/project"]
-```
-
-```json
-// OpenCode opencode.json
-{
-  "mcp": {
-    "ekatools": {
-      "type": "local",
-      "command": ["eka", "mcp", "--workspace", "/path/to/workspace", "--project", "/path/to/project"]
-    }
-  }
-}
 ```
 
 ## Guided custom planning

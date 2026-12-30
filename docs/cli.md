@@ -236,6 +236,30 @@ eka mcp [--workspace <path>] [--project <id|path>] [--read-only]
 
 The server speaks newline-delimited JSON-RPC 2.0 over stdin/stdout. Stdout carries only MCP messages; diagnostics go to stderr. Inspect tools are `list_projects`, `get_project`, `read_artifact`, `get_plan_digest`, `list_tasks`, `get_task`, `get_run`, and `get_run_events`. Action tools are `generate_plan`, `run_task`, `rerun_task`, and `cancel_run`. Tool failures return MCP `isError: true` content; protocol failures use JSON-RPC error responses. `--read-only` omits action tools from `tools/list` and rejects direct calls with `READ_ONLY_MODE`.
 
+### eka mcp install
+
+Write ekatools MCP configuration for external harnesses without clobbering unrelated settings.
+
+```text
+eka mcp install [--harness opencode|claude|codex|cursor|all]
+                [--scope global|project]
+                [--dry-run] [--name ekatools] [--workspace <path>]
+                [--project <id|path>] [--read-only] [--eka <path>]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--harness <name>` | Target harness: `opencode`, `claude`, `codex`, `cursor`, or `all` (default: `opencode`) |
+| `--scope <scope>` | `global` user config (default) or `project` config inside the workspace |
+| `--dry-run` | Print target paths, actions, and snippets without writing files |
+| `--name <name>` | MCP server name (default: `ekatools`) |
+| `--workspace <path>` | Workspace root recorded as an absolute path in the command (default: current directory) |
+| `--project <id\|path>` | Optional project forwarded to the MCP server |
+| `--read-only` | Forward read-only mode to the MCP server |
+| `--eka <path>` | Override the executable path used in the generated command |
+
+Global targets are `~/.config/opencode/opencode.json` (or `XDG_CONFIG_HOME`), `~/.claude.json`, `~/.codex/config.toml`, and `~/.cursor/mcp.json`. Project targets are `./opencode.json`, `./.mcp.json`, `./.codex/config.toml`, and `./.cursor/mcp.json`. Updates create a timestamped `<path>.bak.<timestamp>` backup and use atomic replacement; unchanged configs are not rewritten; dry-run performs no writes. OpenCode uses the installed `opencode mcp add` CLI when available to preserve JSONC; otherwise it merges the V2 `mcp.servers` structure and refuses to overwrite an existing JSONC-only file. `--json` outputs `{installs: [{harness, scope, path, status, command, backupPath?}]}`.
+
 ## eka continuous
 
 Inspect and control continuous execution for the current project through the running studio daemon.
