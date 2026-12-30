@@ -59,28 +59,98 @@ secret redaction, preview proxy isolation, and preview authorization.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/studio-overview.png" alt="ekatools studio overview showing the active Fieldnotes project" width="100%" />
+  <img src="docs/screenshots/studio-workspace.png" alt="ekatools workspace with projects grouped by category and filterable by tags" width="100%" />
 </p>
-<p align="center"><em>Studio overview — active project, plan export, local backups, and runtime status at a glance.</em></p>
+<p align="center"><em>Workspace — projects grouped by category, organized with tags, and one click away from every project's plan, board, and settings.</em></p>
+
+### Organize projects
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/studio-plan.png" alt="Plan view with PRD, stack decision, and task graph" width="100%" /></td>
-    <td width="50%"><img src="docs/screenshots/studio-board.png" alt="Task board with blocked, ready, in-progress, and done columns" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-workspace-filter.png" alt="Workspace filtered by the Backend / API category and api tag" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-new-project.png" alt="New project panel with template, category, tags, and design guide choices" width="100%" /></td>
   </tr>
   <tr>
-    <td align="center"><strong>Plan</strong> — versioned PRD, stack decision, and task graph</td>
-    <td align="center"><strong>Board</strong> — dependency-aware work in flight</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/studio-insights.png" alt="Insights progress view with task completion and status bars" width="100%" /></td>
-    <td width="50%"><img src="docs/screenshots/studio-settings.png" alt="Settings control panel with setup steps and provider configuration" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>Insights</strong> — progress, task graph, and module map</td>
-    <td align="center"><strong>Settings</strong> — providers, policies, budgets, and deploy targets</td>
+    <td align="center"><strong>Filter by category and tag</strong> — search, category counts, and tag filters combine to narrow the workspace</td>
+    <td align="center"><strong>New project</strong> — pick a template, category, tags, and an optional DESIGN.md guide</td>
   </tr>
 </table>
+
+### Plan, board, and runs
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/studio-overview.png" alt="ekatools studio overview showing the active Fieldnotes project" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-plan.png" alt="Plan view with PRD, stack decision, requirements, and task graph" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Overview</strong> — active project organization, plan export, local backups, and runtime status at a glance</td>
+    <td align="center"><strong>Plan</strong> — versioned PRD, stack decision, requirements, and dependency-aware task graph</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/studio-board.png" alt="Task board with blocked, ready, in-progress, failed, done, and other columns" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-board-failed.png" alt="Task board scrolled to the Failed column with a Rerun button on the failed task" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Board</strong> — dependency-aware columns with stale-task hints and live progress</td>
+    <td align="center"><strong>Failed tasks</strong> — a failed card keeps the failed run and offers a one-click <code>Rerun</code></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/studio-run-failed.png" alt="Failed task run log with event timeline and Rerun task action" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-insights.png" alt="Insights task graph view with completion summary and Mermaid dependency graph" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Run log</strong> — failed status, token budget, event timeline, and a linked <code>Rerun task</code> action</td>
+    <td align="center"><strong>Insights · Task graph</strong> — completion summary and the dependency graph for the whole plan</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/studio-insights-modules.png" alt="Insights module map with client and server module nodes and edges" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-insights-progress.png" alt="Insights progress view with task completion and status counts" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Module map</strong> — scanned client and server modules with their relationships</td>
+    <td align="center"><strong>Progress</strong> — task completion and status distribution at a glance</td>
+  </tr>
+</table>
+
+### Settings
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/studio-settings.png" alt="Settings control panel with setup steps and provider configuration" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-settings-models.png" alt="Settings models and agent section beside live screen configuration" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Settings</strong> — setup steps, built-in providers, and every project policy in one place</td>
+    <td align="center"><strong>Models &amp; live screen</strong> — choose planner/executor models and the live browser-tab vision override</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/studio-settings-organization.png" alt="Settings organization section with project category and tag editor" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-settings-design-guide.png" alt="Settings DESIGN.md design system section with preview and template chooser" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Organization</strong> — edit the project category and tags shown throughout the workspace</td>
+    <td align="center"><strong>Design guide</strong> — preview, replace, or apply a DESIGN.md template for future plans and UI work</td>
+  </tr>
+</table>
+
+### Command palette, sidebar, and theme
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/studio-command-palette.png" alt="Command palette open over the project overview with searchable commands and projects" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-sidebar-collapsed.png" alt="Studio overview with the desktop sidebar collapsed into an icon rail" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Command palette</strong> — <code>Ctrl/Cmd+K</code> searches projects, tags, and studio actions</td>
+    <td align="center"><strong>Collapsed sidebar</strong> — a persistent icon rail keeps more room for the active view</td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/studio-dark-overview.png" alt="Studio overview in dark theme" width="100%" />
+</p>
+<p align="center"><em>Dark theme — the same project overview with the dark token palette.</em></p>
 
 ### AI agent chat
 
@@ -90,12 +160,18 @@ from the header; `Esc` exits fullscreen back to the previous panel mode.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/studio-chat-large.png" alt="Enlarged AI agent chat panel with conversation history and tool calls" width="100%" /></td>
-    <td width="50%"><img src="docs/screenshots/studio-chat-fullscreen.png" alt="Fullscreen AI agent chat with wide conversation layout" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-chat-floating.png" alt="Floating AI agent chat panel over the project overview" width="100%" /></td>
+    <td width="50%"><img src="docs/screenshots/studio-chat-large.png" alt="Enlarged AI agent chat panel with conversation history and read-only tool calls" width="100%" /></td>
   </tr>
   <tr>
-    <td align="center"><strong>Enlarged panel</strong> — focused reading without leaving the project</td>
-    <td align="center"><strong>Fullscreen</strong> — full-width conversation for longer sessions</td>
+    <td align="center"><strong>Floating panel</strong> — quick questions without leaving the current view</td>
+    <td align="center"><strong>Enlarged panel</strong> — focused reading with tool-call results inline</td>
+  </tr>
+  <tr>
+    <td colspan="2" width="100%"><img src="docs/screenshots/studio-chat-fullscreen.png" alt="Fullscreen AI agent chat with wide conversation layout" width="100%" /></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><strong>Fullscreen</strong> — full-width conversation for longer sessions, with the seeded project history and read-only inspection tools</td>
   </tr>
 </table>
 
