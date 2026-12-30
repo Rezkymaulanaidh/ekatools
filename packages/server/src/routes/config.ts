@@ -54,11 +54,21 @@ function mergeConfig(current: ProjectConfig, patch: UpdateConfigRequest): unknow
   };
 }
 
-function parseMergedConfig(rootPath: string, patch: UpdateConfigRequest): ProjectConfig {
+function parseMergedConfig(
+  ctx: RouteContext,
+  rootPath: string,
+  patch: UpdateConfigRequest,
+): ProjectConfig {
   const current = readProjectConfig(rootPath);
   const parsed = projectConfigSchema.safeParse(mergeConfig(current, patch));
   if (!parsed.success) {
     throw validationError("Invalid project configuration", formatZodIssues(parsed.error.issues));
+  }
+  const provider = parsed.data.deploy.provider;
+  if (provider !== null && ctx.pluginRegistry.getDeployProvider(provider) === undefined) {
+    throw validationError("Invalid project configuration", [
+      `deploy.provider: unknown deploy provider "${provider}"`,
+    ]);
   }
   return parsed.data;
 }
@@ -79,7 +89,7 @@ export function registerConfigRoutes(
 
   app.put("/api/config", async (c) => {
     const body = await parseJsonBody(c, updateConfigRequestSchema);
-    const config = parseMergedConfig(ctx.projectRoot, body);
+    const config = parseMergedConfig(ctx, ctx.projectRoot, body);
     writeProjectConfig(ctx.projectRoot, config);
     const project = await getProjectByRootPath(ctx.db, ctx.projectRoot);
     if (project) {
@@ -100,7 +110,7 @@ export function registerConfigRoutes(
   app.put("/api/projects/:id/config", async (c) => {
     const project = await requireProjectById(ctx, c.req.param("id"));
     const body = await parseJsonBody(c, updateConfigRequestSchema);
-    const config = parseMergedConfig(project.rootPath, body);
+    const config = parseMergedConfig(ctx, project.rootPath, body);
     writeProjectConfig(project.rootPath, config);
 
     const updated = await updateProject(ctx.db, project.id, {

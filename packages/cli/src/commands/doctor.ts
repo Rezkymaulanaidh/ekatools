@@ -2,9 +2,11 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
-  detectAllAdapters,
+  createBuiltinRegistry,
+  createDefaultRegistry,
   getProviderSpecs,
   listProviderKeyStatus,
+  type PluginRegistry,
   readProjectConfig,
 } from "@ekatools/core";
 import {
@@ -23,6 +25,7 @@ export interface DoctorOptions {
   env?: Record<string, string | undefined>;
   homeDir?: string;
   fetchImpl?: typeof fetch;
+  pluginRegistry?: PluginRegistry;
   adapterDetector?: () => Promise<
     Array<{
       id: string;
@@ -300,13 +303,74 @@ function checkDeployTokens(env: Record<string, string | undefined>): DoctorCheck
   };
 }
 
+function pluginCheck(registry: PluginRegistry): DoctorCheck {
+  const plugins = registry.listPlugins();
+  if (plugins.length === 0) {
+    return {
+      id: "plugins",
+      label: "Plugins",
+      status: "ok",
+      detail: "No user plugins loaded",
+    };
+  }
+  const summaries = plugins.map((plugin) => {
+    const contributions = [
+      ...plugin.adapters.map((id) => `adapter:${id}`),
+      ...plugin.deployProviders.map((id) => `deploy:${id}`),
+    ];
+    const suffix = contributions.length > 0 ? ` (${contributions.join(", ")})` : "";
+    return `${plugin.name}@${plugin.version}${suffix}`;
+  });
+  return {
+    id: "plugins",
+    label: "Plugins",
+    status: "ok",
+    detail: `Loaded ${plugins.length} plugin(s): ${summaries.join("; ")}`,
+  };
+}
+
+function pluginErrorCheck(error: unknown): DoctorCheck {
+  const message = error instanceof EkaError ? error.message : String(error);
+  const remediation =
+    error instanceof EkaError && error.remediation
+      ? error.remediation
+      : "Fix ~/.config/ekatools/plugins.json or EKATOOLS_PLUGIN_PATHS, then rerun `eka doctor`.";
+  return {
+    id: "plugins",
+    label: "Plugins",
+    status: "fail",
+    detail: message,
+    remediation,
+  };
+}
+
 export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   const env = opts.env ?? process.env;
-  const adapters = await (opts.adapterDetector ? opts.adapterDetector() : detectAllAdapters());
+  let registry = opts.pluginRegistry;
+  let pluginsCheck: DoctorCheck;
+  if (registry !== undefined) {
+    pluginsCheck = pluginCheck(registry);
+  } else {
+    try {
+      registry = await createDefaultRegistry({
+        homeDir: opts.homeDir ?? homedir(),
+        env,
+      });
+      pluginsCheck = pluginCheck(registry);
+    } catch (error) {
+      pluginsCheck = pluginErrorCheck(error);
+      registry = createBuiltinRegistry();
+    }
+  }
+  const pathEnv = env.PATH ?? process.env.PATH ?? "";
+  const adapters = await (opts.adapterDetector
+    ? opts.adapterDetector()
+    : registry.detectAllAdapters({ pathEnv }));
   const checks: DoctorCheck[] = [
     checkBun(),
     checkGit(),
     checkProject(opts.projectRoot),
+    pluginsCheck,
     ...checkProviders(opts.projectRoot, env, opts.homeDir),
     await checkOllama(opts.fetchImpl),
     ...checkAgentClis(),

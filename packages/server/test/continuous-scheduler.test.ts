@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  createBuiltinRegistry,
   createDb,
   createRun,
   createTask,
@@ -120,6 +121,7 @@ async function createFixture(opts: FixtureOptions = {}): Promise<Fixture> {
     token: "token",
     csrfToken: "csrf",
     version: "test",
+    pluginRegistry: createBuiltinRegistry(),
     notifyDesktop: async () => undefined,
   };
   return { handle, repoDir, project, config, ctx };

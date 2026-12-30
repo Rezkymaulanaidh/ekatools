@@ -3,8 +3,8 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   createDb,
+  createDefaultRegistry,
   type DockerCli,
-  detectAllAdapters,
   type LlmClientFactory,
   runMigrations,
 } from "@ekatools/core";
@@ -61,6 +61,7 @@ export interface AppOptions {
   previewManager?: PreviewManagerLike;
   previewLookup?: PreviewLookup;
   deployEngine?: DeployEngineLike;
+  pluginRegistry?: RouteContext["pluginRegistry"];
   notifyDesktop?: RouteContext["notifyDesktop"];
   chatRunner?: RouteContext["chatRunner"];
   network?: ServerNetworkInfo;
@@ -79,8 +80,16 @@ export interface AppHandle {
   db: RouteContext["db"];
 }
 
-export function createApp(opts: AppOptions): AppHandle {
+export async function createApp(opts: AppOptions): Promise<AppHandle> {
   const projectRoot = resolve(opts.projectRoot);
+  const env = opts.env ?? process.env;
+  const homeDir = opts.homeDir ?? homedir();
+  const pluginRegistry =
+    opts.pluginRegistry ??
+    (await createDefaultRegistry({
+      homeDir,
+      env,
+    }));
   const ekatoolsDir = join(projectRoot, EKATOOLS_DIR);
   mkdirSync(ekatoolsDir, { recursive: true });
 
@@ -111,12 +120,13 @@ export function createApp(opts: AppOptions): AppHandle {
   const ctx: RouteContext = {
     db,
     projectRoot,
-    env: opts.env ?? process.env,
-    homeDir: opts.homeDir ?? homedir(),
+    env,
+    homeDir,
     now: opts.now ?? Date.now,
     token: opts.token,
     csrfToken: opts.csrfToken,
     version: opts.version ?? APP_VERSION,
+    pluginRegistry,
     network,
     ...(opts.llmFactory ? { llmFactory: opts.llmFactory } : {}),
     ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
@@ -144,7 +154,11 @@ export function createApp(opts: AppOptions): AppHandle {
   app.use("/api/*", csrfMiddleware(opts.csrfToken));
 
   registerProjectRoutes(app, ctx);
-  registerAdapterRoutes(app, ctx, ctx.adapterDetector ?? (() => detectAllAdapters()));
+  registerAdapterRoutes(
+    app,
+    ctx,
+    ctx.adapterDetector ?? (() => ctx.pluginRegistry.detectAllAdapters()),
+  );
   registerPlanRoutes(app, ctx);
   registerPlanningRoutes(app, ctx);
   registerArtifactRoutes(app, ctx);

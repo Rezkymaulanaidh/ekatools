@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  createBuiltinRegistry,
   createDb,
   createRun,
   createTask,
@@ -81,6 +82,7 @@ async function makeFixture(): Promise<{
     token: "token",
     csrfToken: "csrf",
     version: "test",
+    pluginRegistry: createBuiltinRegistry(),
   };
   return { handle, repoDir, project, ctx };
 }

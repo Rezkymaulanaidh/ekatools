@@ -3,6 +3,7 @@ import type {
   DbHandle,
   DesktopNotificationInput,
   LlmClientFactory,
+  PluginRegistry,
   RunChatTurnInput,
   RunChatTurnResult,
 } from "@ekatools/core";
@@ -120,6 +121,7 @@ export interface RouteContext {
   token: string;
   csrfToken: string;
   version: string;
+  pluginRegistry: PluginRegistry;
   network?: ServerNetworkInfo;
   runStarter?: RunStarter;
   createRunRecord?: (input: CreateRunRecordInput) => Promise<RunDto>;

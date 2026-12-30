@@ -1,4 +1,5 @@
 import {
+  createBuiltinRegistry,
   type LlmChatClient,
   type LlmClientFactory,
   type LlmImagePart,
@@ -240,6 +241,7 @@ describe("LiveFrameStore", () => {
         token: TEST_TOKEN,
         csrfToken: TEST_CSRF,
         version: "test",
+        pluginRegistry: createBuiltinRegistry(),
       });
       await registry.ready;
       expect(registry.putLiveFrame("s1", makeFrame()).ok).toBe(true);

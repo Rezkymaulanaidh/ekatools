@@ -1,4 +1,5 @@
 import {
+  createBuiltinRegistry,
   createRun,
   createTask,
   getRunById,
@@ -251,6 +252,7 @@ describe("task rerun endpoint", () => {
       token: TEST_TOKEN,
       csrfToken: TEST_CSRF,
       version: "test",
+      pluginRegistry: createBuiltinRegistry(),
       runStarter: async (input) => {
         started.push({ runId: input.runId, taskId: input.taskId, agent: input.agent ?? "" });
         return await new Promise<never>(() => {});

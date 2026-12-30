@@ -298,6 +298,21 @@ command = "eka"
 args = ["mcp", "--workspace", "/path/to/workspace", "--project", "/path/to/project"]
 ```
 
+## Plugins
+
+Extend agent adapters and deploy providers with user-level JavaScript modules
+configured in `~/.config/ekatools/plugins.json` or `EKATOOLS_PLUGIN_PATHS`.
+Plugins are explicitly user-installed and never auto-loaded from a project
+checkout.
+
+```bash
+eka plugins list
+eka plugins validate ~/.config/ekatools/plugins/my-plugin.mjs
+```
+
+See [docs/plugins.md](docs/plugins.md) for the contract, security warnings, and a
+full example.
+
 ## Guided custom planning
 
 Every project has a dedicated planning chat separate from the standard plan

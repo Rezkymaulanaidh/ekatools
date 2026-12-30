@@ -1,6 +1,8 @@
 import {
   assertSandboxReady,
+  BUILTIN_ADAPTER_IDS,
   createAgentTools,
+  createBuiltinRegistry,
   createClaudeCodeAdapter,
   createCommandRunner,
   createLlmClient,
@@ -11,9 +13,9 @@ import {
   getTaskById,
   type LlmClient,
   type LlmClientFactory,
+  type PluginRegistry,
   type ProcessExecutor,
   readProjectConfig,
-  requireAdapter,
   resolveModelName,
   runAdapter,
   runAgentLoop,
@@ -30,6 +32,7 @@ export interface ProjectRunStarterOptions {
   homeDir: string;
   llmFactory?: LlmClientFactory;
   fetchImpl?: typeof fetch;
+  pluginRegistry?: PluginRegistry;
 }
 
 function makeExecutorLlm(
@@ -59,6 +62,8 @@ function makeExecutorLlm(
  * either the built-in agent loop or a supported external adapter.
  */
 export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
+  const pluginRegistry = opts.pluginRegistry ?? createBuiltinRegistry();
+  const builtinAdapters = new Set<string>(BUILTIN_ADAPTER_IDS);
   return async (
     input: RunStarterInput,
   ): Promise<{
@@ -152,7 +157,7 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
             ? createOpencodeAdapter({ binary: "opencode", processExecutor: executor })
             : createClaudeCodeAdapter({ binary: "claude", processExecutor: executor })
           : await (async () => {
-              const info = await requireAdapter(agent);
+              const info = await pluginRegistry.requireAdapter(agent);
               return agent === "opencode"
                 ? createOpencodeAdapter({ binary: info.binary })
                 : createClaudeCodeAdapter({ binary: info.binary });
@@ -174,14 +179,35 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
           exitCode: adapterResult.exitCode,
         };
       } else {
-        throw new EkaError(
-          "ADAPTER_NOT_IMPLEMENTED",
-          `Agent adapter "${agent}" is not available in this build`,
-          {
-            details: { agent },
-            remediation: "Use `builtin`, `opencode`, or `claude-code` (see `eka adapters`).",
-          },
-        );
+        const adapter = pluginRegistry.getAdapter(agent);
+        if (adapter === undefined || builtinAdapters.has(agent)) {
+          throw new EkaError(
+            "ADAPTER_NOT_IMPLEMENTED",
+            `Agent adapter "${agent}" is not available in this build`,
+            {
+              details: { agent },
+              remediation:
+                "Use `builtin`, `opencode`, or `claude-code` (see `eka adapters`), or install a plugin adapter.",
+            },
+          );
+        }
+        await pluginRegistry.requireAdapter(agent);
+        const adapterResult = await runAdapter({
+          db: opts.db,
+          project,
+          task,
+          runId: input.runId,
+          adapter,
+          worktree,
+          persistEvents: false,
+          signal: input.signal,
+          onEvent: input.emit,
+          ...(executor !== undefined ? { processExecutor: executor } : {}),
+        });
+        result = {
+          status: adapterResult.status,
+          exitCode: adapterResult.exitCode,
+        };
       }
       return result;
     } catch (error) {

@@ -363,6 +363,34 @@ CREATE TABLE planning_sessions (
 );
 `;
 
+const deploymentsCustomProvidersSql = `
+CREATE TABLE deployments_new (
+  id           TEXT PRIMARY KEY,
+  project_id   TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  provider     TEXT NOT NULL,
+  environment  TEXT NOT NULL DEFAULT 'production',
+  branch       TEXT NOT NULL,
+  commit_sha   TEXT NOT NULL,
+  url          TEXT,
+  provider_id  TEXT,
+  status       TEXT NOT NULL CHECK (status IN ('queued','building','ready','failed','cancelled')),
+  log_path     TEXT,
+  rollback_of  TEXT,
+  created_at   TEXT NOT NULL,
+  finished_at  TEXT
+);
+INSERT INTO deployments_new (
+  id, project_id, provider, environment, branch, commit_sha, url, provider_id,
+  status, log_path, rollback_of, created_at, finished_at
+)
+SELECT
+  id, project_id, provider, environment, branch, commit_sha, url, provider_id,
+  status, log_path, rollback_of, created_at, finished_at
+FROM deployments;
+DROP TABLE deployments;
+ALTER TABLE deployments_new RENAME TO deployments;
+`;
+
 export const migrations: Migration[] = [
   { version: 1, name: "init", sql: initSql },
   { version: 2, name: "workspace_audit", sql: workspaceAuditSql },
@@ -375,6 +403,7 @@ export const migrations: Migration[] = [
   { version: 9, name: "local_analytics", sql: analyticsSql },
   { version: 10, name: "expanded_chat_tools", sql: expandedChatToolsSql },
   { version: 11, name: "planning_sessions", sql: planningSessionsSql },
+  { version: 12, name: "deployments_custom_providers", sql: deploymentsCustomProvidersSql },
 ];
 
 function readSchemaVersion(raw: SqliteDatabase): number {

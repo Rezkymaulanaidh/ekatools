@@ -4,12 +4,14 @@ import { homedir, networkInterfaces as osNetworkInterfaces } from "node:os";
 import { join, resolve } from "node:path";
 import {
   createDb,
+  createDefaultRegistry,
   DeployEngine,
   deleteEnvVar as deleteEnvVarRecord,
   type EnvVarRecord,
   getProjectById,
   type LlmClientFactory,
   listEnvVars as listEnvVarsRecords,
+  type PluginRegistry,
   PreviewManager,
   runMigrations,
   runRetention,
@@ -50,6 +52,7 @@ export interface StartServerOptions {
   csrfToken?: string;
   projectId?: string;
   chatRunner?: AppOptions["chatRunner"];
+  pluginRegistry?: PluginRegistry;
 }
 
 export interface ServerHandle {
@@ -113,6 +116,14 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
   };
 
   const projectRoot = resolve(opts.projectRoot);
+  const env = opts.env ?? process.env;
+  const homeDir = opts.homeDir ?? homedir();
+  const pluginRegistry =
+    opts.pluginRegistry ??
+    (await createDefaultRegistry({
+      homeDir,
+      env,
+    }));
   const ekatoolsDir = join(projectRoot, EKATOOLS_DIR);
   mkdirSync(ekatoolsDir, { recursive: true });
 
@@ -140,7 +151,8 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
   const deployEngine = new DeployEngine({
     db: previewDb,
     projectRoot,
-    ...(opts.homeDir !== undefined ? { homeDir: opts.homeDir } : {}),
+    homeDir,
+    pluginRegistry,
     ...(opts.fetchImpl !== undefined ? { fetchImpl: opts.fetchImpl } : {}),
   });
   const toDeployDto = (record: DeployRecordShape) => ({
@@ -168,13 +180,12 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     updatedAt: record.updatedAt,
   });
 
-  const env = opts.env ?? process.env;
-  const homeDir = opts.homeDir ?? homedir();
   const runStarter = createProjectRunStarter({
     db: previewDb.db,
     projectRoot,
     env,
     homeDir,
+    pluginRegistry,
     ...(opts.llmFactory !== undefined ? { llmFactory: opts.llmFactory } : {}),
     ...(opts.fetchImpl !== undefined ? { fetchImpl: opts.fetchImpl } : {}),
   });
@@ -192,7 +203,7 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     startedAt: session.startedAt,
     lastActivityAt: session.startedAt,
   });
-  const appHandle = createApp({
+  const appHandle = await createApp({
     projectRoot,
     token,
     csrfToken,
@@ -200,6 +211,7 @@ export async function startServer(opts: StartServerOptions): Promise<ServerHandl
     homeDir,
     db: previewDb.db,
     runStarter,
+    pluginRegistry,
     network,
     ...(opts.chatRunner ? { chatRunner: opts.chatRunner } : {}),
     ...(opts.webDistPath ? { webDistPath: opts.webDistPath } : {}),

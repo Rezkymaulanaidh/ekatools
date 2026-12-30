@@ -199,7 +199,7 @@ export class PluginRegistry {
     return this.providers.get(id);
   }
 
-  private requireDeployProvider(id: DeployProviderId): DeployProviderSpec {
+  requireDeployProvider(id: DeployProviderId): DeployProviderSpec {
     const spec = this.providers.get(id);
     if (spec === undefined) {
       throw new EkaError("VALIDATION_ERROR", `Unknown deploy provider: ${id}`, {

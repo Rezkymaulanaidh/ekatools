@@ -174,10 +174,9 @@ export function registerDeploymentRoutes(app: Hono, ctx: RouteContext): void {
     const project = await requireProjectById(ctx, c.req.param("id"));
     const provider = deployProviderSchema.safeParse(c.req.query("provider"));
     if (!provider.success) {
-      throw validationError("Invalid provider", [
-        "provider: expected one of vercel, netlify, cloudflare",
-      ]);
+      throw validationError("Invalid provider", ["provider: expected a lowercase provider slug"]);
     }
+    ctx.pluginRegistry.requireDeployProvider(provider.data);
     const preflight = await runDeployOperation(() =>
       engine.preflight({
         projectId: project.id,
@@ -191,6 +190,7 @@ export function registerDeploymentRoutes(app: Hono, ctx: RouteContext): void {
   app.post("/api/projects/:id/deployments", async (c) => {
     const project = await requireProjectById(ctx, c.req.param("id"));
     const body = await parseJsonBody(c, startDeploymentRequestSchema);
+    ctx.pluginRegistry.requireDeployProvider(body.provider);
     if (body.confirm !== true) {
       throw new EkaError("CONFIRMATION_REQUIRED", "Deploy requires explicit confirmation", {
         details: { provider: body.provider },

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  createBuiltinRegistry,
   type InitProjectResult,
   initProject,
   type LlmClientFactory,
@@ -57,6 +58,7 @@ export interface TestAppOptions {
   deployEngine?: AppOptions["deployEngine"];
   notifyDesktop?: AppOptions["notifyDesktop"];
   chatRunner?: AppOptions["chatRunner"];
+  pluginRegistry?: AppOptions["pluginRegistry"];
   network?: AppOptions["network"];
   now?: AppOptions["now"];
 }
@@ -83,7 +85,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
           outputLanguage: opts.outputLanguage ?? "en",
         });
 
-  const handle = createApp({
+  const handle = await createApp({
     projectRoot: dir,
     token: TEST_TOKEN,
     csrfToken: TEST_CSRF,
@@ -104,6 +106,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     ...(opts.deployEngine ? { deployEngine: opts.deployEngine } : {}),
     ...(opts.notifyDesktop ? { notifyDesktop: opts.notifyDesktop } : {}),
     ...(opts.chatRunner ? { chatRunner: opts.chatRunner } : {}),
+    pluginRegistry: opts.pluginRegistry ?? createBuiltinRegistry(),
     ...(opts.network ? { network: opts.network } : {}),
     ...(opts.now ? { now: opts.now } : {}),
   });

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { createDefaultRegistry, type DeployProviderSpec } from "@ekatools/core";
 import type { DeployProvider, StartDeploymentRequest } from "@ekatools/shared";
 import { EkaError } from "@ekatools/shared";
 import type { Command } from "commander";
@@ -10,7 +11,6 @@ import type { ApiClient, DeploymentDtoLike, DeployPreflightDtoLike } from "../li
 import { SseParser } from "../lib/sse";
 import { requireApiClient } from "./build";
 
-const DEPLOY_PROVIDERS = ["vercel", "netlify", "cloudflare"] as const;
 const DEPLOY_ENVIRONMENTS = ["production", "preview", "development"] as const;
 const EKATOOLS_DIR = ".ekatools";
 const PROJECT_JSON = "project.json";
@@ -34,15 +34,29 @@ export interface DeployLogOptions {
   follow?: boolean;
 }
 
-function requireProvider(raw: string | undefined): DeployProvider {
+async function requireProvider(
+  ctx: CliContext,
+  raw: string | undefined,
+): Promise<{ id: DeployProvider; spec: DeployProviderSpec }> {
   const provider = raw?.trim() ?? "";
-  if (!(DEPLOY_PROVIDERS as readonly string[]).includes(provider)) {
-    throw new EkaError("VALIDATION_ERROR", `Unknown provider "${provider ?? ""}"`, {
-      details: { supportedProviders: DEPLOY_PROVIDERS },
-      remediation: `Use one of: ${DEPLOY_PROVIDERS.join(", ")}.`,
-    });
+  const registry = await createDefaultRegistry({
+    homeDir: ctx.io.homeDir,
+    env: ctx.io.env,
+  });
+  let spec: DeployProviderSpec;
+  try {
+    spec = registry.requireDeployProvider(provider);
+  } catch (error) {
+    if (error instanceof EkaError && error.code === "VALIDATION_ERROR") {
+      const supported = registry.listDeployProviders().map((item) => item.id);
+      throw new EkaError("VALIDATION_ERROR", `Unknown provider "${provider}"`, {
+        details: { supportedProviders: supported },
+        remediation: `Use one of: ${supported.join(", ")}.`,
+      });
+    }
+    throw error;
   }
-  return provider as DeployProvider;
+  return { id: spec.id, spec };
 }
 
 function requireEnvironment(raw: string | undefined): "production" | "preview" | "development" {
@@ -92,19 +106,14 @@ function requireProjectId(ctx: CliContext, explicit: string | undefined): string
   return readProjectMeta(ctx, explicit).id;
 }
 
-function providerLabel(provider: string): string {
-  if (provider === "vercel") return "Vercel";
-  if (provider === "netlify") return "Netlify";
-  return "Cloudflare Pages";
-}
-
 function formatPreflightLine(
   projectName: string,
   preflight: DeployPreflightDtoLike,
   environment: string,
+  providerLabel: string,
 ): string[] {
   const lines = [
-    `Deploy ${projectName} to ${providerLabel(preflight.provider)}?`,
+    `Deploy ${projectName} to ${providerLabel}?`,
     `  Branch   ${preflight.branch}`,
     `  Commit   ${preflight.commitSha}`,
     `  Env      ${environment}`,
@@ -231,28 +240,31 @@ function finalLine(ctx: CliContext, deployment: DeploymentDtoLike): void {
 export function registerDeployCommand(program: Command, ctx: CliContext): void {
   const deploy = program
     .command("deploy")
-    .description("Deploy a project to Vercel, Netlify or Cloudflare Pages");
+    .description("Deploy a project to a built-in or plugin deploy provider");
 
   deploy
     .description("Deploy the current project after preflight and confirmation")
-    .option("--provider <provider>", "deploy provider: vercel, netlify or cloudflare")
+    .option("--provider <provider>", "deploy provider id (for example vercel, netlify, cloudflare)")
     .option("--env <environment>", "deploy environment (default production)")
     .option("--yes", "skip the interactive confirmation (CI); the target is still printed", false)
     .option("--build-command <command>", "override the build command (space-separated)")
     .option("--out-dir <dir>", "override the build output directory")
     .option("--project <id>", "project id (default from .ekatools/project.json)")
     .action(async (opts: DeployOptions) => {
-      const provider = requireProvider(opts.provider);
+      const { id: provider, spec: providerSpec } = await requireProvider(ctx, opts.provider);
       const environment = requireEnvironment(opts.env);
       const project = readProjectMeta(ctx, opts.project);
       const client = requireApiClient(ctx);
       const preflight = await client.deployPreflight(project.id, provider);
       if (!ctx.json) {
-        writeHuman(ctx, formatPreflightLine(project.name, preflight, environment).join("\n"));
+        writeHuman(
+          ctx,
+          formatPreflightLine(project.name, preflight, environment, providerSpec.label).join("\n"),
+        );
       }
       let confirmed = opts.yes === true;
       if (!confirmed) {
-        confirmed = await confirmAction(`Deploy ${project.name} to ${provider}?`);
+        confirmed = await confirmAction(`Deploy ${project.name} to ${providerSpec.label}?`);
         if (!confirmed) {
           throw new EkaError("DEPLOY_CANCELLED", "Deployment cancelled", { exitCode: 3 });
         }

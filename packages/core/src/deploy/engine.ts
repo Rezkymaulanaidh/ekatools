@@ -5,16 +5,10 @@ import { EkaError, newId } from "@ekatools/shared";
 import { readEnvFile } from "../config/env-file";
 import type { DbHandle } from "../db/client";
 import { recordAuditEvent } from "../db/repositories/audit";
+import { createBuiltinRegistry, type PluginRegistry } from "../plugins/registry";
 import { getGitStatus, runGit } from "../workspace/git";
 import { getEnvValues } from "./env-store";
-import {
-  type DeployProviderId,
-  detectProviderCli,
-  findOnPath,
-  parseDeployProviderId,
-  parseDeployUrl,
-  requireBuiltinDeployProviderSpec,
-} from "./providers";
+import { type DeployProviderId, type DeployProviderSpec, findOnPath } from "./providers";
 import { createStreamRedactor, redactDeployLog } from "./secrets";
 
 export type { DeployProviderId };
@@ -78,6 +72,7 @@ export interface DeployEngineOptions {
   buildTimeoutMs?: number;
   spawnImpl?: typeof Bun.spawn;
   pathEnv?: string;
+  pluginRegistry?: PluginRegistry;
 }
 const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
 const DEFAULT_BUILD_TIMEOUT_MS = 15 * 60 * 1000;
@@ -88,14 +83,13 @@ function maskToken(token: string): string {
 }
 /** Read a token from the process env, `.ekatools/.env.local`, or the user env. */
 function resolveToken(
-  provider: DeployProviderId,
+  spec: DeployProviderSpec,
   opts: {
     env: Record<string, string | undefined>;
     projectRoot: string;
     homeDir: string;
   },
 ): string | null {
-  const spec = requireBuiltinDeployProviderSpec(provider);
   const envValue = opts.env[spec.tokenEnvKey];
   if (envValue !== undefined && envValue.length > 0) return envValue;
   const projectValue = readEnvFile(join(opts.projectRoot, ".ekatools", ".env.local"))[
@@ -149,6 +143,7 @@ export class DeployEngine {
   private readonly buildTimeoutMs: number;
   private readonly spawnImpl: typeof Bun.spawn;
   private readonly pathEnv: string;
+  private readonly pluginRegistry: PluginRegistry;
   private readonly active = new Map<string, { pid: number }>();
   private readonly locks = new Map<string, string>();
   constructor(options: DeployEngineOptions) {
@@ -161,20 +156,21 @@ export class DeployEngine {
     this.buildTimeoutMs = options.buildTimeoutMs ?? DEFAULT_BUILD_TIMEOUT_MS;
     this.spawnImpl = options.spawnImpl ?? Bun.spawn;
     this.pathEnv = options.pathEnv ?? process.env.PATH ?? "";
+    this.pluginRegistry = options.pluginRegistry ?? createBuiltinRegistry();
   }
   async preflight(input: PreflightInput): Promise<PreflightResult> {
     const projectRoot = input.projectRoot ?? this.projectRoot;
-    const spec = requireBuiltinDeployProviderSpec(input.provider);
+    const spec = this.pluginRegistry.requireDeployProvider(input.provider);
     const warnings: string[] = [];
     const env: Record<string, string | undefined> = { ...process.env };
     const projectEnv = readEnvFile(join(projectRoot, ".ekatools", ".env.local"));
     for (const [key, value] of Object.entries(projectEnv)) env[key] = value;
-    const token = resolveToken(input.provider, {
+    const token = resolveToken(spec, {
       env,
       projectRoot,
       homeDir: this.homeDir,
     });
-    const cli = await detectProviderCli(input.provider, {
+    const cli = await this.pluginRegistry.detectDeployProviderCli(input.provider, {
       pathEnv: this.pathEnv,
       spawnImpl: this.spawnImpl,
     });
@@ -232,7 +228,7 @@ export class DeployEngine {
       );
     }
     const projectRoot = input.projectRoot ?? this.projectRoot;
-    const spec = requireBuiltinDeployProviderSpec(input.provider);
+    const spec = this.pluginRegistry.requireDeployProvider(input.provider);
     const lockKey = `${input.projectId}:${input.provider}:${input.environment}`;
     if (this.locks.has(lockKey)) {
       throw new EkaError(
@@ -249,7 +245,7 @@ export class DeployEngine {
     for (const [key, value] of Object.entries(projectEnv)) env[key] = value;
     // §21.7: tokens are injected into the deploy child env only. They are
     // never passed to agent child processes, never logged, never persisted.
-    const token = resolveToken(input.provider, {
+    const token = resolveToken(spec, {
       env,
       projectRoot,
       homeDir: this.homeDir,
@@ -385,8 +381,8 @@ export class DeployEngine {
     }
     flushLog();
     const logText = existsSync(logPath) ? readFileSync(logPath, "utf8") : "";
-    const url = parseDeployUrl(logText, input.provider);
-    const providerId = parseDeployProviderId(logText, input.provider);
+    const url = this.pluginRegistry.parseDeployUrl(logText, input.provider);
+    const providerId = this.pluginRegistry.parseDeployProviderId(logText, input.provider);
     await this.db.db
       .updateTable("deployments")
       .set({ url, providerId })
@@ -458,7 +454,7 @@ export class DeployEngine {
         },
       );
     }
-    const spec = requireBuiltinDeployProviderSpec(previous.provider);
+    const spec = this.pluginRegistry.requireDeployProvider(previous.provider);
     const lockKey = `${input.projectId}:${previous.provider}:${previous.environment}`;
     if (this.locks.has(lockKey)) {
       throw new EkaError(
@@ -484,7 +480,7 @@ export class DeployEngine {
         ...projectEnv,
         ...storedEnv,
       };
-      const token = resolveToken(previous.provider, {
+      const token = resolveToken(spec, {
         env,
         projectRoot,
         homeDir: this.homeDir,
