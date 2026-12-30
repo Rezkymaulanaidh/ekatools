@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prdSchema, stackSchema, tasksArtifactSchema } from "./artifacts";
+import { prdContentSchema, stackSchema, tasksArtifactSchema } from "./artifacts";
 import { requirementIdSchema, taskIdSchema, taskStatusSchema } from "./common";
 
 const nonEmptyString = z.string().trim().min(1);
@@ -13,7 +13,7 @@ export const planExportBundleSchema = z.strictObject({
     outputLanguage: z.enum(["en", "id"]),
   }),
   artifacts: z.strictObject({
-    prd: prdSchema,
+    prd: prdContentSchema,
     stack: stackSchema,
     tasks: tasksArtifactSchema,
   }),

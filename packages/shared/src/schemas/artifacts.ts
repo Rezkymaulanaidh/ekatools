@@ -59,6 +59,15 @@ export const prdSchema = z
     );
   });
 
+export const MAX_PRD_MARKDOWN_CHARS = 5_000_000;
+
+export const prdDocumentSchema = z
+  .string()
+  .max(MAX_PRD_MARKDOWN_CHARS, `PRD Markdown must be at most ${MAX_PRD_MARKDOWN_CHARS} characters`)
+  .refine((value) => value.trim().length > 0, "PRD Markdown must not be empty");
+
+export const prdContentSchema = z.union([prdSchema, prdDocumentSchema]);
+
 export const stackSchema = z.strictObject({
   version: z.number().int().min(1),
   primary: z.strictObject({
@@ -126,13 +135,14 @@ export const tasksArtifactSchema = z
 export const artifactKindSchema = z.enum(["prd", "stack", "tasks", "notes"]);
 
 export const artifactContentSchemas = {
-  prd: prdSchema,
+  prd: prdContentSchema,
   stack: stackSchema,
   tasks: tasksArtifactSchema,
 } as const;
 
 export type ArtifactKind = z.infer<typeof artifactKindSchema>;
 export type PrdArtifact = z.infer<typeof prdSchema>;
+export type PrdContent = z.infer<typeof prdContentSchema>;
 export type StackArtifact = z.infer<typeof stackSchema>;
 export type TaskArtifact = z.infer<typeof taskSchema>;
 export type TasksArtifact = z.infer<typeof tasksArtifactSchema>;
