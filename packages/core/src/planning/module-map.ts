@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import type { TaskDto, TaskStatus } from "@ekatools/shared";
 
 export interface ModuleMapNode {
@@ -97,15 +97,29 @@ function packageNameFromSpecifier(specifier: string): string {
   return parts[0] ?? withoutQuery;
 }
 
-function resolveRelative(fromFile: string, specifier: string): string | null {
+function isWithinRoot(root: string, candidate: string): boolean {
+  return candidate === root || candidate.startsWith(`${root}${sep}`);
+}
+
+function canonicalPath(path: string): string | null {
+  try {
+    return realpathSync(path);
+  } catch {
+    return null;
+  }
+}
+
+function resolveRelative(fromFile: string, specifier: string, root: string): string | null {
   if (!specifier.startsWith("./") && !specifier.startsWith("../")) return null;
   const base = resolve(fromFile, "..", specifier);
   for (const candidate of RESOLVE_CANDIDATES) {
     const resolved = `${base}${candidate}`;
     try {
-      if (statSync(resolved).isFile()) return resolved;
+      if (!statSync(resolved).isFile()) continue;
+      const real = realpathSync(resolved);
+      if (isWithinRoot(root, real)) return real;
     } catch {
-      // Candidate does not exist; try the next one.
+      // Candidate does not exist or cannot be resolved; try the next one.
     }
   }
   return null;
@@ -127,17 +141,19 @@ function walkSources(root: string, maxFiles: number): { paths: string[]; truncat
       if (truncated) return;
       if (isLockfile(entry)) continue;
       const full = join(dir, entry);
-      let stats: import("node:fs").Stats;
+      let linkStats: import("node:fs").Stats;
       try {
-        stats = statSync(full);
+        linkStats = lstatSync(full);
       } catch {
         continue;
       }
-      if (stats.isDirectory()) {
+      // Never follow symlinks: they can escape the project root or create cycles.
+      if (linkStats.isSymbolicLink()) continue;
+      if (linkStats.isDirectory()) {
         if (!isIgnoredDirectory(entry)) visit(full);
         continue;
       }
-      if (!stats.isFile() || !hasSourceExtension(entry)) continue;
+      if (!linkStats.isFile() || !hasSourceExtension(entry)) continue;
       if (paths.length >= maxFiles) {
         truncated = true;
         return;
@@ -155,7 +171,8 @@ export async function scanModuleMap(
   opts: { maxFiles?: number } = {},
 ): Promise<ModuleMap> {
   const maxFiles = opts.maxFiles ?? DEFAULT_MAX_FILES;
-  const root = resolve(rootPath);
+  const requestedRoot = resolve(rootPath);
+  const root = canonicalPath(requestedRoot) ?? requestedRoot;
   const { paths, truncated } = walkSources(root, maxFiles);
 
   const sortedPaths = paths.map((path) => relative(root, path).split("\\").join("/")).sort();
@@ -166,9 +183,13 @@ export async function scanModuleMap(
   }));
   const edges: ModuleMapEdge[] = [];
   const packageIds = new Set<string>();
+  const absoluteByRelative = new Map(
+    paths.map((path) => [relative(root, path).split("\\").join("/"), path]),
+  );
 
-  for (const absolutePath of paths) {
-    const from = relative(root, absolutePath).split("\\").join("/");
+  for (const from of sortedPaths) {
+    const absolutePath = absoluteByRelative.get(from);
+    if (absolutePath === undefined) continue;
     let source: string;
     try {
       source = readFileSync(absolutePath, "utf8");
@@ -176,7 +197,7 @@ export async function scanModuleMap(
       continue;
     }
     for (const specifier of importSpecifiers(source)) {
-      const resolved = resolveRelative(absolutePath, specifier);
+      const resolved = resolveRelative(absolutePath, specifier, root);
       if (resolved !== null) {
         const to = relative(root, resolved).split("\\").join("/");
         if (to !== from) edges.push({ from, to, kind: "import" });

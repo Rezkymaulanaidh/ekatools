@@ -108,6 +108,32 @@ describe("graph route", () => {
     }
   });
 
+  it("reports truncation when more than 400 source files exist", async () => {
+    const dir = tempDir("eka-graph-truncated-");
+    mkdirSync(join(dir, "src"), { recursive: true });
+    for (let index = 0; index < 401; index += 1) {
+      writeFileSync(
+        join(dir, "src", `f${String(index).padStart(3, "0")}.ts`),
+        `export const value = ${index};\n`,
+      );
+    }
+    const seeded = await seedPlan({ projectRoot: dir });
+    const testApp = await createTestApp({ projectRoot: dir, homeDir: seeded.homeDir, init: false });
+    try {
+      const response = await jsonRequest(
+        testApp.app,
+        `/api/projects/${seeded.projectId}/graph?kind=module`,
+      );
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as GraphBody;
+      expect(body.module?.truncated).toBe(true);
+      expect(body.module?.nodeCount).toBe(400);
+      expect(body.task).toBeUndefined();
+    } finally {
+      testApp.close();
+    }
+  });
+
   it("rejects an invalid kind with VALIDATION_ERROR", async () => {
     const { testApp, projectId } = await plannedWithSources();
     try {

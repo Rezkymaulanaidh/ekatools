@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -113,6 +113,31 @@ describe("scanModuleMap", () => {
     const first = await scanModuleMap(root);
     const second = await scanModuleMap(root);
     expect(first).toEqual(second);
+
+    const other = tempRoot();
+    mkdirSync(join(other, "src"));
+    writeFileSync(join(other, "src", "a.ts"), `export const a = 1;\n`);
+    writeFileSync(join(other, "src", "b.ts"), `import "./a";\nexport const b = 1;\n`);
+    const reversed = await scanModuleMap(other);
+    expect(reversed.nodes.map((node) => node.path)).toEqual(first.nodes.map((node) => node.path));
+    expect(reversed.edges).toEqual(first.edges);
+  });
+
+  it("ignores symlinks that escape the project root and out-of-root relative imports", async () => {
+    const root = tempRoot();
+    const outside = tempRoot();
+    mkdirSync(join(root, "src"));
+    writeFileSync(join(outside, "secret.ts"), `export const secret = 1;\n`);
+    writeFileSync(join(root, "src", "main.ts"), `import "../../secret";\nexport const main = 1;\n`);
+    symlinkSync(join(outside, "secret.ts"), join(root, "src", "escape.ts"));
+    symlinkSync(outside, join(root, "linked"));
+
+    const map = await scanModuleMap(root);
+    expect(map.nodes.map((node) => node.path)).toEqual(["src/main.ts"]);
+    expect(map.nodes.some((node) => node.path.includes("escape"))).toBe(false);
+    expect(map.edges.some((edge) => edge.to.includes("secret") || edge.to.startsWith("pkg:"))).toBe(
+      false,
+    );
   });
 });
 
