@@ -2,7 +2,7 @@ import {
   type ArtifactDto,
   type PlanExportBundle,
   planExportBundleSchema,
-  prdSchema,
+  prdContentSchema,
   stackSchema,
   type TaskDto,
   tasksArtifactSchema,
@@ -20,7 +20,7 @@ export interface BuildPlanExportBundleInput {
 }
 
 export function buildPlanExportBundle(input: BuildPlanExportBundleInput): PlanExportBundle {
-  const prd = prdSchema.parse(input.prd.content);
+  const prd = prdContentSchema.parse(input.prd.content);
   const stack = stackSchema.parse(input.stack.content);
   const tasks = tasksArtifactSchema.parse(input.tasks.content);
 

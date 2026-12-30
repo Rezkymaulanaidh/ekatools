@@ -1,7 +1,7 @@
-import type { DetectionReport, PrdArtifact } from "@ekatools/shared";
+import { type DetectionReport, type PrdContent, renderPrdAsMarkdown } from "@ekatools/shared";
 
 export interface StackPromptVars {
-  prd: PrdArtifact;
+  prd: PrdContent;
   detectedStack: DetectionReport;
   outputLanguage: "en" | "id";
   designGuide?: string;
@@ -15,7 +15,7 @@ function languageLabel(language: "en" | "id"): string {
 
 export function stackUserPrompt(vars: StackPromptVars): string {
   return `Recommend a technical stack for this PRD:
-${JSON.stringify(vars.prd, null, 2)}
+${renderPrdAsMarkdown(vars.prd)}
 
 Detected project stack:
 ${JSON.stringify(vars.detectedStack)}

@@ -172,8 +172,10 @@ export async function saveArtifactVersion(
         .execute();
     }
 
-    const baseContent = isRecord(input.content) ? { ...input.content } : {};
-    const storedContent = { ...baseContent, version: nextVersion };
+    const storedContent =
+      typeof input.content === "string"
+        ? input.content
+        : { ...(isRecord(input.content) ? input.content : {}), version: nextVersion };
 
     await trx
       .insertInto("artifactVersions")

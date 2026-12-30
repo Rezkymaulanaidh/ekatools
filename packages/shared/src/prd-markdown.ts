@@ -1,4 +1,4 @@
-import { prdSchema, type PrdArtifact } from "./schemas/artifacts";
+import { type PrdArtifact, prdSchema } from "./schemas/artifacts";
 
 export interface PrdDigest {
   title: string;
@@ -185,7 +185,9 @@ export function extractPrdDigest(content: unknown): PrdDigest {
   const markdown = renderPrdAsMarkdown(content);
   const lines = markdown.split(/\r?\n/);
   const titleLine = lines.find((line) => headingLevel(line) === 1);
-  const title = titleLine ? (headingText(titleLine) ?? "Product Requirements Document") : "Product Requirements Document";
+  const title = titleLine
+    ? (headingText(titleLine) ?? "Product Requirements Document")
+    : "Product Requirements Document";
   const outline: string[] = [];
   for (const line of lines) {
     if (headingLevel(line) !== 2) continue;

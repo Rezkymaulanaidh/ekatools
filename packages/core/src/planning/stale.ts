@@ -1,4 +1,4 @@
-import type { PrdArtifact, TaskDto } from "@ekatools/shared";
+import { extractPrdRequirements, type TaskDto } from "@ekatools/shared";
 
 export interface RequirementDiff {
   added: string[];
@@ -6,34 +6,25 @@ export interface RequirementDiff {
   changed: string[];
 }
 
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
-  return `{${keys
-    .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
-    .join(",")}}`;
+function requirementMap(content: unknown): Map<string, string> {
+  return new Map(
+    extractPrdRequirements(content).map((requirement) => [requirement.id, requirement.text]),
+  );
 }
 
-export function diffRequirementIds(
-  oldPrd: PrdArtifact | null,
-  newPrd: PrdArtifact,
-): RequirementDiff {
-  const oldById = new Map(
-    (oldPrd?.requirements ?? []).map((requirement) => [requirement.id, requirement]),
-  );
-  const newById = new Map(newPrd.requirements.map((requirement) => [requirement.id, requirement]));
+export function diffRequirementIds(oldPrd: unknown | null, newPrd: unknown): RequirementDiff {
+  const oldById = requirementMap(oldPrd);
+  const newById = requirementMap(newPrd);
 
   const added: string[] = [];
   const removed: string[] = [];
   const changed: string[] = [];
 
-  for (const [id, requirement] of newById) {
-    const oldRequirement = oldById.get(id);
-    if (!oldRequirement) {
+  for (const [id, text] of newById) {
+    const oldText = oldById.get(id);
+    if (oldText === undefined) {
       added.push(id);
-    } else if (stableStringify(oldRequirement) !== stableStringify(requirement)) {
+    } else if (oldText !== text) {
       changed.push(id);
     }
   }

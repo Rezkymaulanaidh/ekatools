@@ -1,4 +1,9 @@
-import type { PrdArtifact, StackArtifact, TasksArtifact } from "@ekatools/shared";
+import {
+  prdSchema,
+  renderPrdAsMarkdown,
+  type StackArtifact,
+  type TasksArtifact,
+} from "@ekatools/shared";
 import { taskGraphMermaid } from "../planning/graph";
 import { upsertManagedBlock } from "./managed-block";
 
@@ -7,7 +12,11 @@ function bulletList(items: string[], emptyText = "None."): string {
   return items.map((item) => `- ${item}`).join("\n");
 }
 
-export function renderPrdMarkdown(prd: PrdArtifact): string {
+export function renderPrdMarkdown(content: unknown): string {
+  if (typeof content === "string") return content;
+  const parsed = prdSchema.safeParse(content);
+  if (!parsed.success) return renderPrdAsMarkdown(content);
+  const prd = parsed.data;
   const lines: string[] = ["# Product Requirements Document", "", `Version: ${prd.version}`, ""];
   lines.push("## Problem", "", prd.problem, "");
 

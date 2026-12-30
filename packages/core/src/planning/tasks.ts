@@ -1,10 +1,11 @@
-import type {
-  ArtifactDto,
-  DetectionReport,
-  PrdArtifact,
-  StackArtifact,
-  TaskDto,
-  TasksArtifact,
+import {
+  type ArtifactDto,
+  type DetectionReport,
+  extractPrdRequirementIds,
+  type PrdContent,
+  type StackArtifact,
+  type TaskDto,
+  type TasksArtifact,
 } from "@ekatools/shared";
 import { saveArtifactVersion } from "../db/repositories/artifacts";
 import { replaceTasksForProject } from "../db/repositories/tasks";
@@ -22,7 +23,7 @@ import {
 } from "./prd";
 
 export interface GenerateTasksVars {
-  prd: PrdArtifact;
+  prd: PrdContent;
   stack: StackArtifact;
   repoSummary?: string;
   detectedStack: DetectionReport;
@@ -36,7 +37,7 @@ export async function generateTasks(
 ): Promise<{ artifact: ArtifactDto; tasks: TaskDto[]; result: PromptRunSummary }> {
   deps.onProgress?.("tasks");
   const projectId = await requirePlanProjectId(deps);
-  const requirementIds = vars.prd.requirements.map((requirement) => requirement.id);
+  const requirementIds = extractPrdRequirementIds(vars.prd);
   try {
     const run = await runPrompt<TasksArtifact, GenerateTasksVars>(tasksPrompt, vars, {
       llm: deps.llm,

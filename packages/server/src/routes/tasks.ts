@@ -11,7 +11,8 @@ import {
 import {
   createTaskRequestSchema,
   EkaError,
-  prdSchema,
+  extractPrdRequirementIds,
+  prdContentSchema,
   type TaskArtifact,
   type TaskDto,
   updateTaskRequestSchema,
@@ -35,11 +36,11 @@ function nextTaskId(tasks: TaskDto[]): string {
 async function knownRequirementIds(ctx: RouteContext, projectId: string): Promise<string[]> {
   const artifact = await getArtifactByKind(ctx.db, projectId, "prd");
   if (!artifact) return [];
-  const parsed = prdSchema.safeParse(artifact.content);
+  const parsed = prdContentSchema.safeParse(artifact.content);
   if (!parsed.success) {
     throw validationError("Stored PRD artifact is invalid", formatZodIssues(parsed.error.issues));
   }
-  return parsed.data.requirements.map((requirement) => requirement.id);
+  return extractPrdRequirementIds(parsed.data);
 }
 
 function toTaskArtifact(

@@ -1,7 +1,13 @@
-import type { DetectionReport, PrdArtifact, StackArtifact } from "@ekatools/shared";
+import {
+  type DetectionReport,
+  extractPrdRequirementIds,
+  type PrdContent,
+  renderPrdAsMarkdown,
+  type StackArtifact,
+} from "@ekatools/shared";
 
 export interface TasksPromptVars {
-  prd: PrdArtifact;
+  prd: PrdContent;
   stack: StackArtifact;
   repoSummary?: string;
   detectedStack: DetectionReport;
@@ -16,13 +22,13 @@ function languageLabel(language: "en" | "id"): string {
 }
 
 export function tasksUserPrompt(vars: TasksPromptVars): string {
-  const requirementIds = vars.prd.requirements.map((requirement) => requirement.id).join(", ");
+  const requirementIds = extractPrdRequirementIds(vars.prd).join(", ");
   const repoSection = vars.repoSummary ? `\nRepository summary:\n${vars.repoSummary}\n` : "";
 
   return `Break this plan into implementation tasks.
 
 PRD:
-${JSON.stringify(vars.prd, null, 2)}
+${renderPrdAsMarkdown(vars.prd)}
 
 Stack:
 ${JSON.stringify(vars.stack, null, 2)}

@@ -100,7 +100,7 @@ const tasksContent: TasksArtifact = {
 
 async function seedProject(
   opts: {
-    prd?: PrdArtifact;
+    prd?: PrdArtifact | string;
     stack?: StackArtifact;
     tasks?: TasksArtifact;
     readme?: string;
@@ -220,6 +220,21 @@ describe("exportPlan markdown", () => {
     expect(preserved).not.toContain("STALE BLOCK");
     expect(preserved).toContain("[PRD](./prd.md)");
     expect(preserved.match(/<!-- >>> ekatools:plan >>> -->/g)).toHaveLength(1);
+  });
+
+  it("exports Markdown PRDs verbatim to markdown and json", async () => {
+    const markdownPrd =
+      "# Custom Invoice PRD\n\n## Summary\nShort.\n\n## Requirements\n\n### R-01: Create invoices\n- [ ] Can create\n";
+    const { dir, home } = await seedProject({ prd: markdownPrd });
+
+    await exportPlan({ projectRoot: dir, format: "markdown", env: {}, homeDir: home });
+    expect(readWritten(dir, "docs/plan/prd.md")).toBe(markdownPrd);
+
+    await exportPlan({ projectRoot: dir, format: "json", env: {}, homeDir: home });
+    const bundle = planExportBundleSchema.parse(
+      JSON.parse(readWritten(dir, ".ekatools/export/plan.json")),
+    );
+    expect(bundle.artifacts.prd).toBe(markdownPrd);
   });
 
   it("rejects output dirs that escape the project root through symlinks", async () => {

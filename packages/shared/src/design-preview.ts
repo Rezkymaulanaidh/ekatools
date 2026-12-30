@@ -101,7 +101,10 @@ function extractCssBlocks(markdown: string): string[] {
   return blocks;
 }
 
-function parseRules(css: string): { base: Record<string, string>; themes: Record<string, Record<string, string>> } {
+function parseRules(css: string): {
+  base: Record<string, string>;
+  themes: Record<string, Record<string, string>>;
+} {
   const base: Record<string, string> = {};
   const themes: Record<string, Record<string, string>> = { light: {}, dark: {} };
   const rulePattern = /([^{}]+)\{([^{}]*)\}/g;
@@ -111,7 +114,7 @@ function parseRules(css: string): { base: Record<string, string>; themes: Record
     const themeMatch = selector.match(/\[data-theme\s*=\s*["']?(dark|light)["']?\]/i);
     if (themeMatch) {
       const theme = themeMatch[1]?.toLowerCase() as "light" | "dark";
-      Object.assign(themes[theme], declarations);
+      Object.assign(themes[theme] ?? {}, declarations);
     } else if (selector === ":root") {
       Object.assign(base, declarations);
     }
@@ -145,7 +148,23 @@ function themeTokens(
   for (const [name, value] of Object.entries(colors)) {
     if (!name.startsWith("--color-")) continue;
     const key = name.slice("--color-".length);
-    if (!["bg", "surface", "surface-2", "text", "muted", "border", "accent", "accent-text", "danger", "success", "warning", "ink-block", "on-block"].includes(key)) {
+    if (
+      ![
+        "bg",
+        "surface",
+        "surface-2",
+        "text",
+        "muted",
+        "border",
+        "accent",
+        "accent-text",
+        "danger",
+        "success",
+        "warning",
+        "ink-block",
+        "on-block",
+      ].includes(key)
+    ) {
       extras[key] = value;
     }
   }
@@ -193,7 +212,7 @@ export function parseDesignTokens(markdown: string): ParsedDesignTokens | null {
     if (name.startsWith("--color-")) baseColors[name] = value;
   }
   for (const theme of ["light", "dark"] as const) {
-    for (const [name, value] of Object.entries(themes[theme])) {
+    for (const [name, value] of Object.entries(themes[theme] ?? {})) {
       allTokens[name] = value;
     }
   }

@@ -2,9 +2,10 @@ import { resolve } from "node:path";
 import {
   type ArtifactDto,
   EkaError,
+  extractPrdRequirementIds,
   type PlanResult,
-  type PrdArtifact,
-  prdSchema,
+  type PrdContent,
+  prdContentSchema,
   type StackArtifact,
   stackSchema,
   type TaskArtifact,
@@ -38,6 +39,9 @@ export interface PlanProjectOptions {
   model?: string;
   regenerate?: boolean;
   idea?: string;
+  mode?: "auto" | "custom";
+  prompt?: string;
+  longForm?: boolean;
   env?: Record<string, string | undefined>;
   homeDir?: string;
   llmFactory?: LlmClientFactory;
@@ -122,8 +126,8 @@ function missingArtifactError(kind: "prd" | "stack" | "tasks"): EkaError {
   });
 }
 
-function parsePrdArtifact(artifact: ArtifactDto): PrdArtifact {
-  const result = prdSchema.safeParse(artifact.content);
+function parsePrdArtifact(artifact: ArtifactDto): PrdContent {
+  const result = prdContentSchema.safeParse(artifact.content);
   if (!result.success) {
     throw new EkaError("VALIDATION_ERROR", "Stored PRD artifact is invalid", {
       details: {
@@ -137,9 +141,9 @@ function parsePrdArtifact(artifact: ArtifactDto): PrdArtifact {
   return result.data;
 }
 
-function parsePrdOrNull(artifact: ArtifactDto | undefined): PrdArtifact | null {
+function parsePrdOrNull(artifact: ArtifactDto | undefined): PrdContent | null {
   if (!artifact) return null;
-  const result = prdSchema.safeParse(artifact.content);
+  const result = prdContentSchema.safeParse(artifact.content);
   return result.success ? result.data : null;
 }
 
@@ -259,6 +263,22 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
       signal: opts.signal,
     };
     const designGuide = loadDesignGuideForPrompt(rootPath)?.content;
+    const mode = opts.mode ?? "auto";
+    const brief = opts.prompt?.trim();
+    if (mode === "custom" && !brief) {
+      throw new EkaError("VALIDATION_ERROR", "Custom planning requires a prompt", {
+        remediation: "Draft a prompt in the planning chat or pass --prompt.",
+      });
+    }
+    const prdVars = {
+      idea,
+      detectedStack,
+      outputLanguage,
+      mode,
+      ...(mode === "custom" && brief ? { brief } : {}),
+      ...(opts.longForm !== undefined ? { longForm: opts.longForm } : {}),
+      ...(designGuide ? { designGuide } : {}),
+    };
     const usage = createUsageAccumulator();
     let prdArtifact = existingPrd;
     let stackArtifact = existingStack;
@@ -266,12 +286,7 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
     let generated = false;
 
     if (opts.regenerate) {
-      const prdRun = await generatePrd(deps, {
-        idea,
-        detectedStack,
-        outputLanguage,
-        ...(designGuide ? { designGuide } : {}),
-      });
+      const prdRun = await generatePrd(deps, prdVars);
       prdArtifact = prdRun.artifact;
       mergeRunUsage(usage, prdRun.result);
       generated = true;
@@ -296,12 +311,7 @@ export async function planProject(opts: PlanProjectOptions): Promise<PlanResult>
       mergeRunUsage(usage, tasksRun.result);
     } else {
       if (!prdArtifact) {
-        const prdRun = await generatePrd(deps, {
-          idea,
-          detectedStack,
-          outputLanguage,
-          ...(designGuide ? { designGuide } : {}),
-        });
+        const prdRun = await generatePrd(deps, prdVars);
         prdArtifact = prdRun.artifact;
         mergeRunUsage(usage, prdRun.result);
         generated = true;
@@ -381,7 +391,7 @@ export async function updateArtifactContent(
     const projectId = project.id;
 
     if (kind === "prd") {
-      const newPrd = validation.data as PrdArtifact;
+      const newPrd = validation.data as PrdContent;
       const existing = await getArtifactByKind(db, projectId, "prd");
       const oldPrd = parsePrdOrNull(existing);
       const diff = diffRequirementIds(oldPrd, newPrd);
@@ -425,10 +435,7 @@ export async function updateArtifactContent(
       });
     }
     const prd = parsePrdArtifact(prdArtifact);
-    assertValidTaskGraph(
-      newTasks.tasks,
-      prd.requirements.map((requirement) => requirement.id),
-    );
+    assertValidTaskGraph(newTasks.tasks, extractPrdRequirementIds(prd));
 
     const artifact = await saveArtifactVersion(db, {
       projectId,

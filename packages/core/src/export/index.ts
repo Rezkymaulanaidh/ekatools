@@ -13,8 +13,7 @@ import {
   EkaError,
   type ExportFile,
   type ExportResult,
-  type PrdArtifact,
-  prdSchema,
+  prdContentSchema,
   type StackArtifact,
   stackSchema,
   type TasksArtifact,
@@ -198,7 +197,7 @@ export async function exportPlan(opts: ExportPlanOptions): Promise<ExportResult>
     }> = [];
 
     if (opts.format === "markdown") {
-      const prd = prdSchema.parse(prdArtifact.content) as PrdArtifact;
+      const prd = prdContentSchema.parse(prdArtifact.content);
       const stack = stackSchema.parse(stackArtifact.content) as StackArtifact;
       const tasks = tasksArtifactSchema.parse(tasksArtifact.content) as TasksArtifact;
       const out = resolveRelativeOutput(rootPath, opts.outDir ?? join("docs", "plan"), "outDir");

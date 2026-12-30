@@ -1,6 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { type ArtifactDto, type DetectionReport, EkaError } from "@ekatools/shared";
+import {
+  type ArtifactDto,
+  type DetectionReport,
+  EkaError,
+  type PrdContent,
+} from "@ekatools/shared";
 import type { Kysely } from "kysely";
 import { saveArtifactVersion } from "../db/repositories/artifacts";
 import { getProjectByRootPath } from "../db/repositories/projects";
@@ -10,6 +15,7 @@ import { estimateCostUsd, recordUsage } from "../llm/usage";
 import { PromptValidationError, runPrompt } from "../prompts/engine";
 import { promptHash } from "../prompts/registry";
 import { prdPrompt } from "../prompts/templates/prd";
+import { generateLongFormPrd, shouldUseLongForm } from "./prd-longform";
 
 export type PlanStage = "prd" | "stack" | "tasks";
 
@@ -32,9 +38,18 @@ export interface PromptRunSummary {
 
 export interface GeneratePrdVars {
   idea: string;
+  brief?: string;
+  mode?: "auto" | "custom";
+  longForm?: boolean;
   detectedStack: DetectionReport;
   outputLanguage: "en" | "id";
   designGuide?: string;
+}
+
+function prdContentFromOutput(output: { markdown: string } | PrdContent): PrdContent {
+  if (typeof output === "string") return output;
+  if ("markdown" in output) return output.markdown;
+  return output;
 }
 
 export async function requirePlanProjectId(deps: PlanDeps): Promise<string> {
@@ -87,20 +102,35 @@ export async function generatePrd(
   deps.onProgress?.("prd");
   const projectId = await requirePlanProjectId(deps);
   try {
-    const run = await runPrompt(prdPrompt, vars, {
-      llm: deps.llm,
-      model: deps.model,
-      signal: deps.signal,
+    const longForm = shouldUseLongForm({
+      longForm: vars.longForm,
+      mode: vars.mode,
+      prompt: vars.brief,
     });
+    let content: PrdContent;
+    let usage: { inputTokens: number; outputTokens: number; calls: number };
+    if (longForm) {
+      const staged = await generateLongFormPrd(deps, vars);
+      content = staged.markdown;
+      usage = staged.usage;
+    } else {
+      const run = await runPrompt(prdPrompt, vars, {
+        llm: deps.llm,
+        model: deps.model,
+        signal: deps.signal,
+      });
+      content = prdContentFromOutput(run.value);
+      usage = run.usage;
+    }
     const artifact = await saveArtifactVersion(deps.db, {
       projectId,
       kind: "prd",
-      content: run.value,
+      content,
       source: "model",
       model: deps.model,
       promptHash: promptHash(prdPrompt),
     });
-    const result = summarizeRun(deps.model, run.usage);
+    const result = summarizeRun(deps.model, usage);
     await recordUsage(deps.db, {
       promptTokens: result.promptTokens,
       outputTokens: result.outputTokens,

@@ -30,6 +30,9 @@ export const planRequestSchema = z.strictObject({
   model: modelStringSchema.optional(),
   regenerate: z.boolean().optional(),
   idea: z.string().optional(),
+  mode: z.enum(["auto", "custom"]).optional(),
+  prompt: z.string().trim().min(1).max(2_000_000).optional(),
+  longForm: z.boolean().optional(),
 });
 
 export const updateArtifactRequestSchema = z.strictObject({

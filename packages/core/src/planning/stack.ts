@@ -1,4 +1,4 @@
-import type { ArtifactDto, DetectionReport, PrdArtifact } from "@ekatools/shared";
+import type { ArtifactDto, DetectionReport, PrdContent } from "@ekatools/shared";
 import { saveArtifactVersion } from "../db/repositories/artifacts";
 import { recordUsage } from "../llm/usage";
 import { PromptValidationError, runPrompt } from "../prompts/engine";
@@ -13,7 +13,7 @@ import {
 } from "./prd";
 
 export interface GenerateStackVars {
-  prd: PrdArtifact;
+  prd: PrdContent;
   detectedStack: DetectionReport;
   outputLanguage: "en" | "id";
   designGuide?: string;
