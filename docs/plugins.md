@@ -3,7 +3,8 @@
 Plugins let a user add agent adapters and deploy providers without editing
 ekatools itself. Built-in adapters (`opencode`, `claude-code`, `cursor`, `aider`)
 and built-in deploy providers (`vercel`, `netlify`, `cloudflare`) keep working
-unchanged.
+unchanged. The compatibility and capability boundaries are summarized in
+[docs/contracts.md](contracts.md).
 
 ## Security warning
 

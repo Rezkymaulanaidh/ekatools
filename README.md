@@ -785,6 +785,7 @@ in [plan.md](plan.md).
 | [Concepts](docs/concepts.md) | Projects, artifacts, tasks, runs, policy, worktrees |
 | [CLI reference](docs/cli.md) | Every `eka` command and flag |
 | [API reference](docs/api.md) | HTTP API, auth, error codes, SSE events |
+| [Contracts](docs/contracts.md) | Stable CLI, HTTP error, project config, and plugin API v1 contracts plus deprecation policy |
 | [Agents](docs/agents.md) | Built-in loop and external adapters |
 | [Web AI agent chat](docs/chat.md) | Floating, enlarged, and fullscreen chat panel, expanded tools, approval, live screen, limits, and security |
 | [Continuous mode](docs/continuous.md) | Durable queue, scheduler, pause/resume/stop, recovery, guarded auto-approval |
