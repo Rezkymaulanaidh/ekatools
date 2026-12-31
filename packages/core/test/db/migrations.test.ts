@@ -1,7 +1,8 @@
+import { copyFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDb, type DbHandle } from "../../src/db/client";
-import { migrations, runMigrations } from "../../src/db/migrations";
+import { migrations, planMigrations, runMigrations } from "../../src/db/migrations";
 import { makeTempDir, removeDir } from "../helpers";
 
 const tempDirs: string[] = [];
@@ -196,7 +197,7 @@ describe("runMigrations", () => {
       name: "bad",
       sql: "CREATE TABLE ok (id TEXT); THIS IS INVALID;",
     };
-    expect(() => runMigrations(handle.raw, [...migrations, bad])).toThrow();
+    expect(() => runMigrations(handle.raw, { list: [...migrations, bad] })).toThrow();
 
     const versionRow = handle.raw
       .query("SELECT value FROM settings WHERE key = 'schema_version'")
@@ -207,4 +208,173 @@ describe("runMigrations", () => {
       .get();
     expect(okTable).toBeNull();
   });
+});
+
+describe("migration safety", () => {
+  it("plans migrations without creating or mutating any schema", () => {
+    const handle = open(freshDbPath());
+    const plan = planMigrations(handle.raw);
+    expect(plan.currentVersion).toBe(0);
+    expect(plan.targetVersion).toBe(LATEST_VERSION);
+    expect(plan.upToDate).toBe(false);
+    expect(plan.pending).toEqual(
+      migrations.map((migration) => ({ version: migration.version, name: migration.name })),
+    );
+    expect(handle.raw.query("SELECT name FROM sqlite_master WHERE type = 'table'").all()).toEqual(
+      [],
+    );
+  });
+
+  it("backs up an existing database before pending migrations and the backup restores", () => {
+    const dir = makeTempDir();
+    tempDirs.push(dir);
+    const dbPath = join(dir, "state.db");
+    const handle = open(dbPath);
+    runMigrations(handle.raw, {
+      list: migrations.filter((migration) => migration.version <= 5),
+      skipBackup: true,
+    });
+    handle.raw.exec(`
+      INSERT INTO projects (id, name, root_path, created_at, updated_at)
+      VALUES ('prj_backup', 'Before upgrade', '/tmp/backup', '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z');
+    `);
+
+    const result = runMigrations(handle.raw);
+    expect(result.applied).toEqual(ALL_VERSIONS.filter((version) => version > 5));
+    expect(result.backupPath).toBeTruthy();
+    const backupPath = result.backupPath as string;
+    expect(existsSync(backupPath)).toBe(true);
+    expect(backupPath.startsWith(join(dir, "backups", "migrations"))).toBe(true);
+    expect(statSync(backupPath).mode & 0o777).toBe(0o600);
+
+    const restoredPath = join(dir, "restored.db");
+    copyFileSync(backupPath, restoredPath);
+    const restored = open(restoredPath);
+    const restoredVersion = restored.raw
+      .query("SELECT value FROM settings WHERE key = 'schema_version'")
+      .get() as { value: string };
+    expect(restoredVersion.value).toBe("5");
+    expect(restored.raw.query("SELECT name FROM projects WHERE id = 'prj_backup'").get()).toEqual({
+      name: "Before upgrade",
+    });
+  });
+
+  it("does not create backups for fresh, no-op, or in-memory databases", () => {
+    const freshHandle = open(freshDbPath());
+    expect(runMigrations(freshHandle.raw).backupPath).toBeNull();
+    expect(runMigrations(freshHandle.raw).backupPath).toBeNull();
+
+    const memoryHandle = open(":memory:");
+    expect(runMigrations(memoryHandle.raw).backupPath).toBeNull();
+  });
+
+  it("supports an explicit backup directory and skipBackup", () => {
+    const dir = makeTempDir();
+    tempDirs.push(dir);
+    const handle = open(join(dir, "state.db"));
+    runMigrations(handle.raw, {
+      list: migrations.filter((migration) => migration.version <= 2),
+      skipBackup: true,
+    });
+    const customDir = join(dir, "custom-backups");
+    const result = runMigrations(handle.raw, { backupDir: customDir });
+    expect(result.backupPath?.startsWith(customDir)).toBe(true);
+
+    runMigrations(handle.raw);
+    const skipped = runMigrations(handle.raw, {
+      list: [
+        ...migrations,
+        { version: LATEST_VERSION + 1, name: "extra", sql: "CREATE TABLE extra (id TEXT);" },
+      ],
+      skipBackup: true,
+    });
+    expect(skipped.backupPath).toBeNull();
+  });
+
+  it("rejects a newer database with DATABASE_INCOMPATIBLE before any writes", () => {
+    const handle = open(freshDbPath());
+    const futureVersion = LATEST_VERSION + 5;
+    handle.raw.exec(
+      "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)",
+    );
+    handle.raw
+      .query("INSERT INTO settings (key, value, updated_at) VALUES ('schema_version', ?, ?)")
+      .run(String(futureVersion), "2026-12-20T00:00:00.000Z");
+
+    let thrown: unknown;
+    try {
+      runMigrations(handle.raw);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toMatchObject({
+      code: "DATABASE_INCOMPATIBLE",
+      httpStatus: 409,
+      details: { databaseVersion: futureVersion, supportedVersion: LATEST_VERSION },
+    });
+    const versionRow = handle.raw
+      .query("SELECT value FROM settings WHERE key = 'schema_version'")
+      .get() as { value: string };
+    expect(versionRow.value).toBe(String(futureVersion));
+    const tables = handle.raw
+      .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'projects'")
+      .all();
+    expect(tables).toEqual([]);
+  });
+
+  it("keeps the pre-migration backup when a migration fails", () => {
+    const dir = makeTempDir();
+    tempDirs.push(dir);
+    const handle = open(join(dir, "state.db"));
+    runMigrations(handle.raw, { list: migrations, skipBackup: true });
+    handle.raw.exec(`
+      INSERT INTO projects (id, name, root_path, created_at, updated_at)
+      VALUES ('prj_keep', 'Keep me', '/tmp/keep', '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z');
+    `);
+
+    const bad = {
+      version: LATEST_VERSION + 1,
+      name: "bad",
+      sql: "CREATE TABLE partial (id TEXT); THIS IS INVALID;",
+    };
+    expect(() => runMigrations(handle.raw, [...migrations, bad])).toThrow();
+    const backups = handle.raw
+      .query("SELECT value FROM settings WHERE key = 'schema_version'")
+      .get() as { value: string };
+    expect(backups.value).toBe(String(LATEST_VERSION));
+    expect(handle.raw.query("SELECT name FROM projects WHERE id = 'prj_keep'").get()).toEqual({
+      name: "Keep me",
+    });
+    const backupDir = join(dir, "backups", "migrations");
+    expect(existsSync(backupDir)).toBe(true);
+    const backupFiles = readdirSync(backupDir).filter((name) => name.endsWith(".db"));
+    expect(backupFiles).toHaveLength(1);
+    expect(backupFiles[0]).toContain(`state-v${LATEST_VERSION}-to-v${LATEST_VERSION + 1}-`);
+  });
+
+  it.each(migrations.slice(0, -1).map((migration) => ({ version: migration.version })))(
+    "upgrades a database seeded at historical schema v$version to latest",
+    ({ version }) => {
+      const handle = open(freshDbPath());
+      runMigrations(handle.raw, {
+        list: migrations.filter((migration) => migration.version <= version),
+        skipBackup: true,
+      });
+      handle.raw.exec(`
+      INSERT INTO projects (id, name, root_path, base_branch, output_language, agent_default, created_at, updated_at)
+      VALUES ('prj_hist', 'Historical', '/tmp/hist', 'main', 'en', 'builtin', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z');
+    `);
+
+      const result = runMigrations(handle.raw, { list: migrations, skipBackup: true });
+      expect(result.currentVersion).toBe(LATEST_VERSION);
+      expect(result.applied).toEqual(ALL_VERSIONS.filter((entry) => entry > version));
+      expect(handle.raw.query("SELECT name FROM projects WHERE id = 'prj_hist'").get()).toEqual({
+        name: "Historical",
+      });
+      const versionRow = handle.raw
+        .query("SELECT value FROM settings WHERE key = 'schema_version'")
+        .get() as { value: string };
+      expect(versionRow.value).toBe(String(LATEST_VERSION));
+    },
+  );
 });

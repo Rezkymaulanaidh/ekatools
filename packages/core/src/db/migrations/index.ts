@@ -1,4 +1,7 @@
 import type { Database as SqliteDatabase } from "bun:sqlite";
+import { chmodSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { EkaError } from "@ekatools/shared";
 
 export interface Migration {
   version: number;
@@ -406,27 +409,214 @@ export const migrations: Migration[] = [
   { version: 12, name: "deployments_custom_providers", sql: deploymentsCustomProvidersSql },
 ];
 
-function readSchemaVersion(raw: SqliteDatabase): number {
+export interface PendingMigration {
+  version: number;
+  name: string;
+}
+
+export interface MigrationPlan {
+  currentVersion: number;
+  targetVersion: number;
+  upToDate: boolean;
+  pending: PendingMigration[];
+}
+
+export interface RunMigrationsOptions {
+  list?: Migration[];
+  backupDir?: string;
+  skipBackup?: boolean;
+  now?: () => Date;
+}
+
+export interface RunMigrationsResult {
+  applied: number[];
+  currentVersion: number;
+  backupPath: string | null;
+}
+
+function tableExists(raw: SqliteDatabase, table: string): boolean {
+  return (
+    raw
+      .query("SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = ?")
+      .get(table) !== null
+  );
+}
+
+function columnExists(raw: SqliteDatabase, table: string, column: string): boolean {
+  const escaped = table.replace(/"/g, '""');
+  const columns = raw.query(`PRAGMA table_info("${escaped}")`).all() as Array<{ name: string }>;
+  return columns.some((entry) => entry.name === column);
+}
+
+function tableSql(raw: SqliteDatabase, table: string): string {
+  const row = raw
+    .query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?")
+    .get(table) as { sql: string | null } | null;
+  return row?.sql ?? "";
+}
+
+function readSchemaVersion(raw: SqliteDatabase): number | null {
+  if (!tableExists(raw, "settings")) return null;
   const row = raw.query("SELECT value FROM settings WHERE key = 'schema_version'").get() as {
     value: string;
   } | null;
-  if (!row) return 0;
-  const parsed = Number.parseInt(row.value, 10);
-  return Number.isFinite(parsed) ? parsed : 0;
+  if (!row) return null;
+  const trimmed = row.value.trim();
+  if (!/^[0-9]+$/.test(trimmed)) {
+    throw new EkaError("DATABASE_INCOMPATIBLE", `Invalid database schema version: ${row.value}`, {
+      details: { databaseVersion: row.value },
+      remediation:
+        "Restore the project database from a backup made by a supported ekatools version.",
+    });
+  }
+  return Number.parseInt(trimmed, 10);
+}
+
+function inferSchemaVersion(raw: SqliteDatabase): number {
+  if (!tableExists(raw, "projects")) return 0;
+  let version = 1;
+  if (!tableExists(raw, "audit_events")) return version;
+  version = 2;
+  if (!columnExists(raw, "deployments", "rollback_of")) return version;
+  version = 3;
+  if (!columnExists(raw, "runs", "summary")) return version;
+  version = 4;
+  if (!tableExists(raw, "chat_sessions")) return version;
+  version = 5;
+  if (!columnExists(raw, "runs", "queue_source")) return version;
+  version = 6;
+  if (!columnExists(raw, "projects", "archived_at")) return version;
+  version = 7;
+  if (!columnExists(raw, "chat_sessions", "archived_at")) return version;
+  version = 8;
+  if (!tableExists(raw, "analytics_events")) return version;
+  version = 9;
+  if (!tableSql(raw, "chat_tool_calls").includes("task_details")) return version;
+  version = 10;
+  if (!tableExists(raw, "planning_sessions")) return version;
+  version = 11;
+  if (tableSql(raw, "deployments").includes("CHECK (provider IN")) return version;
+  return 12;
+}
+
+function detectSchemaVersion(raw: SqliteDatabase): number {
+  const stored = readSchemaVersion(raw);
+  return stored ?? inferSchemaVersion(raw);
+}
+
+function orderedMigrations(list: Migration[]): Migration[] {
+  return [...list].sort((left, right) => left.version - right.version);
+}
+
+function targetVersionOf(ordered: Migration[]): number {
+  return ordered[ordered.length - 1]?.version ?? 0;
+}
+
+function createBackup(
+  raw: SqliteDatabase,
+  currentVersion: number,
+  targetVersion: number,
+  options: { backupDir?: string; now: () => Date },
+): string | null {
+  const dbPath = (raw as unknown as { filename?: string }).filename;
+  if (!dbPath || dbPath === ":memory:" || !existsSync(dbPath)) return null;
+
+  const dir = options.backupDir ?? join(dirname(dbPath), "backups", "migrations");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try {
+    chmodSync(dir, 0o700);
+  } catch {
+    // Best effort on filesystems without POSIX modes.
+  }
+
+  const stamp = options.now().toISOString().replace(/[:.]/g, "-");
+  const base = `state-v${currentVersion}-to-v${targetVersion}-${stamp}`;
+  let backupPath = join(dir, `${base}.db`);
+  let suffix = 1;
+  while (existsSync(backupPath)) {
+    backupPath = join(dir, `${base}-${suffix}.db`);
+    suffix += 1;
+  }
+
+  try {
+    raw.query("VACUUM INTO ?").run(backupPath);
+    try {
+      chmodSync(backupPath, 0o600);
+    } catch {
+      // Best effort on filesystems without POSIX modes.
+    }
+  } catch (error) {
+    rmSync(backupPath, { force: true });
+    throw new EkaError(
+      "DATABASE_BACKUP_FAILED",
+      `Could not create a pre-migration backup at ${backupPath}`,
+      {
+        details: { backupPath, currentVersion, targetVersion },
+        remediation:
+          "Ensure the backup directory is writable and has free disk space, then retry the migration.",
+        cause: error,
+      },
+    );
+  }
+  return backupPath;
+}
+
+export function planMigrations(raw: SqliteDatabase, list: Migration[] = migrations): MigrationPlan {
+  const ordered = orderedMigrations(list);
+  const targetVersion = targetVersionOf(ordered);
+  const currentVersion = detectSchemaVersion(raw);
+  if (currentVersion > targetVersion) {
+    throw new EkaError(
+      "DATABASE_INCOMPATIBLE",
+      `Database schema version ${currentVersion} is newer than supported version ${targetVersion}`,
+      {
+        details: { databaseVersion: currentVersion, supportedVersion: targetVersion },
+        remediation:
+          "Upgrade ekatools (eka upgrade) to a version that supports this database, or restore a pre-upgrade backup.",
+      },
+    );
+  }
+  const pending = ordered
+    .filter((migration) => migration.version > currentVersion)
+    .map((migration) => ({ version: migration.version, name: migration.name }));
+  return {
+    currentVersion,
+    targetVersion,
+    upToDate: pending.length === 0,
+    pending,
+  };
 }
 
 export function runMigrations(
   raw: SqliteDatabase,
-  list: Migration[] = migrations,
-): { applied: number[]; currentVersion: number } {
+  listOrOptions: Migration[] | RunMigrationsOptions = migrations,
+): RunMigrationsResult {
+  const options: RunMigrationsOptions = Array.isArray(listOrOptions)
+    ? { list: listOrOptions }
+    : listOrOptions;
+  const list = options.list ?? migrations;
+  const now = options.now ?? (() => new Date());
+  const ordered = orderedMigrations(list);
+
+  const plan = planMigrations(raw, list);
+  if (plan.pending.length === 0) {
+    return { applied: [], currentVersion: plan.currentVersion, backupPath: null };
+  }
+
+  const backupPath =
+    !options.skipBackup && plan.currentVersion > 0
+      ? createBackup(raw, plan.currentVersion, plan.targetVersion, {
+          backupDir: options.backupDir,
+          now,
+        })
+      : null;
+
   raw.exec(
     "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)",
   );
 
-  let currentVersion = readSchemaVersion(raw);
   const applied: number[] = [];
-  const ordered = [...list].sort((left, right) => left.version - right.version);
-
+  let currentVersion = plan.currentVersion;
   for (const migration of ordered) {
     if (migration.version <= currentVersion) continue;
 
@@ -437,7 +627,7 @@ export function runMigrations(
         .query(
           "INSERT INTO settings (key, value, updated_at) VALUES ('schema_version', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
         )
-        .run(String(migration.version), new Date().toISOString());
+        .run(String(migration.version), now().toISOString());
       raw.exec("COMMIT");
     } catch (error) {
       raw.exec("ROLLBACK");
@@ -448,5 +638,5 @@ export function runMigrations(
     currentVersion = migration.version;
   }
 
-  return { applied, currentVersion: readSchemaVersion(raw) };
+  return { applied, currentVersion, backupPath };
 }

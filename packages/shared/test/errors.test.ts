@@ -14,6 +14,7 @@ describe("errorHttpStatus", () => {
     { code: "NOT_FOUND", status: 404 },
     { code: "CONFLICT_ALREADY_EXISTS", status: 409 },
     { code: "CONFLICT_TASK_RUNNING", status: 409 },
+    { code: "DATABASE_INCOMPATIBLE", status: 409 },
     { code: "POLICY_SECRET_DETECTED", status: 422 },
     { code: "AGENT_FAILED", status: 422 },
     { code: "LLM_REQUEST_FAILED", status: 422 },

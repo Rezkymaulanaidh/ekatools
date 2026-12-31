@@ -114,21 +114,20 @@ describe("legacy migrations from 0.0.x dev builds", () => {
       VALUES ('prj_old', 'Ancient', '/tmp/ancient', '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z');
     `);
 
-    // Known limitation: without a schema_version row the runner re-applies
-    // migration 1 and fails on the existing tables. The data is untouched
-    // because the failed migration is rolled back.
-    expect(() => runMigrations(handle.raw)).toThrow(/already exists/);
-    expect(schemaVersion(handle)).toBeNull();
+    // The runner infers version 1 from the existing schema instead of
+    // re-applying migration 1, then applies every later migration.
+    const result = runMigrations(handle.raw);
+    expect(result.applied).toEqual(
+      migrations
+        .map((migration) => migration.version)
+        .filter((version) => version > 1),
+    );
+    expect(result.currentVersion).toBe(migrations[migrations.length - 1]?.version);
+    expect(schemaVersion(handle)).toBe(String(migrations[migrations.length - 1]?.version));
+    expect(result.backupPath).toBeTruthy();
     expect(handle.raw.query("SELECT name FROM projects WHERE id = 'prj_old'").get()).toEqual({
       name: "Ancient",
     });
-
-    // With the version row restored, everything else applies cleanly.
-    handle.raw
-      .query("INSERT INTO settings (key, value, updated_at) VALUES ('schema_version', '1', ?)")
-      .run("2026-11-01T00:00:00.000Z");
-    const result = runMigrations(handle.raw);
-    expect(result.currentVersion).toBe(migrations[migrations.length - 1]?.version);
     expect(
       handle.raw
         .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'audit_events'")
@@ -136,7 +135,7 @@ describe("legacy migrations from 0.0.x dev builds", () => {
     ).not.toBeNull();
   });
 
-  it("is a no-op for a database from a newer version (no downgrade)", () => {
+  it("rejects a database from a newer version instead of silently skipping", () => {
     const handle = freshHandle();
     runMigrations(handle.raw);
     const futureVersion = (migrations[migrations.length - 1]?.version ?? 0) + 1;
@@ -146,9 +145,7 @@ describe("legacy migrations from 0.0.x dev builds", () => {
       )
       .run(String(futureVersion), "2026-12-22T00:00:00.000Z");
 
-    const result = runMigrations(handle.raw);
-    expect(result.applied).toEqual([]);
-    expect(result.currentVersion).toBe(futureVersion);
+    expect(() => runMigrations(handle.raw)).toThrow(/newer than supported/);
     expect(schemaVersion(handle)).toBe(String(futureVersion));
   });
 });
