@@ -73,7 +73,7 @@ interface PlanningProject {
   rootPath: string;
 }
 
-async function openPlanningProject(
+export async function openPlanningProject(
   projectRoot: string,
   opts: {
     db?: Kysely<Database>;
@@ -126,7 +126,7 @@ function missingArtifactError(kind: "prd" | "stack" | "tasks"): EkaError {
   });
 }
 
-function parsePrdArtifact(artifact: ArtifactDto): PrdContent {
+export function parsePrdArtifact(artifact: ArtifactDto): PrdContent {
   const result = prdContentSchema.safeParse(artifact.content);
   if (!result.success) {
     throw new EkaError("VALIDATION_ERROR", "Stored PRD artifact is invalid", {
@@ -141,13 +141,13 @@ function parsePrdArtifact(artifact: ArtifactDto): PrdContent {
   return result.data;
 }
 
-function parsePrdOrNull(artifact: ArtifactDto | undefined): PrdContent | null {
+export function parsePrdOrNull(artifact: ArtifactDto | undefined): PrdContent | null {
   if (!artifact) return null;
   const result = prdContentSchema.safeParse(artifact.content);
   return result.success ? result.data : null;
 }
 
-function parseStackArtifact(artifact: ArtifactDto): StackArtifact {
+export function parseStackArtifact(artifact: ArtifactDto): StackArtifact {
   const result = stackSchema.safeParse(artifact.content);
   if (!result.success) {
     throw new EkaError("VALIDATION_ERROR", "Stored stack artifact is invalid", {
@@ -162,7 +162,7 @@ function parseStackArtifact(artifact: ArtifactDto): StackArtifact {
   return result.data;
 }
 
-function assertValidTaskGraph(tasks: TaskArtifact[], requirementIds: string[]): void {
+export function assertValidTaskGraph(tasks: TaskArtifact[], requirementIds: string[]): void {
   const issues = validateTaskGraph(tasks, requirementIds);
   if (issues.length > 0) {
     throw new EkaError("VALIDATION_ERROR", "Task graph validation failed", {

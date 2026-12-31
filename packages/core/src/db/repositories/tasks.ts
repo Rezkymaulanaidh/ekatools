@@ -186,8 +186,9 @@ export async function replaceTasksForProject(
             requirementIds: JSON.stringify(task.requirementIds),
             filesHint: JSON.stringify(task.filesHint),
             stale: 0,
-            risk: task.risk ?? existing?.risk ?? null,
-            complexity: task.complexity ?? existing?.complexity ?? null,
+            risk: task.risk !== undefined ? task.risk : (existing?.risk ?? null),
+            complexity:
+              task.complexity !== undefined ? task.complexity : (existing?.complexity ?? null),
             updatedAt: now,
           })
           .where("id", "=", task.id)

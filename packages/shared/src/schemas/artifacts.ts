@@ -108,6 +108,8 @@ export const taskSchema = z
     filesHint: z.array(z.string()),
     priority: prioritySchema,
     estimateRuns: z.number().int().min(1),
+    risk: z.enum(["low", "medium", "high"]).nullable().optional(),
+    complexity: z.enum(["low", "medium", "high"]).nullable().optional(),
   })
   .superRefine((task, ctx) => {
     if (task.dependsOn.includes(task.id)) {

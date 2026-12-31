@@ -169,6 +169,153 @@ eka plan edit <artifact>
 
 `<artifact>` is `prd`, `stack` or `tasks`. The artifact is written to a temporary JSON file, opened with `$EDITOR` (or `$VISUAL`), validated against its schema, and saved as a new version; dependents are marked stale. JSON: `{artifact, staleTaskIds}`.
 
+### eka plan traceability
+
+Show the requirement-to-task traceability matrix for the current plan.
+
+```bash
+eka plan traceability
+```
+
+Matches each PRD requirement (legacy JSON or Markdown PRD) to tasks whose `requirementIds` include it. JSON: `{projectId, requirements: [{requirementId, statement, priority, taskIds, covered}], tasks: [{id, title, status, requirementIds, risk, complexity}], uncoveredRequirements, tasksWithoutRequirements, coveredRequirements, totalRequirements}`.
+
+### eka plan diff
+
+Compare two saved versions of the PRD artifact.
+
+```bash
+eka plan diff --from 1 --to 2
+```
+
+| Flag | Meaning |
+|---|---|
+| `--from <version>` | Older PRD version (defaults to the previous version) |
+| `--to <version>` | Newer PRD version (defaults to the current version) |
+
+JSON: `{artifactId, fromVersion, toVersion, from: {version, source, createdAt}, to: {version, source, createdAt}, added, removed, changed, lineChanges: {added, removed}}`.
+
+### eka plan variants
+
+Save snapshots of the complete plan and switch between them.
+
+```bash
+eka plan variants
+eka plan variant-save baseline --label Base --summary "First plan"
+eka plan variant-compare baseline tagged
+eka plan variant-pick baseline
+```
+
+| Flag | Meaning |
+|---|---|
+| `--label <label>` | (variant-save) short label for the variant |
+| `--summary <summary>` | (variant-save) summary shown in variant listings |
+
+`variant-save` snapshots the current PRD, stack and tasks. `variant-compare` reports requirement and task differences (`{left, right, requirements, tasks: {added, removed, changed, leftCount, rightCount}}`). `variant-pick` applies a variant as the current plan (saving new artifact versions and replacing task rows) and marks it `selected` while archiving the previously selected variant. JSON: `variants` list is `{variants}`; save is `{variant}`; pick is `{variant, artifacts, tasks, staleTaskIds}`.
+
+### eka plan import
+
+Import a plan artifact from Markdown or JSON.
+
+```bash
+eka plan import plan.md --kind prd
+```
+
+| Flag | Meaning |
+|---|---|
+| `--kind <kind>` | `auto` (default), `prd`, `stack`, or `tasks` |
+
+Markdown input is stored as a Markdown PRD (`kind` must be `auto` or `prd`). JSON input is validated against the selected artifact schema; `auto` detects PRD, stack and tasks by shape, and a bare task array is accepted for `tasks`. Importing a PRD or stack marks all tasks stale; importing tasks validates the task graph against PRD requirement ids and replaces the project tasks. JSON: `{kind, artifact, tasks, staleTaskIds}`.
+
+### eka plan split
+
+Split a planning task into smaller tasks.
+
+```bash
+eka plan split T-02 --titles "Status API,Status UI"
+eka plan split T-02 --pieces '[{"title":"Status API","risk":"medium"},{"title":"Status UI"}]'
+```
+
+| Flag | Meaning |
+|---|---|
+| `--titles <titles>` | Comma-separated titles for the new tasks (ids auto-allocated) |
+| `--pieces <json>` | JSON array of task piece objects (each needs `title`; optional `id`, `description`, `dependsOn`, `requirementIds`, `acceptance`, `filesHint`, `priority`, `estimateRuns`, `risk`, `complexity`) |
+
+The source task is replaced by the pieces; tasks depending on it depend on every piece. JSON: `{artifact, tasks, staleTaskIds, newTaskIds}`.
+
+### eka plan merge
+
+Merge planning tasks into one.
+
+```bash
+eka plan merge T-03,T-04 --title "Status tracking"
+```
+
+| Flag | Meaning |
+|---|---|
+| `--id <id>` | Id for the merged task (defaults to the next free `T-xx`; one of the source ids may be reused) |
+| `--title <title>` | Title for the merged task |
+| `--description <description>` | Description for the merged task |
+
+Dependencies, requirements, acceptance criteria and files are unioned; dependencies on the source tasks are redirected to the merged task; risk and complexity keep the highest tag, priority keeps the lowest, and estimates sum. JSON: `{artifact, tasks, staleTaskIds, mergedTaskId, removedTaskIds}`.
+
+### eka plan depends
+
+Edit a task's dependencies.
+
+```bash
+eka plan depends T-02 --add T-01
+```
+
+| Flag | Meaning |
+|---|---|
+| `--add <ids>` | Comma-separated dependency ids to add |
+| `--remove <ids>` | Comma-separated dependency ids to remove |
+| `--set <ids>` | Comma-separated dependency ids to replace the current set |
+
+At least one flag is required. The edited graph is validated (no cycles, unknown tasks, or self-dependencies). JSON: `{artifact, tasks, staleTaskIds}`.
+
+### eka plan tag
+
+Set or clear risk and complexity tags on a task.
+
+```bash
+eka plan tag T-01 --risk high --complexity medium
+eka plan tag T-01 --risk none
+```
+
+| Flag | Meaning |
+|---|---|
+| `--risk <level>` | `low`, `medium`, `high`, or `none` to clear |
+| `--complexity <level>` | `low`, `medium`, `high`, or `none` to clear |
+
+At least one flag is required. JSON: `{artifact, tasks, staleTaskIds, task}`.
+
+### eka plan adr
+
+Generate architecture decision records from the stack rationale or a single decision.
+
+```bash
+eka plan adr
+eka plan adr --decision "Use SQLite" --title "Local database" --status accepted
+```
+
+| Flag | Meaning |
+|---|---|
+| `--title <title>` | ADR title |
+| `--decision <text>` | Record a single explicit decision instead of deriving from stack rationale |
+| `--context <text>` | ADR context (defaults to the first PRD requirement statement) |
+| `--consequences <text>` | ADR consequences (defaults to stack risks) |
+| `--task <taskId>` | Link the ADR to a task |
+| `--status <status>` | `proposed` (default), `accepted`, `rejected`, or `superseded` |
+
+JSON: `{adrs}`. List saved ADRs with `eka plan adrs` (JSON `{adrs}`) and update status with:
+
+```bash
+eka plan adr-status adr_123 --status accepted
+```
+
+`adr-status` requires `--status <status>`; JSON: `{adr}`.
+
 ## eka export
 
 Export the plan as Markdown docs or a JSON bundle.
