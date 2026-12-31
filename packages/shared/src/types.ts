@@ -100,6 +100,9 @@ export interface ContinuousActionResponse {
   status: ContinuousStatusDto;
 }
 
+export type TaskRisk = "low" | "medium" | "high";
+export type TaskComplexity = "low" | "medium" | "high";
+
 export interface TaskDto {
   id: string;
   projectId: string;
@@ -116,6 +119,8 @@ export interface TaskDto {
   worktreePath: string | null;
   baseSha: string | null;
   stale: boolean;
+  risk?: TaskRisk | null;
+  complexity?: TaskComplexity | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -357,4 +362,134 @@ export interface StartTaskResponse {
 
 export interface WorkspacePrepareResponse {
   workspace: WorkspaceInfo;
+}
+
+export type VerificationRunStatus = "pending" | "running" | "passed" | "failed" | "skipped";
+export type VerificationStatus = "passed" | "failed" | "skipped" | "error";
+export type TaskCheckStatus = "pending" | "passed" | "failed" | "skipped" | "error";
+export type VerificationCheckKind = "lint" | "typecheck" | "test" | "build" | "custom";
+
+export interface VerificationRunDto {
+  id: string;
+  projectId: string;
+  taskId: string;
+  runId: string | null;
+  status: VerificationRunStatus;
+  coverage: unknown | null;
+  changedFilesCount: number;
+  additions: number;
+  deletions: number;
+  summary: string;
+  createdAt: string;
+}
+
+export interface VerificationEvidenceDto {
+  id: string;
+  projectId: string;
+  taskId: string;
+  runId: string | null;
+  verificationRunId: string | null;
+  kind: string;
+  command: string | null;
+  status: VerificationStatus;
+  exitCode: number | null;
+  durationMs: number | null;
+  summary: string;
+  output: string;
+  createdAt: string;
+}
+
+export interface TaskCheckDto {
+  id: string;
+  taskId: string;
+  requirementId: string | null;
+  criterion: string;
+  checkKind: string;
+  command: string | null;
+  status: TaskCheckStatus;
+  lastEvidenceId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReviewCommentDto {
+  id: string;
+  taskId: string;
+  filePath: string;
+  hunkId: string | null;
+  line: number | null;
+  body: string;
+  author: string;
+  resolved: boolean;
+  stale: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskLockDto {
+  taskId: string;
+  owner: string;
+  runId: string | null;
+  acquiredAt: string;
+  expiresAt: string;
+}
+
+export type MergeQueueStatus = "queued" | "running" | "merged" | "failed" | "cancelled";
+
+export interface MergeQueueItemDto {
+  id: string;
+  projectId: string;
+  taskId: string;
+  status: MergeQueueStatus;
+  position: number;
+  strategy: string;
+  createdAt: string;
+  updatedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
+}
+
+export interface CheckpointDto {
+  id: string;
+  projectId: string;
+  taskId: string | null;
+  runId: string | null;
+  label: string;
+  kind: string;
+  ref: string;
+  metadata: string;
+  createdAt: string;
+}
+
+export type PlanVariantStatus = "draft" | "selected" | "archived";
+
+export interface PlanVariantDto {
+  id: string;
+  projectId: string;
+  name: string;
+  label: string | null;
+  status: PlanVariantStatus;
+  prd: string | null;
+  stack: string | null;
+  tasks: string | null;
+  summary: string;
+  createdAt: string;
+  updatedAt: string;
+  selectedAt: string | null;
+}
+
+export type AdrStatus = "proposed" | "accepted" | "rejected" | "superseded";
+
+export interface AdrDto {
+  id: string;
+  projectId: string;
+  title: string;
+  status: AdrStatus;
+  context: string;
+  decision: string;
+  consequences: string;
+  taskId: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

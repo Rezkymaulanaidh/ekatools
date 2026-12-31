@@ -51,6 +51,8 @@ export interface TasksTable {
   worktreePath: string | null;
   baseSha: string | null;
   stale: Generated<number>;
+  risk: "low" | "medium" | "high" | null;
+  complexity: "low" | "medium" | "high" | null;
   createdAt: Generated<string>;
   updatedAt: Generated<string>;
 }
@@ -265,12 +267,140 @@ export interface ChatToolCallsTable {
   finishedAt: string | null;
 }
 
+export interface VerificationRunsTable {
+  id: string;
+  projectId: string;
+  taskId: string;
+  runId: string | null;
+  status: "pending" | "running" | "passed" | "failed" | "skipped";
+  coverage: string | null;
+  changedFilesCount: Generated<number>;
+  additions: Generated<number>;
+  deletions: Generated<number>;
+  summary: Generated<string>;
+  createdAt: Generated<string>;
+}
+
+export interface VerificationEvidenceTable {
+  id: string;
+  projectId: string;
+  taskId: string;
+  runId: string | null;
+  verificationRunId: string | null;
+  kind: string;
+  command: string | null;
+  status: "passed" | "failed" | "skipped" | "error";
+  exitCode: number | null;
+  durationMs: number | null;
+  summary: Generated<string>;
+  output: Generated<string>;
+  createdAt: Generated<string>;
+}
+
+export interface TaskChecksTable {
+  id: string;
+  taskId: string;
+  requirementId: string | null;
+  criterion: string;
+  checkKind: Generated<string>;
+  command: string | null;
+  status: Generated<"pending" | "passed" | "failed" | "skipped" | "error">;
+  lastEvidenceId: string | null;
+  createdAt: Generated<string>;
+  updatedAt: Generated<string>;
+}
+
+export interface ReviewCommentsTable {
+  id: string;
+  taskId: string;
+  filePath: string;
+  hunkId: string | null;
+  line: number | null;
+  body: string;
+  author: Generated<string>;
+  resolved: Generated<number>;
+  stale: Generated<number>;
+  createdAt: Generated<string>;
+  updatedAt: Generated<string>;
+}
+
+export interface TaskLocksTable {
+  taskId: string;
+  owner: string;
+  runId: string | null;
+  acquiredAt: string;
+  expiresAt: string;
+}
+
+export interface MergeQueueTable {
+  id: string;
+  projectId: string;
+  taskId: string;
+  status: Generated<"queued" | "running" | "merged" | "failed" | "cancelled">;
+  position: Generated<number>;
+  strategy: Generated<string>;
+  createdAt: Generated<string>;
+  updatedAt: Generated<string>;
+  startedAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
+}
+
+export interface CheckpointsTable {
+  id: string;
+  projectId: string;
+  taskId: string | null;
+  runId: string | null;
+  label: string;
+  kind: Generated<string>;
+  ref: string;
+  metadata: Generated<string>;
+  createdAt: Generated<string>;
+}
+
+export interface PlanVariantsTable {
+  id: string;
+  projectId: string;
+  name: string;
+  label: string | null;
+  status: Generated<"draft" | "selected" | "archived">;
+  prd: string | null;
+  stack: string | null;
+  tasks: string | null;
+  summary: Generated<string>;
+  createdAt: Generated<string>;
+  updatedAt: Generated<string>;
+  selectedAt: string | null;
+}
+
+export interface AdrsTable {
+  id: string;
+  projectId: string;
+  title: string;
+  status: Generated<"proposed" | "accepted" | "rejected" | "superseded">;
+  context: Generated<string>;
+  decision: string;
+  consequences: Generated<string>;
+  taskId: string | null;
+  createdAt: Generated<string>;
+  updatedAt: Generated<string>;
+}
+
 export interface Database {
   projects: ProjectsTable;
   artifacts: ArtifactsTable;
   artifactVersions: ArtifactVersionsTable;
   tasks: TasksTable;
   taskDependencies: TaskDependenciesTable;
+  verificationRuns: VerificationRunsTable;
+  verificationEvidence: VerificationEvidenceTable;
+  taskChecks: TaskChecksTable;
+  reviewComments: ReviewCommentsTable;
+  taskLocks: TaskLocksTable;
+  mergeQueue: MergeQueueTable;
+  checkpoints: CheckpointsTable;
+  planVariants: PlanVariantsTable;
+  adrs: AdrsTable;
   runs: RunsTable;
   continuousState: ContinuousStateTable;
   runEvents: RunEventsTable;

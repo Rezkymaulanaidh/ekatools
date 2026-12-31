@@ -394,6 +394,142 @@ DROP TABLE deployments;
 ALTER TABLE deployments_new RENAME TO deployments;
 `;
 
+const verificationWorkflowSql = `
+CREATE TABLE verification_runs (
+  id                  TEXT PRIMARY KEY,
+  project_id          TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  task_id             TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  run_id              TEXT REFERENCES runs(id) ON DELETE SET NULL,
+  status              TEXT NOT NULL CHECK (status IN ('pending','running','passed','failed','skipped')),
+  coverage            TEXT,
+  changed_files_count INTEGER NOT NULL DEFAULT 0,
+  additions           INTEGER NOT NULL DEFAULT 0,
+  deletions           INTEGER NOT NULL DEFAULT 0,
+  summary             TEXT NOT NULL DEFAULT '',
+  created_at          TEXT NOT NULL
+);
+CREATE INDEX idx_verification_runs_task ON verification_runs(task_id, created_at);
+
+CREATE TABLE verification_evidence (
+  id                 TEXT PRIMARY KEY,
+  project_id         TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  task_id            TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  run_id             TEXT REFERENCES runs(id) ON DELETE SET NULL,
+  verification_run_id TEXT REFERENCES verification_runs(id) ON DELETE CASCADE,
+  kind               TEXT NOT NULL,
+  command            TEXT,
+  status             TEXT NOT NULL CHECK (status IN ('passed','failed','skipped','error')),
+  exit_code          INTEGER,
+  duration_ms        INTEGER,
+  summary            TEXT NOT NULL DEFAULT '',
+  output             TEXT NOT NULL DEFAULT '',
+  created_at         TEXT NOT NULL
+);
+CREATE INDEX idx_verification_evidence_task ON verification_evidence(task_id, created_at);
+
+CREATE TABLE task_checks (
+  id               TEXT PRIMARY KEY,
+  task_id          TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  requirement_id   TEXT,
+  criterion        TEXT NOT NULL,
+  check_kind       TEXT NOT NULL DEFAULT 'manual',
+  command          TEXT,
+  status           TEXT NOT NULL DEFAULT 'pending'
+                   CHECK (status IN ('pending','passed','failed','skipped','error')),
+  last_evidence_id TEXT REFERENCES verification_evidence(id) ON DELETE SET NULL,
+  created_at       TEXT NOT NULL,
+  updated_at       TEXT NOT NULL
+);
+CREATE INDEX idx_task_checks_task ON task_checks(task_id);
+
+CREATE TABLE review_comments (
+  id          TEXT PRIMARY KEY,
+  task_id     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  file_path   TEXT NOT NULL,
+  hunk_id     TEXT,
+  line        INTEGER,
+  body        TEXT NOT NULL,
+  author      TEXT NOT NULL DEFAULT 'user',
+  resolved    INTEGER NOT NULL DEFAULT 0,
+  stale       INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE INDEX idx_review_comments_task ON review_comments(task_id, file_path);
+
+CREATE TABLE task_locks (
+  task_id     TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+  owner       TEXT NOT NULL,
+  run_id      TEXT REFERENCES runs(id) ON DELETE SET NULL,
+  acquired_at TEXT NOT NULL,
+  expires_at  TEXT NOT NULL
+);
+
+CREATE TABLE merge_queue (
+  id          TEXT PRIMARY KEY,
+  project_id  TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  task_id     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  status      TEXT NOT NULL DEFAULT 'queued'
+              CHECK (status IN ('queued','running','merged','failed','cancelled')),
+  position    INTEGER NOT NULL DEFAULT 0,
+  strategy    TEXT NOT NULL DEFAULT 'squash',
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  started_at  TEXT,
+  finished_at TEXT,
+  error       TEXT
+);
+CREATE INDEX idx_merge_queue_project ON merge_queue(project_id, status, position);
+
+CREATE TABLE checkpoints (
+  id          TEXT PRIMARY KEY,
+  project_id  TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  task_id     TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+  run_id      TEXT REFERENCES runs(id) ON DELETE SET NULL,
+  label       TEXT NOT NULL,
+  kind        TEXT NOT NULL DEFAULT 'git-ref',
+  ref         TEXT NOT NULL,
+  metadata    TEXT NOT NULL DEFAULT '{}',
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX idx_checkpoints_project ON checkpoints(project_id, created_at);
+
+CREATE TABLE plan_variants (
+  id          TEXT PRIMARY KEY,
+  project_id  TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  label       TEXT,
+  status      TEXT NOT NULL DEFAULT 'draft'
+              CHECK (status IN ('draft','selected','archived')),
+  prd         TEXT,
+  stack       TEXT,
+  tasks       TEXT,
+  summary     TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  selected_at TEXT,
+  UNIQUE (project_id, name)
+);
+
+CREATE TABLE adrs (
+  id           TEXT PRIMARY KEY,
+  project_id   TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  title        TEXT NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'proposed'
+               CHECK (status IN ('proposed','accepted','rejected','superseded')),
+  context      TEXT NOT NULL DEFAULT '',
+  decision     TEXT NOT NULL,
+  consequences TEXT NOT NULL DEFAULT '',
+  task_id      TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX idx_adrs_project ON adrs(project_id, created_at);
+
+ALTER TABLE tasks ADD COLUMN risk TEXT CHECK (risk IN ('low','medium','high'));
+ALTER TABLE tasks ADD COLUMN complexity TEXT CHECK (complexity IN ('low','medium','high'));
+`;
+
 export const migrations: Migration[] = [
   { version: 1, name: "init", sql: initSql },
   { version: 2, name: "workspace_audit", sql: workspaceAuditSql },
@@ -407,6 +543,7 @@ export const migrations: Migration[] = [
   { version: 10, name: "expanded_chat_tools", sql: expandedChatToolsSql },
   { version: 11, name: "planning_sessions", sql: planningSessionsSql },
   { version: 12, name: "deployments_custom_providers", sql: deploymentsCustomProvidersSql },
+  { version: 13, name: "verification_workflow", sql: verificationWorkflowSql },
 ];
 
 export interface PendingMigration {
@@ -496,7 +633,9 @@ function inferSchemaVersion(raw: SqliteDatabase): number {
   if (!tableExists(raw, "planning_sessions")) return version;
   version = 11;
   if (tableSql(raw, "deployments").includes("CHECK (provider IN")) return version;
-  return 12;
+  version = 12;
+  if (!tableExists(raw, "verification_evidence")) return version;
+  return 13;
 }
 
 function detectSchemaVersion(raw: SqliteDatabase): number {

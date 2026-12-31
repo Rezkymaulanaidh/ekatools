@@ -17,7 +17,16 @@ export type IdPrefix =
   | "chm"
   | "cht"
   | "pln"
-  | "plm";
+  | "plm"
+  | "ver"
+  | "evd"
+  | "chk"
+  | "cmd"
+  | "lck"
+  | "mq"
+  | "chp"
+  | "pvar"
+  | "adr";
 
 function encodeTime(timestamp: number, length: number): string {
   let remaining = timestamp;

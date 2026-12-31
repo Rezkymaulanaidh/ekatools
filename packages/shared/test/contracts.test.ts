@@ -151,10 +151,14 @@ describe("contract: project config v1", () => {
         "category",
         "contextPolicy",
         "continuous",
+        "definitionOfDone",
         "deploy",
+        "execution",
+        "github",
         "id",
         "liveScreen",
         "model",
+        "monorepo",
         "name",
         "outputLanguage",
         "policy",
@@ -162,6 +166,7 @@ describe("contract: project config v1", () => {
         "sandbox",
         "schemaVersion",
         "tags",
+        "verification",
       ]
     `);
     expect(parsed).toMatchInlineSnapshot(`
@@ -183,10 +188,34 @@ describe("contract: project config v1", () => {
           "autoApprove": false,
           "enabled": false,
         },
+        "definitionOfDone": {
+          "enforceOnApproval": true,
+          "maxChangedFiles": null,
+          "minCoverageDelta": null,
+          "requireAcceptanceCriteria": true,
+          "requiredChecks": [
+            "lint",
+            "typecheck",
+            "test",
+          ],
+        },
         "deploy": {
           "buildCommand": null,
           "outputDir": null,
           "provider": null,
+        },
+        "execution": {
+          "lockTtlMinutes": 120,
+          "maxConcurrentTasks": 2,
+          "maxWipTasks": 3,
+          "mergeQueue": true,
+        },
+        "github": {
+          "autoPullRequest": false,
+          "issueImport": true,
+          "repository": null,
+          "syncChecks": true,
+          "syncReviewComments": true,
         },
         "id": "prj_contract",
         "liveScreen": {
@@ -195,6 +224,12 @@ describe("contract: project config v1", () => {
         "model": {
           "executor": null,
           "planner": null,
+        },
+        "monorepo": {
+          "affectedOnly": true,
+          "autoDetect": true,
+          "enabled": false,
+          "packages": [],
         },
         "name": "Contract App",
         "outputLanguage": "en",
@@ -218,6 +253,13 @@ describe("contract: project config v1", () => {
         },
         "schemaVersion": 1,
         "tags": [],
+        "verification": {
+          "autoRepairAttempts": 0,
+          "autoRun": true,
+          "commands": [],
+          "enabled": true,
+          "timeoutSeconds": 600,
+        },
       }
     `);
   });
@@ -226,77 +268,114 @@ describe("contract: project config v1", () => {
     expect(
       defaultProjectConfig({ id: "prj_contract", name: "Contract App" }),
     ).toMatchInlineSnapshot(`
-        {
-          "agent": {
-            "default": "builtin",
-            "fallback": [
-              "opencode",
-            ],
-          },
-          "baseBranch": "main",
-          "budget": {
-            "tokensPerRun": 200000,
-            "usdPerDay": 10,
-          },
-          "category": "other",
-          "contextPolicy": "standard",
-          "continuous": {
-            "autoApprove": false,
-            "enabled": false,
-          },
-          "deploy": {
-            "buildCommand": null,
-            "outputDir": null,
-            "provider": "vercel",
-          },
-          "id": "prj_contract",
-          "liveScreen": {
-            "visionOverride": "auto",
-          },
-          "model": {
-            "executor": null,
-            "planner": null,
-          },
-          "name": "Contract App",
-          "notifications": {
-            "desktop": false,
-          },
-          "outputLanguage": "en",
-          "policy": {
-            "allow": [
-              "bun install",
-              "bun test",
-              "bun run build",
-              "npm test",
-            ],
-            "deny": [
-              "sudo",
-              "rm -rf /",
-              "git push --force",
-              "curl * | sh",
-            ],
-            "mode": "standard",
-            "requireConfirmation": [
-              "rm -rf node_modules",
-              "git reset --hard",
-            ],
-          },
-          "preview": {
-            "apps": [],
-            "command": null,
-            "idleTimeoutMinutes": 60,
-            "port": null,
-          },
-          "sandbox": {
-            "envAllowlist": [],
-            "image": "",
-            "mode": "none",
-            "network": "none",
-          },
-          "schemaVersion": 1,
-          "tags": [],
-        }
-      `);
+      {
+        "agent": {
+          "default": "builtin",
+          "fallback": [
+            "opencode",
+          ],
+        },
+        "baseBranch": "main",
+        "budget": {
+          "tokensPerRun": 200000,
+          "usdPerDay": 10,
+        },
+        "category": "other",
+        "contextPolicy": "standard",
+        "continuous": {
+          "autoApprove": false,
+          "enabled": false,
+        },
+        "definitionOfDone": {
+          "enforceOnApproval": true,
+          "maxChangedFiles": null,
+          "minCoverageDelta": null,
+          "requireAcceptanceCriteria": true,
+          "requiredChecks": [
+            "lint",
+            "typecheck",
+            "test",
+          ],
+        },
+        "deploy": {
+          "buildCommand": null,
+          "outputDir": null,
+          "provider": "vercel",
+        },
+        "execution": {
+          "lockTtlMinutes": 120,
+          "maxConcurrentTasks": 2,
+          "maxWipTasks": 3,
+          "mergeQueue": true,
+        },
+        "github": {
+          "autoPullRequest": false,
+          "issueImport": true,
+          "repository": null,
+          "syncChecks": true,
+          "syncReviewComments": true,
+        },
+        "id": "prj_contract",
+        "liveScreen": {
+          "visionOverride": "auto",
+        },
+        "model": {
+          "executor": null,
+          "planner": null,
+        },
+        "monorepo": {
+          "affectedOnly": true,
+          "autoDetect": true,
+          "enabled": false,
+          "packages": [],
+        },
+        "name": "Contract App",
+        "notifications": {
+          "desktop": false,
+        },
+        "outputLanguage": "en",
+        "policy": {
+          "allow": [
+            "bun install",
+            "bun test",
+            "bun run build",
+            "npm test",
+          ],
+          "deny": [
+            "sudo",
+            "rm -rf /",
+            "git push --force",
+            "curl * | sh",
+          ],
+          "mode": "standard",
+          "requireConfirmation": [
+            "rm -rf node_modules",
+            "git reset --hard",
+          ],
+        },
+        "preview": {
+          "apps": [],
+          "command": null,
+          "idleTimeoutMinutes": 60,
+          "port": null,
+        },
+        "sandbox": {
+          "envAllowlist": [],
+          "image": "",
+          "mode": "none",
+          "network": "none",
+        },
+        "schemaVersion": 1,
+        "tags": [],
+        "verification": {
+          "autoRepairAttempts": 0,
+          "autoRun": true,
+          "commands": [],
+          "enabled": true,
+          "timeoutSeconds": 600,
+        },
+      }
+    `);
   });
 
   it("rejects unknown keys, wrong schema versions, and missing required fields", () => {

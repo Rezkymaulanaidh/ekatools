@@ -266,9 +266,13 @@ describe("tasks repository", () => {
     const updated = await updateTask(handle.db, "T-02", {
       dependsOn: ["T-01"],
       title: "Renamed",
+      risk: "high",
+      complexity: "medium",
     });
     expect(updated?.dependsOn).toEqual(["T-01"]);
     expect(updated?.title).toBe("Renamed");
+    expect(updated?.risk).toBe("high");
+    expect(updated?.complexity).toBe("medium");
     expect(await updateTask(handle.db, "T-99", { title: "Missing" })).toBeUndefined();
 
     const created = await createTask(handle.db, "prj_test", {
@@ -280,10 +284,14 @@ describe("tasks repository", () => {
       requirementIds: ["R-01"],
       filesHint: [],
       dependsOn: ["T-01"],
+      risk: "low",
+      complexity: "high",
     });
     expect(created.id).toMatch(/^tsk_[0-9A-HJKMNP-TV-Z]{26}$/);
     expect(created.status).toBe("backlog");
     expect(created.dependsOn).toEqual(["T-01"]);
+    expect(created.risk).toBe("low");
+    expect(created.complexity).toBe("high");
 
     const injected = await createTask(handle.db, "prj_test", {
       id: "T-10",

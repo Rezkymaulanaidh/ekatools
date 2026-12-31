@@ -45,6 +45,8 @@ export type UpdateTaskPatch = Partial<
     | "branch"
     | "worktreePath"
     | "baseSha"
+    | "risk"
+    | "complexity"
   >
 >;
 
@@ -63,6 +65,8 @@ interface TaskRow {
   worktreePath: string | null;
   baseSha: string | null;
   stale: number;
+  risk: "low" | "medium" | "high" | null;
+  complexity: "low" | "medium" | "high" | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -110,6 +114,8 @@ async function hydrateTasks(executor: DbExecutor, rows: TaskRow[]): Promise<Task
     worktreePath: row.worktreePath,
     baseSha: row.baseSha,
     stale: Boolean(row.stale),
+    risk: row.risk ?? null,
+    complexity: row.complexity ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }));
@@ -180,6 +186,8 @@ export async function replaceTasksForProject(
             requirementIds: JSON.stringify(task.requirementIds),
             filesHint: JSON.stringify(task.filesHint),
             stale: 0,
+            risk: task.risk ?? existing?.risk ?? null,
+            complexity: task.complexity ?? existing?.complexity ?? null,
             updatedAt: now,
           })
           .where("id", "=", task.id)
@@ -202,6 +210,8 @@ export async function replaceTasksForProject(
             worktreePath: null,
             baseSha: null,
             stale: 0,
+            risk: task.risk ?? null,
+            complexity: task.complexity ?? null,
             createdAt: now,
             updatedAt: now,
           })
@@ -293,6 +303,8 @@ export async function updateTask(
       branch?: string | null;
       worktreePath?: string | null;
       baseSha?: string | null;
+      risk?: "low" | "medium" | "high" | null;
+      complexity?: "low" | "medium" | "high" | null;
       updatedAt: string;
     } = { updatedAt: now };
 
@@ -310,6 +322,8 @@ export async function updateTask(
     if (patch.branch !== undefined) update.branch = patch.branch;
     if (patch.worktreePath !== undefined) update.worktreePath = patch.worktreePath;
     if (patch.baseSha !== undefined) update.baseSha = patch.baseSha;
+    if (patch.risk !== undefined) update.risk = patch.risk;
+    if (patch.complexity !== undefined) update.complexity = patch.complexity;
 
     await trx.updateTable("tasks").set(update).where("id", "=", id).execute();
 
@@ -353,6 +367,8 @@ export async function createTask(
         worktreePath: null,
         baseSha: null,
         stale: 0,
+        risk: task.risk ?? null,
+        complexity: task.complexity ?? null,
         createdAt: now,
         updatedAt: now,
       })

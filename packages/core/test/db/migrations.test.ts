@@ -56,6 +56,15 @@ const TABLE_NAMES = [
   "planning_sessions",
   "continuous_state",
   "analytics_events",
+  "verification_runs",
+  "verification_evidence",
+  "task_checks",
+  "review_comments",
+  "task_locks",
+  "merge_queue",
+  "checkpoints",
+  "plan_variants",
+  "adrs",
 ];
 
 describe("runMigrations", () => {
@@ -350,6 +359,33 @@ describe("migration safety", () => {
     const backupFiles = readdirSync(backupDir).filter((name) => name.endsWith(".db"));
     expect(backupFiles).toHaveLength(1);
     expect(backupFiles[0]).toContain(`state-v${LATEST_VERSION}-to-v${LATEST_VERSION + 1}-`);
+  });
+
+  it("upgrades a schema 12 database to verification workflow tables without losing tasks", () => {
+    const handle = open(freshDbPath());
+    runMigrations(handle.raw, {
+      list: migrations.filter((migration) => migration.version <= 12),
+      skipBackup: true,
+    });
+    handle.raw.exec(`
+      INSERT INTO projects (id, name, root_path, base_branch, output_language, agent_default, created_at, updated_at)
+      VALUES ('prj_v12', 'Legacy', '/tmp/v12', 'main', 'en', 'builtin', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z');
+      INSERT INTO tasks (id, project_id, title, description, acceptance, created_at, updated_at)
+      VALUES ('T-OLD', 'prj_v12', 'Old task', 'Keep me', '["ok"]', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z');
+    `);
+    const result = runMigrations(handle.raw, { list: migrations, skipBackup: true });
+    expect(result.applied).toEqual([13]);
+    expect(result.currentVersion).toBe(LATEST_VERSION);
+    const row = handle.raw
+      .query("SELECT title, risk, complexity FROM tasks WHERE id = 'T-OLD'")
+      .get() as { title: string; risk: string | null; complexity: string | null };
+    expect(row).toEqual({ title: "Old task", risk: null, complexity: null });
+    const tables = handle.raw
+      .query("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all() as Array<{ name: string }>;
+    for (const table of ["verification_runs", "review_comments", "merge_queue", "checkpoints"]) {
+      expect(tables.map((entry) => entry.name)).toContain(table);
+    }
   });
 
   it.each(migrations.slice(0, -1).map((migration) => ({ version: migration.version })))(
