@@ -1,9 +1,36 @@
-# Release checklist (0.6.0 prerelease, 0.5.0 prerelease, and 0.4.x/0.3.1 history)
+# Release checklist (0.7.0 prerelease, 0.6.0 prerelease, 0.5.0 prerelease, and 0.4.x/0.3.1 history)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
+
+**Status (2026-12-31 UTC):** `0.7.0` is the reliability and trust release
+prepared for publication as a **pre-release**. It adds backed-up SQLite
+migrations and `eka db migrate`, OS keychain provider secrets with
+`.env.local` fallback, `eka doctor` database/permissions checks and safe
+`--fix`, local redacted `eka diagnostics`, `eka upgrade` via `install.sh`,
+documented contracts with snapshot tests, a native macOS CI smoke job, and
+`docs/wsl.md`. Version manifests/constants are bumped to `0.7.0`; the full
+local automated gate and binary smoke are recorded below. Manual
+browser/live-provider/real-machine checks remain deferred to `v1.0`.
+
+## 0.7.0 (prerelease) — automated gates
+
+| Check | Evidence | Status |
+|---|---|---|
+| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2026-12-31): all seven declarations are `0.7.0` |
+| Lint (Biome) | `bun run lint` | PASS (2026-12-31, 0.7.0): 508 files checked, 0 errors, 36 warnings, 2 infos |
+| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2026-12-31, 0.7.0): `tsc --noEmit` exit 0 |
+| Test suite | `bun run test`; `bun run test:e2e` | PASS (2026-12-31, 0.7.0): 197 files passed / 1 skipped (198 total), 1627 tests passed / 2 skipped (1629 total), 210.83s; `test:e2e` 1 file / 1 test (7.61s). Coverage: statements 88.25%, branches 75.46%, functions 89.01%, lines 90.88%. Default run needs no Docker, network, or live providers |
+| Web production build | `bun run build:web` | PASS (2026-12-31, 0.7.0): Vite built 1627 modules in 28.77s; `dist/assets/index-NSVxUuck.js` (927.41 kB, gzip 287.68 kB) and `dist/assets/index-Dw4V24aC.css` (42.64 kB, gzip 8.53 kB); known chunk-size warnings only |
+| Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-31, 0.7.0): 57 eka commands in 18 files |
+| Binary build + smoke | `bun run build:web`; `bun run build:binary`; `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2026-12-31, 0.7.0): built `dist/eka` 160.81 MB; binary reports `Binary version: 0.7.0`, serves embedded web UI at `/` with asset `/assets/index-NSVxUuck.js` |
+| Release binaries | `.github/workflows/release.yml` (tag push `v0.7.0`) | PENDING — push/tag after local gate |
+| macOS CI smoke | `.github/workflows/ci.yml` `macos-smoke` job (`macos-latest`, build + `scripts/smoke-binary.sh ./dist/eka`) | PENDING — configured; runs on push/PR, not executed locally |
+| Keychain/migration/doctor/diagnostics/upgrade tests | targeted suites included in the full test suite: `legacy-migration`, `db-migrate`, keychain/secrets, `doctor`, `diagnostics`, `upgrade`, `contracts` | PASS (2026-12-31, 0.7.0): included in the 1627 passed tests and contract snapshot tests |
+| AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING** — not run for 0.7.0 |
+| Manual/live checks | real keychain, real clean machine, live provider, real Docker, live install/upgrade, WSL and macOS manual run | **PENDING** — manual tests deferred to `v1.0` |
 
 **Status (2026-12-31 UTC):** `0.6.0` is a **pre-release** published on
 2026-12-31 at

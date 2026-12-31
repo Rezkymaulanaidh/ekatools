@@ -118,9 +118,7 @@ describe("legacy migrations from 0.0.x dev builds", () => {
     // re-applying migration 1, then applies every later migration.
     const result = runMigrations(handle.raw);
     expect(result.applied).toEqual(
-      migrations
-        .map((migration) => migration.version)
-        .filter((version) => version > 1),
+      migrations.map((migration) => migration.version).filter((version) => version > 1),
     );
     expect(result.currentVersion).toBe(migrations[migrations.length - 1]?.version);
     expect(schemaVersion(handle)).toBe(String(migrations[migrations.length - 1]?.version));

@@ -6,6 +6,71 @@ Symptoms, causes, fixes. Error codes reference the [API error envelope](api.md#e
 
 `ekatools` is not installed globally. From the repository root, run commands with `bun packages/cli/src/index.ts <args>`, or add the repo to your path. `eka doctor` verifies the runtime itself.
 
+## `eka doctor` reports warnings or failed checks
+
+`eka doctor` checks the runtime, project files, database schema, permissions
+on `.ekatools/.env.local`, plugins, providers, and agent CLIs. Warnings stay
+non-fatal (`ok: true`); failed checks make it exit non-zero. To apply only safe
+local fixes, run:
+
+```bash
+eka doctor --fix
+```
+
+`--fix` applies pending database migrations with a pre-migration backup,
+tightens `.ekatools/.env.local` to mode `0600`, and adds the managed
+`.ekatools/` block to `.gitignore` for an existing git project. It never
+initializes a missing project, installs tools, or removes files; JSON output
+adds `fixes: [...]` (and human output lists `Applied fixes:`). If a check needs
+a newer CLI for an incompatible database, upgrade instead of forcing a fix.
+
+## `eka diagnostics` bundle or redaction questions
+
+Write a local bug-report bundle with:
+
+```bash
+eka diagnostics
+eka diagnostics --include-logs --out reports/diagnostics.json
+```
+
+The bundle contains version, platform, Node/Bun runtime, project summary,
+database schema summary, the same checks as `eka doctor` (without `--fix`), and
+with `--include-logs` redacted tails of up to 20 recent `.log` files under
+`.ekatools` (8 KiB each). The file is written with mode `0600`; the default
+path is `.ekatools/diagnostics-<timestamp>.json`. No environment variables or
+raw `.env` contents are included, and known secrets, token patterns, key-like
+assignments, URL credentials, and the absolute home path are redacted. The
+redaction is best-effort: review the file before attaching it to an issue.
+Nothing is uploaded anywhere. If a secret still appears, remove it manually and
+rotate that credential.
+
+## `eka upgrade` fails or refuses to run
+
+- `eka upgrade --check` only reads the latest GitHub release metadata for the
+  selected channel and never changes the binary. The default channel is
+  `pre-release`; use `--channel release` for stable, or set `EKA_CHANNEL`.
+- Running `eka upgrade` without `--check` requires the installed standalone
+  binary. From a source checkout it fails with `VALIDATION_ERROR`; use
+  `--dry-run` to print the official `install.sh` command without executing it,
+  or run `install.sh` yourself.
+- If the installed version is newer than the channel's latest release, the
+  command refuses to downgrade. Downgrade explicitly with
+  `install.sh downgrade <version>` (`--channel` and `--tag` rules in the
+  installer) or switch channels.
+- A GitHub lookup failure, missing stable/pre-release channel, or installer
+  exit reports the error with remediation and the command to run manually.
+  Check network access to `api.github.com` and
+  `raw.githubusercontent.com`, and rerun with `--dry-run` to inspect the
+  installer command. The installer still verifies checksums and its downgrade
+  guard.
+
+## Windows (WSL) support
+
+Windows native is not supported. Use WSL 2 with Ubuntu and keep projects on
+the Linux filesystem, not `/mnt/c`. The [WSL guide](wsl.md) covers install,
+studio access from the Windows browser, keychain fallback, Docker integration,
+and WSL-specific limitations.
+
 ## `AUTH_NO_MODEL_CONFIGURED` (exit 1)
 
 No provider key and no model configured. Fix:

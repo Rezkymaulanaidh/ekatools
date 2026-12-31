@@ -3,6 +3,67 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.7.0 — 2026-12-31 (release preparation; prerelease)
+
+No new runtime dependencies. Reliability and trust release: safer database
+migrations, OS keychain storage, doctor fixes, redacted diagnostics, upgrade
+checks, contract freeze documentation, and cross-OS CI.
+
+### Added
+
+- **Migration safety.** Pending migrations are planned before writing, every
+  real migration first creates a `VACUUM INTO` backup under
+  `.ekatools/backups/migrations/` (mode `0600`), databases created by a newer
+  version fail with `DATABASE_INCOMPATIBLE` plus `details.databaseVersion` /
+  `details.supportedVersion`, and legacy schemas are inferred and covered by
+  historical migration tests.
+- **`eka db migrate [--dry-run]`.** Inspect pending migrations on a disposable
+  copy without mutating the real database or WAL sidecars, or apply them with
+  backup and report `backupPath`.
+- **OS keychain provider keys.** `eka config set-key`, the web settings, and
+  deploy secret resolution store provider keys in macOS Keychain (`security`)
+  or Linux Secret Service (`secret-tool`) through an injectable backend, with
+  graceful `.ekatools/.env.local` (mode `0600`) fallback and an explicit
+  fallback reason. `.env.local` keeps only `EKA_KEYCHAIN:<provider>` references
+  when the keychain is used; the keychain is disabled under test.
+- **`eka doctor` database/permissions checks and safe `--fix`.** Reports schema
+  readiness and `.env.local` permissions, migrates with a backup, tightens
+  `.env.local` to `0600`, and adds the managed `.ekatools/` `.gitignore` block
+  for existing git projects. It never initializes projects or installs tools.
+  JSON includes `fixes` when `--fix` ran; human output lists `Applied fixes:`.
+- **Redacted diagnostics bundle.** `eka diagnostics [--out <file>]
+  [--include-logs] [--json]` writes a local `0600` JSON bundle with version,
+  platform, runtime, project/database summaries, doctor checks, and optional
+  redacted log tails. It never includes env vars or raw `.env` contents and
+  redacts known secrets, tokens, key-like assignments, URL credentials, and
+  the absolute home path. Nothing is uploaded.
+- **`eka upgrade`.** `eka upgrade --check` compares the installed version with
+  the latest GitHub release on `pre-release` (default) or `release`; `eka
+  upgrade` delegates to the official `install.sh` after the same check, with
+  `--dry-run`, source-checkout refusal, downgrade refusal, and checksum
+  verification by the installer. `EKA_CHANNEL` and `EKA_REPOSITORY` override
+  the defaults.
+- **Contract freeze preparation.** `docs/contracts.md` documents the CLI/JSON
+  envelope, HTTP error envelope and status mapping, project config v1,
+  plugin API v1 capability boundaries, and deprecation policy, backed by
+  snapshot tests in `packages/shared/test/contracts.test.ts`,
+  `packages/core/test/plugins/contracts.test.ts`, and
+  `packages/cli/test/contracts.test.ts`.
+- **Cross-OS CI and WSL docs.** CI adds a native macOS build and
+  `scripts/smoke-binary.sh` job; `docs/wsl.md` documents the supported WSL 2
+  workflow and limitations.
+
+### Changed
+
+- Version bumped to `0.7.0`.
+- README, troubleshooting, security notes, release checklist, and roadmap
+  updated for keychain storage, migration safety, doctor fixes, diagnostics,
+  upgrades, contracts, and WSL; stale continuous-mode wording now describes
+  the single foreground `eka open` studio process.
+- Existing `schemaVersion: 1` project configs, JSON envelopes, plugin API v1,
+  and upgrade behavior remain compatible. Manual/live checks stay deferred to
+  `v1.0`.
+
 ## 0.6.0 — 2026-12-30 (release preparation; not published)
 
 No new runtime dependencies. Repairs MCP setup for OpenCode, Claude Code, Codex,

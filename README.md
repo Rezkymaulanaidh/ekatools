@@ -20,12 +20,17 @@ own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.6.0` beta (release preparation; tagging
-and publication await explicit approval). The 0.6.0 release repairs MCP setup
-with an installer for OpenCode, Claude Code, Codex, and Cursor, adds opt-in
-private-LAN studio access for phones on the same Wi-Fi or hotspot, and delivers
-module-map export with truncation warnings, monorepo multi-app previews, and a
-user-level plugin API for adapters and deploy providers. It retains the `0.5.0`
+The full loop is implemented in the `0.7.0` beta (release preparation; tagging
+and publication await explicit approval). The 0.7.0 reliability release adds
+safe SQLite migrations with dry-run planning and automatic pre-migration
+backups, OS keychain storage for provider keys with `.env.local` fallback,
+`eka doctor --fix` for safe local repairs, redacted local diagnostics bundles,
+`eka upgrade` with installer delegation, and frozen contract documentation plus
+snapshot tests. It retains the `0.6.0` MCP installer for OpenCode, Claude Code,
+Codex, and Cursor, opt-in private-LAN studio access for phones on the same
+Wi-Fi or hotspot, module-map export with truncation warnings, monorepo
+multi-app previews, and a user-level plugin API for adapters and deploy
+providers; the `0.5.0`
 visual `DESIGN.md` preview, guided custom planning chat, canonical Markdown and
 long-form PRDs with compact board digests, and `eka mcp` stdio server; the
 `0.4.4` project categories and tags, optional `DESIGN.md` design guides, live
@@ -455,8 +460,8 @@ settings section treatments. All motion respects `prefers-reduced-motion`.
 - [Bun](https://bun.sh) 1.5.0 or newer
 - Git 2.30 or newer
 
-Windows is not supported natively; use WSL (see
-[docs/troubleshooting.md](docs/troubleshooting.md)).
+Windows is not supported natively; use WSL 2 with a Linux distribution (see
+[docs/wsl.md](docs/wsl.md)).
 
 ## Install
 
@@ -500,7 +505,7 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 
 In an interactive terminal it asks which channel to use:
 
-1. **Pre-release** (default) — newest published beta, currently `v0.5.0`.
+1. **Pre-release** (default) — newest published beta, currently `v0.7.0`.
 2. **Release** — newest stable release; gives a clear error until one exists.
 
 For scripts, pick a channel explicitly. The same script handles install,
@@ -510,7 +515,7 @@ update/upgrade, and downgrade:
 # Install (defaults to pre-release when stdin is not interactive)
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel pre-release
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel release
-curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.5.0
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.7.0
 
 # Update or upgrade (alias) to the latest build on a channel
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
@@ -550,13 +555,13 @@ bash install.sh update --channel pre-release
 ### Download a prebuilt release binary manually
 
 No Bun install is needed for the standalone binary either. Grab the build for
-your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.5.0)
-(0.5.0 is a prerelease, so `/releases/latest` will 404), verify it against
+your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.7.0)
+(0.7.0 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.5.0/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.5.0/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.7.0/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.7.0/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -564,13 +569,14 @@ chmod +x eka
 
 Supported builds: `eka-linux-x64`, `eka-linux-arm64`, `eka-darwin-arm64`,
 `eka-darwin-x64` (macOS binaries are cross-compiled on Linux; report anything
-that does not run). Windows needs WSL.
+that does not run). macOS CI also builds and smoke-tests a native macOS
+binary on every push. Windows needs WSL 2 ([docs/wsl.md](docs/wsl.md)).
 
 ## Quickstart
 
 ```bash
 eka init --name invoice-app --idea "Invoice app for freelancers"
-eka doctor                       # runtime, project, provider keys, agent CLIs
+eka doctor                       # runtime, project, database, permissions, provider keys, agent CLIs
 eka config set-key openai        # BYOK: openai, anthropic, google, openrouter, groq, mistral, ollama
 eka plan                         # PRD + stack + task graph, versioned
 eka board                        # task board with dependencies
@@ -586,7 +592,7 @@ Useful next steps:
 
 ```bash
 eka build --all --yes            # run every ready task sequentially in this terminal
-eka continuous start             # enable the durable server-side queue (daemon required)
+eka continuous start             # enable the durable queue (requires `eka open` running)
 eka continuous status            # inspect continuous state and queued/active/ready ids
 eka logs T-01 --follow           # stream persisted run events
 eka export --format markdown     # export the plan as Markdown docs
@@ -614,12 +620,49 @@ See [docs/quickstart.md](docs/quickstart.md) for a step-by-step walkthrough.
 | Studio | Local web UI on `127.0.0.1` by default, with opt-in private-LAN binding (`eka open --host lan`) for trusted Wi-Fi/hotspot devices, read-only Web access status, Bearer-token + CSRF protected API, exact Host/Origin allowlisting, SSE event streams, collapsible desktop sidebar, `Ctrl/Cmd+K` command palette, and reduced-motion-safe UI improvements. |
 | Plugins | User-level JavaScript modules can contribute agent adapters and deploy providers; configured only in `~/.config/ekatools/plugins.json` / `$EKA_CONFIG_DIR/plugins.json` or `EKATOOLS_PLUGIN_PATHS`, never auto-loaded from a project checkout. Inspect with `eka plugins list` and `eka plugins validate <path>`; built-in IDs stay compatible. |
 | Insights | Task graph and module map as Mermaid/JSON; module-map scanning is bounded at 400 files with truncation warnings and UI copy/SVG/2x PNG export. |
-| Maintenance | Event retention and log pruning, SQLite vacuum/export, and doctor checks with remediation hints. |
+| Reliability | Safe SQLite migrations with dry-run planning (`eka db migrate --dry-run`), automatic pre-migration backups (`0600`), a newer-database guard (`DATABASE_INCOMPATIBLE`), `eka doctor --fix` for local reversible repairs, and `eka upgrade` with `install.sh` delegation and downgrade protection. |
+| Secrets | Provider keys use the OS keychain when available (macOS `security`, Linux `secret-tool`) with an `EKA_KEYCHAIN:<provider>` reference in `0600` `.ekatools/.env.local`, falling back to plaintext `.env.local` with a reported reason; deploy tokens stay encrypted in SQLite. |
+| Diagnostics and contracts | `eka diagnostics` writes a mode-`0600` redacted local bundle for bug reports (opt-in `--include-logs`, no telemetry, no raw env files). Stable CLI/HTTP/config/plugin contracts and the deprecation policy are documented in [docs/contracts.md](docs/contracts.md) and pinned by snapshot tests. |
+| Maintenance | Event retention and log pruning, SQLite vacuum/export, backup/restore, and doctor checks with remediation hints. |
 
 State lives in `.ekatools/` (`project.json`, `state.db`, `worktrees/`,
 `previews/`, `deployments/`, `.env.local`). Provider keys stay local with
 `0600` permissions and are never sent anywhere except the provider you call.
 See [docs/security.md](docs/security.md) for the threat model.
+
+## Reliability, secrets, and diagnostics
+
+Day-to-day maintenance commands:
+
+```bash
+eka db migrate --dry-run         # inspect pending schema migrations without writing
+eka db migrate                   # migrate with an automatic backup first
+eka doctor --fix                 # migrate and tighten .env.local permissions when safe
+eka diagnostics --include-logs   # write a redacted local bundle to .ekatools/diagnostics-*.json
+eka upgrade --check              # compare with the latest pre-release (or --channel release)
+```
+
+- **Migrations** create `.ekatools/backups/migrations/state-v<from>-to-v<to>-<timestamp>.db`
+  before applying changes, infer legacy schema versions, and refuse databases
+  newer than the running app with `DATABASE_INCOMPATIBLE` without modifying
+  them. See [docs/troubleshooting.md](docs/troubleshooting.md).
+- **Secrets** use the OS keychain where available. When the keychain is
+  unavailable, ekatools stores the key in `.ekatools/.env.local` (mode `0600`)
+  and reports why; `.env.local` contains only `EKA_KEYCHAIN:<provider>` when a
+  keychain secret is used.
+- **Doctor** reports runtime, project, database, permissions, plugins,
+  providers, and agent checks. `--fix` only runs local reversible fixes
+  (migration with backup, `.env.local` `chmod 0600`, managed `.gitignore`
+  block) and never initializes a project or installs tools.
+- **Diagnostics** are local-only and opt-in. Bundles redact known secret
+  values, token patterns, key-like assignments, URL credentials, and absolute
+  home paths, and never include raw `.env` contents. Review the file before
+  sharing.
+- **Contracts** for the CLI JSON envelope, HTTP error envelope and status
+  mapping, `project.json` v1, plugin API v1, and deprecation policy live in
+  [docs/contracts.md](docs/contracts.md) and are pinned by contract tests.
+- **Windows** users should follow [docs/wsl.md](docs/wsl.md) (WSL 2, Linux
+  filesystem, keychain/Docker caveats, and Windows browser access).
 
 ## GitHub Actions and automation
 
@@ -628,7 +671,7 @@ repository secrets are required; workflows use the built-in `GITHUB_TOKEN`.
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push to `main`, pull requests, manual | Runs lint, typecheck, full test suite, docs-command verification, CLI E2E flow, and bench; builds web + binary and uploads `dist/eka` as a workflow artifact. |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push to `main`, pull requests, manual | Runs lint, typecheck, full test suite, docs-command verification, CLI E2E flow, and bench; builds web + binary on Linux and uploads `dist/eka` as a workflow artifact; builds and smoke-tests a native macOS binary. |
 | [`.github/workflows/release.yml`](.github/workflows/release.yml) | Tags matching `v*`, manual | Verifies the tag matches `package.json`, runs checks, cross-compiles `eka` for Linux x64/arm64 and macOS arm64/x64, attaches per-file SHA-256 checksums, and creates (or updates) a GitHub Release with a combined `SHA256SUMS`. Manual runs build artifacts without publishing. |
 | [`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml) | Dependabot pull requests | Enables squash auto-merge for patch and minor updates once required checks pass, then triggers CI on `main` so the protected branch runs against the merged lockfile. Major updates stay manual. |
 | [`.github/dependabot.yml`](.github/dependabot.yml) | Weekly schedule | Opens grouped pull requests for Bun dependencies (root and the preview fixture) and GitHub Actions versions. |
@@ -649,9 +692,9 @@ Releases are tag-driven and automatic:
 
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
-# 2. Commit, then tag and push (example: next version v0.6.0)
-git tag v0.6.0
-git push origin v0.6.0
+# 2. Commit, then tag and push (example: next version v0.7.0)
+git tag v0.7.0
+git push origin v0.7.0
 ```
 
 The tag must equal `v` plus the root `package.json` version. `0.x` tags are
@@ -691,16 +734,20 @@ policy allowing the `pull_request_target` event.
   apps require explicit selection (`appId` API or web selector) and otherwise
   return `409 PREVIEW_APP_REQUIRED`. Configured `preview.apps` replace
   auto-detection.
-- Windows native is not supported; use WSL ([docs/troubleshooting.md](docs/troubleshooting.md)).
+- Windows native is not supported; use WSL 2 with the Linux binary and keep
+  projects on the Linux filesystem ([docs/wsl.md](docs/wsl.md)). WSL may lack a
+  desktop keychain session and falls back to `.env.local`; Docker sandbox needs
+  Docker Desktop WSL integration or Docker Engine inside WSL.
 - External agent adapters are not a sandbox by default: they run with your full
   user privileges ([docs/security.md](docs/security.md)). The opt-in Docker
   sandbox covers `run_command` and adapter processes, not host file tools or the
   agent loop; Docker daemon access is root-equivalent, images are never pulled
   automatically, and the image must include the needed shell/toolchain/adapter
   ([docs/sandbox.md](docs/sandbox.md)).
-- Continuous mode is single-server (one loopback studio process per state DB),
-  auto-approval is off by default (and allowlist/allowlist-exclusion restricted),
-  and failed/interrupted runs are never retried silently
+- Continuous mode runs inside the single `eka open` studio process (one server
+  per state DB; it is foreground, not a system service), auto-approval is off by
+  default and limited to the guarded docs/markdown/fixture allowlist, and
+  failed/interrupted runs are never retried silently
   ([docs/continuous.md](docs/continuous.md)).
 - GitHub pull request creation requires a GitHub `origin` remote and an
   authenticated `gh` CLI; it only runs after full approval with committed
@@ -711,8 +758,10 @@ policy allowing the `pull_request_target` event.
 - Desktop notifications are opt-in and best-effort: Linux requires
   `notify-send` and macOS requires `osascript`; unavailable binaries or
   unsupported platforms are skipped silently.
-- macOS binaries are cross-compiled on Linux and not smoke-tested on macOS
-  runners; release CI smoke-tests the embedded web UI on Linux x64 only.
+- Release macOS binaries are cross-compiled on Linux; CI builds and smoke-tests
+  a native macOS binary on `macos-latest` (`macos-smoke`), while release CI
+  smoke-tests the embedded web UI on Linux x64 only. Manual macOS checks remain
+  deferred to `v1.0`.
 - Web AI agent chat is web-only (no CLI chat command), requires explicit
   per-call approval, and is not a sandbox: approved tools and commands run as the
   server user. See [docs/chat.md](docs/chat.md).
@@ -773,7 +822,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for the `0.6.0` release plan and later milestones. The product plan lives
+[ROADMAP.md](ROADMAP.md) for the `0.7.0` release plan and later milestones. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation
@@ -793,6 +842,7 @@ in [plan.md](plan.md).
 | [Deploy](docs/deploy.md) | Built-in and plugin providers, env vars, rollback |
 | [Plugins](docs/plugins.md) | User-level adapter and deploy-provider plugin API, configuration, security, validation |
 | [Troubleshooting](docs/troubleshooting.md) | Symptoms, causes, fixes |
+| [Windows via WSL](docs/wsl.md) | Supported WSL 2 workflow, Linux filesystem, keychain/Docker caveats |
 | [Security](docs/security.md) | Threat model and reporting |
 | [License FAQ](docs/license-faq.md) | License questions |
 | [Release checklist](docs/release-checklist.md) | Release evidence and known limitations |

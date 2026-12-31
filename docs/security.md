@@ -115,6 +115,21 @@ shows every blocked attempt.
 - **Deploy secrets.** Deploy provider tokens and project environment variables
   remain encrypted in the local SQLite database via the machine key; they are
   not written to plaintext project files.
+- **Diagnostics are local and redacted.** `eka diagnostics` never uploads
+  anything and never embeds raw environment variables or `.env` contents. The
+  bundle is written with mode `0600` and includes version/platform/runtime,
+  project and database summaries, `eka doctor` checks, and only with
+  `--include-logs` redacted tails of recent project logs. Known secrets,
+  token patterns, key-like assignments, URL credentials, and the absolute home
+  directory path are redacted on a best-effort basis; review the file before
+  sharing it. The bundle is not a substitute for secret rotation.
+- **Migrations and doctor fixes are backed up.** Real schema migrations create
+  a `VACUUM INTO` backup under `.ekatools/backups/migrations/` (mode `0600`)
+  before changing the database; a newer database is refused with
+  `DATABASE_INCOMPATIBLE`. `eka doctor --fix` only applies migrations with a
+  backup, sets `.ekatools/.env.local` to `0600`, and adds the managed
+  `.ekatools/` `.gitignore` block for an existing git project; it never
+  initializes projects or installs tools.
 
 ## Continuous mode and auto-approval
 
