@@ -34,6 +34,7 @@ export * from "./deploy/env-store";
 export * from "./deploy/providers";
 export * from "./deploy/secrets";
 export * from "./design/design-md";
+export * from "./diagnostics";
 export * from "./export";
 export * from "./export/json";
 export * from "./export/managed-block";

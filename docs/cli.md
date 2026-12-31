@@ -72,6 +72,22 @@ eka doctor [--fix]
 
 Prints one line per check with status (`✓`, `!`, `✗`) and a remediation when failing. Checks: Bun >= 1.5, Git >= 2.30, project initialization, SQLite database schema (up to date, pending migrations, missing, or `DATABASE_INCOMPATIBLE` for newer databases), `.ekatools/.env.local` permissions (`0600` expected), loaded user plugins (load/config errors fail the `plugins` check with remediation), each model provider key (including OS keychain-backed keys), Ollama reachability, agent CLIs detected through the active plugin registry (`opencode`, `claude`, `cursor-agent`, `aider`, plus plugin adapters), deploy tokens. Exits `1` when any check fails (warnings do not fail). `--fix` reports applied fixes in human output and in JSON; without `--fix` nothing is modified. JSON: `{ok, version, checks: [{id, label, status, detail, remediation?}], fixes?: string[]}` (`fixes` is present when `--fix` is used).
 
+## eka diagnostics
+
+Write a redacted local diagnostics bundle for bug reports.
+
+```text
+eka diagnostics [--out <file>] [--include-logs] [--json]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--out <file>` | Write the bundle to this path instead of `.ekatools/diagnostics-<timestamp>.json` |
+| `--include-logs` | Include redacted tails of project `.log` files (up to 20 recent files, 8 KiB each) |
+| `--json` | Print a machine-readable summary instead of human text |
+
+The bundle file is written with mode `0600` and contains `{generatedAt, toolVersion, platform, node, project?, database?, doctor, logs?}`. It runs the same checks as `eka doctor` (without `--fix`), summarizes project detection and database schema state, and never includes raw `.env` contents or environment variables. Known secret values, token patterns, key-like assignments, URL credentials, and the absolute home directory path are redacted on a best-effort basis; review the file before sharing. JSON output for the command itself is `{path, bytes, generatedAt, toolVersion}`.
+
 ## eka plan
 
 Generate PRD, stack, and tasks for the project.
