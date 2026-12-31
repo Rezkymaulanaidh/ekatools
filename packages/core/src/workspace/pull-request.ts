@@ -13,6 +13,7 @@ import { getSetting, setSetting } from "../db/repositories/settings";
 import { getTaskById } from "../db/repositories/tasks";
 import type { Database } from "../db/schema";
 import { findOnPath } from "../deploy/providers";
+import { buildPullRequestDescription } from "../github";
 import { branchExists, getGitStatus, runGit } from "./git";
 
 export interface CreateTaskPullRequestInput {
@@ -252,16 +253,7 @@ function defaultTitle(task: TaskDto): string {
 }
 
 function defaultBody(task: TaskDto): string {
-  const lines = [`Task ${task.id}: ${task.title}`, ""];
-  if (task.description.trim().length > 0) {
-    lines.push(task.description.trim(), "");
-  }
-  if (task.acceptance.length > 0) {
-    lines.push("Acceptance criteria:");
-    for (const item of task.acceptance) lines.push(`- ${item}`);
-  }
-  lines.push("", "Created with ekatools.");
-  return lines.join("\n");
+  return buildPullRequestDescription(task);
 }
 
 function normalizeTitle(request: CreatePullRequestRequest, task: TaskDto): string {

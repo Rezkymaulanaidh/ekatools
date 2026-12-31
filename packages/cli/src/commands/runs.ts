@@ -1,4 +1,4 @@
-import { getTaskById, listRuns } from "@ekatools/core";
+import { compareTaskModelRuns, getTaskById, listRuns } from "@ekatools/core";
 import { EkaError } from "@ekatools/shared";
 import type { Command } from "commander";
 import { type CliContext, writeHuman, writeJson } from "../context";
@@ -10,7 +10,7 @@ export interface RunsOptions {
 }
 
 export function registerRunsCommand(program: Command, ctx: CliContext): void {
-  program
+  const runsCommand = program
     .command("runs [taskId]")
     .description("List runs, optionally filtered by task")
     .action(async (taskId: string | undefined, _opts: RunsOptions) => {
@@ -42,6 +42,34 @@ export function registerRunsCommand(program: Command, ctx: CliContext): void {
             finishedAt: run.finishedAt,
           }));
           writeHuman(ctx, formatRunsTable(rows));
+        }
+      } finally {
+        opened.close();
+      }
+    });
+
+  runsCommand
+    .command("compare <taskId>")
+    .description("Compare run cost, speed, and reliability across models for a task")
+    .action(async (taskId: string) => {
+      const opened = openProjectContext(ctx);
+      try {
+        const comparison = await compareTaskModelRuns(opened.project.dbHandle.db, taskId);
+        if (ctx.json) {
+          writeJson(ctx, comparison);
+        } else {
+          const lines = [`Model runs for ${comparison.taskId}`];
+          for (const model of comparison.models) {
+            const fastest =
+              model.fastestDurationMs !== null ? `${model.fastestDurationMs}ms` : "n/a";
+            lines.push(
+              `  ${model.model}: runs=${model.runs} success=${model.succeeded}/${model.runs} cost=$${model.totalCostUsd.toFixed(4)} fastest=${fastest}`,
+            );
+          }
+          lines.push(
+            `Winners: fastest=${comparison.winners.fastestModel ?? "n/a"}, cheapest=${comparison.winners.cheapestModel ?? "n/a"}, most reliable=${comparison.winners.mostReliableModel ?? "n/a"}`,
+          );
+          writeHuman(ctx, lines.join("\n"));
         }
       } finally {
         opened.close();

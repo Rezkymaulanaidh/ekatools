@@ -5,7 +5,7 @@ import { createDb, type DbHandle } from "../src/db/client";
 import { runMigrations } from "../src/db/migrations";
 import { createRun, updateRunStatus } from "../src/db/repositories/runs";
 import { updateTask } from "../src/db/repositories/tasks";
-import { planTaskRerun } from "../src/runs/rerun";
+import { compareTaskModelRuns, planTaskRerun } from "../src/runs/rerun";
 import { makeTempDir, removeDir } from "./helpers";
 
 const tempDirs: string[] = [];
@@ -152,6 +152,93 @@ describe("task rerun planner", () => {
     seedTask(handle, "T-01");
     await updateTask(handle.db, "T-01", { status: "done" });
     await expect(planTaskRerun(handle.db, "T-999")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("accepts a valid model override and rejects an invalid one", async () => {
+    const handle = freshHandle();
+    seedTask(handle, "T-01");
+    const latest = await createRun(handle.db, {
+      taskId: "T-01",
+      agent: "builtin",
+      model: "openai/gpt-4.1",
+      attempt: 1,
+    });
+    await updateRunStatus(handle.db, latest.id, { status: "failed" });
+    const plan = await planTaskRerun(handle.db, "T-01", "anthropic/claude-sonnet-4-5");
+    expect(plan.previousRun.id).toBe(latest.id);
+    expect(plan.nextAttempt).toBe(2);
+    await expect(planTaskRerun(handle.db, "T-01", "bad model")).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+  });
+
+  it("compares model runs by speed, cost, and reliability", async () => {
+    const handle = freshHandle();
+    seedTask(handle, "T-01");
+    const fast = await createRun(handle.db, {
+      taskId: "T-01",
+      agent: "builtin",
+      model: "fast/model",
+      attempt: 1,
+      now: "2026-12-22T00:00:00.000Z",
+    });
+    await updateRunStatus(handle.db, fast.id, {
+      status: "succeeded",
+      costUsd: 0.05,
+      steps: 4,
+      startedAt: "2026-12-22T00:00:00.000Z",
+      finishedAt: "2026-12-22T00:00:02.000Z",
+    });
+    const cheap = await createRun(handle.db, {
+      taskId: "T-01",
+      agent: "builtin",
+      model: "cheap/model",
+      attempt: 2,
+      now: "2026-12-22T00:01:00.000Z",
+    });
+    await updateRunStatus(handle.db, cheap.id, {
+      status: "succeeded",
+      costUsd: 0.01,
+      steps: 3,
+      startedAt: "2026-12-22T00:01:00.000Z",
+      finishedAt: "2026-12-22T00:01:10.000Z",
+    });
+    const failed = await createRun(handle.db, {
+      taskId: "T-01",
+      agent: "builtin",
+      model: "cheap/model",
+      attempt: 3,
+      now: "2026-12-22T00:02:00.000Z",
+    });
+    await updateRunStatus(handle.db, failed.id, {
+      status: "failed",
+      costUsd: 0.02,
+      steps: 5,
+      startedAt: "2026-12-22T00:02:00.000Z",
+      finishedAt: "2026-12-22T00:02:30.000Z",
+    });
+
+    const comparison = await compareTaskModelRuns(handle.db, "T-01");
+    expect(comparison.taskId).toBe("T-01");
+    expect(comparison.runs).toHaveLength(3);
+    expect(comparison.models.map((model) => model.model)).toEqual(["cheap/model", "fast/model"]);
+    const cheapModel = comparison.models.find((model) => model.model === "cheap/model");
+    expect(cheapModel).toMatchObject({
+      runs: 2,
+      succeeded: 1,
+      failed: 1,
+      successRate: 0.5,
+      totalCostUsd: 0.03,
+      fastestDurationMs: 10_000,
+    });
+    expect(comparison.winners).toEqual({
+      fastestModel: "fast/model",
+      cheapestModel: "cheap/model",
+      mostReliableModel: "fast/model",
+    });
+    await expect(compareTaskModelRuns(handle.db, "T-999")).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });

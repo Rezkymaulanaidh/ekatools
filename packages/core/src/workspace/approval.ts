@@ -20,6 +20,7 @@ import type { ProjectRow } from "../db/repositories/projects";
 import { getSetting, setSetting } from "../db/repositories/settings";
 import { getTaskById, updateTask } from "../db/repositories/tasks";
 import type { Database } from "../db/schema";
+import { readProjectConfig } from "../projects/config";
 import { promoteReadyTasks } from "./board";
 import { type ApprovedPatchResult, buildApprovedPatch, computeTaskDiff } from "./diff";
 import { getGitStatus, isGitRepository, resolveCommit, runGit, runGitChecked } from "./git";
@@ -615,10 +616,26 @@ async function finalizeApproval(
   };
 }
 
+function wantsPullRequestFor(request: ApproveTaskRequest, autoPullRequest: boolean): boolean {
+  if (request.createPullRequest === false) return false;
+  if (request.createPullRequest === true) return true;
+  if (request.pullRequest !== undefined) return true;
+  return autoPullRequest;
+}
+
+function projectAutoPullRequest(rootPath: string): boolean {
+  try {
+    return readProjectConfig(rootPath).github.autoPullRequest;
+  } catch {
+    return false;
+  }
+}
+
 export async function approveTaskChanges(input: ApproveTaskInput): Promise<ApproveTaskResponse> {
   const { db, project, taskId, pullRequestDeps } = input;
   const request = input.request ?? {};
   const task = await loadTask(db, project, taskId);
+  const autoPullRequest = projectAutoPullRequest(project.rootPath);
 
   if (task.status === "done") {
     const latest = await findLatestApprovalForTask(db, task.id);
@@ -638,10 +655,7 @@ export async function approveTaskChanges(input: ApproveTaskInput): Promise<Appro
       const storedPullRequest = await getTaskPullRequest(db, project.id, task.id);
       if (storedPullRequest) {
         replay.pullRequest = storedPullRequest;
-      } else if (
-        request.createPullRequest === true ||
-        (request.createPullRequest === undefined && request.pullRequest !== undefined)
-      ) {
+      } else if (wantsPullRequestFor(request, autoPullRequest)) {
         replay.pullRequest = await createTaskPullRequest({
           db,
           project,
@@ -736,9 +750,7 @@ export async function approveTaskChanges(input: ApproveTaskInput): Promise<Appro
     });
   }
   const worktree = resolve(project.rootPath, worktreePath);
-  const wantsPullRequest =
-    request.createPullRequest === true ||
-    (request.createPullRequest === undefined && request.pullRequest !== undefined);
+  const wantsPullRequest = wantsPullRequestFor(request, autoPullRequest);
   if (wantsPullRequest && strategy === "patch-only") {
     throw new EkaError(
       "VALIDATION_ERROR",

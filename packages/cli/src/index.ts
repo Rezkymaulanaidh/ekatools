@@ -83,6 +83,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     { registerAdaptersCommand },
     { registerAuditCommand },
     { registerBoardCommand },
+    { registerCheckpointCommand },
     { registerBuildCommand },
     { registerConfigCommand },
     { registerContinuousCommand },
@@ -92,6 +93,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     { registerDoctorCommand },
     { registerEnvCommand },
     { registerExportCommand },
+    { registerGithubCommand },
     { registerGraphCommand },
     { registerInitCommand },
     { registerLogsCommand },
@@ -114,6 +116,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     import("./commands/adapters"),
     import("./commands/audit"),
     import("./commands/board"),
+    import("./commands/checkpoint"),
     import("./commands/build"),
     import("./commands/config"),
     import("./commands/continuous"),
@@ -123,6 +126,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     import("./commands/doctor"),
     import("./commands/env"),
     import("./commands/export"),
+    import("./commands/github"),
     import("./commands/graph"),
     import("./commands/init"),
     import("./commands/logs"),
@@ -156,6 +160,8 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerWorkspaceCommand(program, ctx);
   registerTaskCommand(program, ctx);
   registerBoardCommand(program, ctx);
+  registerCheckpointCommand(program, ctx);
+  registerGithubCommand(program, ctx);
   registerGraphCommand(program, ctx);
   registerBuildCommand(program, ctx);
   registerRunsCommand(program, ctx);

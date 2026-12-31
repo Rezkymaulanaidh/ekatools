@@ -369,6 +369,55 @@ eka open [--port <port>] [--host <host|lan>] [--no-open]
 
 Binds `127.0.0.1` by default. Private-LAN binding is explicit opt-in via `--host`/`EKATOOLS_HOST`, accepts only loopback/private addresses, and is intended for trusted Wi-Fi/hotspot devices (for example a phone). There is no public-internet binding, TLS, or supported port forwarding/tunnel. Bearer token, CSRF (`X-EKA-CSRF` + `eka_csrf` cookie, `SameSite=Strict`), and exact Host/Origin allowlisting remain enforced in private mode; Settings shows read-only web-access status and restart instructions. Writes the session token to `.ekatools/.env.local` so other `eka` commands use the running daemon. The process stays in the foreground; Ctrl-C stops it. The foreground server also runs the persistent continuous scheduler; set `EKA_MAX_CONCURRENT_RUNS` to an integer from `1` to `16` to bound concurrent runs (default `2`; invalid values fall back to `2`). JSON (with `--json`): `{url, urls: [{url, kind: "local"|"private"}], host, mode: "loopback"|"private", port, token}`.
 
+## eka github
+
+Import GitHub issues, generate pull request descriptions, and inspect sync definitions.
+
+```text
+eka github issue <reference> [--repo <owner/repo>]
+eka github pr-body <taskId> [--title <title>] [--draft]
+eka github sync-definitions [--task <taskId>]
+```
+
+| Command / flag | Meaning |
+|---|---|
+| `issue <reference>` | Import an issue as a task using `gh`; accepts `owner/repo#123`, an issue URL, or a number with `--repo` / `github.repository` |
+| `--repo <owner/repo>` | Override the configured GitHub repository for issue import |
+| `pr-body <taskId>` | Build a pull request definition from the task |
+| `--title <title>` | Override the pull request title |
+| `--draft` | Mark the pull request definition as draft |
+| `sync-definitions` | Show repository, auto-PR, issue-import, checks, and review-comment sync definitions |
+| `--task <taskId>` | Include a generated pull request definition for a task |
+
+`issue` requires the GitHub CLI (`gh`) on `PATH` and respects `github.issueImport` (enabled by default); it creates a task with title `#<number> <title>`, a description containing the issue body, source URL, and labels, an acceptance criterion, and an audit event `github.issue_imported`. JSON: `{issue, task}`. Failures return `GITHUB_GH_MISSING`, `GITHUB_CLI_FAILED`, or `VALIDATION_ERROR`.
+
+`pr-body` outputs `{taskId, title, body, draft}`; the generated body includes task description, `Requirements: ...`, `- [ ]` acceptance checklist items, and a `Created with ekatools.` footer. `sync-definitions` outputs `{repository, autoPullRequest, issueImport, checks: {enabled, provider, context}, reviews: {enabled, provider, source}, pullRequest}` where `checks` and `reviews` reflect `github.syncChecks` and `github.syncReviewComments`, and `pullRequest` is non-null when a task is supplied. When `github.autoPullRequest` is true, full approvals create the pull request automatically unless `createPullRequest: false` is passed; partial approvals and `patch-only` remain disallowed.
+
+## eka checkpoint
+
+Create, list, and restore git checkpoints.
+
+```text
+eka checkpoint create [--label <label>] [--task <taskId>] [--run <runId>] [--ref <ref>]
+eka checkpoint list [--task <taskId>]
+eka checkpoint restore <checkpointId> [--confirm] [--force]
+```
+
+| Command / flag | Meaning |
+|---|---|
+| `create` | Record a git checkpoint (`chp_...`) for the project root or a task worktree |
+| `--label <label>` | Human-readable label (default: `manual checkpoint`) |
+| `--task <taskId>` | Capture the task worktree when present, otherwise the project root |
+| `--run <runId>` | Associate the checkpoint with a run |
+| `--ref <ref>` | Git ref to resolve (default: `HEAD`) |
+| `list` | List saved checkpoints, newest first |
+| `--task <taskId>` | Filter checkpoints by task |
+| `restore <checkpointId>` | Destructively reset the checkpoint location with `git reset --hard` |
+| `--confirm` | Required confirmation for restore (otherwise `CONFIRMATION_REQUIRED`) |
+| `--force` | Allow restore over uncommitted changes (otherwise `CONFLICT_WORKTREE_DIRTY`) |
+
+`create` JSON: the checkpoint record `{id, projectId, taskId, runId, label, kind, ref, metadata, createdAt}`, where `metadata` is a JSON string with branch, head SHA, task status, branch, worktree path, and dirty flag. `list` JSON: `{checkpoints}`. `restore` JSON: `{checkpoint, taskId, location, headSha}`; both create and restore record audit events (`checkpoint.created`, `checkpoint.restored`).
+
 ## eka workspace
 
 Inspect and prepare the git workspace for task worktrees.
@@ -390,16 +439,26 @@ Start, clean and recover task worktrees.
 ```text
 eka task start <taskId> [--base <ref>]
 eka task clean
+eka task clean-branches
 eka task recover <taskId>
+eka task revert <taskId> [--confirm]
+eka task history <taskId>
+eka task compare <taskId> [--base <ref>]
 ```
 
-| Command | Meaning |
+| Command / flag | Meaning |
 |---|---|
 | `start <taskId>` | Create an isolated worktree and branch for the task |
+| `--base <ref>` | (start/compare) Explicit base ref |
 | `clean` | Remove worktrees and branches of completed tasks (never forced) |
+| `clean-branches` | Delete merged `eka/*` branches of `done` tasks; skip active, unmerged, or checked-out branches |
 | `recover <taskId>` | Re-attach a missing worktree using the task branch |
+| `revert <taskId>` | Revert the latest approved merge commit on the target branch and reopen the task as stale |
+| `--confirm` | (revert) Required confirmation for the history-rewriting revert |
+| `history <taskId>` | Show task runs, approvals, commits, and audit events |
+| `compare <taskId>` | Compare the task branch with its base: commits ahead/behind, changed files, additions/deletions |
 
-`start` JSON: `{task, worktree, warnings}`. `clean` JSON: `{cleaned: [...], skipped: [{taskId, reason}]}`. `recover` JSON: `{taskId, recovered, worktreePath}`. Unknown task IDs exit `1` with `NOT_FOUND`.
+`start` JSON: `{task, worktree, warnings}`. `clean` JSON: `{cleaned: [...], skipped: [{taskId, reason}]}`. `recover` JSON: `{taskId, recovered, worktreePath}`. `clean-branches` JSON: `{deleted: [...], skipped: [{taskId, branch, reason}]}`. `revert` requires `--confirm` (otherwise `CONFIRMATION_REQUIRED`), a clean target checkout on the approved base branch, and an approval with a merge commit; it runs `git revert` (using `--mainline 1` for merge commits), marks the task `backlog` and `stale`, and returns `{task, revertedCommit, revertCommit, branch}`. `history` JSON: `{task, runs, approvals, audit, commits}`. `compare` JSON: `{taskId, branch, base, ahead, behind, commits, changedFiles, additions, deletions}`. Unknown task IDs exit `1` with `NOT_FOUND`.
 
 ## eka board
 
@@ -441,9 +500,12 @@ List runs, optionally filtered by task.
 
 ```text
 eka runs [taskId]
+eka runs compare <taskId>
 ```
 
 Human output is a table (id, task, agent, status, steps, tokens, finished at). JSON: `{runs: [...]}` with the full run records, including `queueSource` (`manual` or `continuous`) and `cancelReason` (`user`, `continuous_stop`, or `null`).
+
+`runs compare <taskId>` groups a task's runs by model and reports cost, speed, and reliability. JSON: `{taskId, runs: [{id, model, status, attempt, parentRunId, costUsd, steps, durationMs}], models: [{model, runs, succeeded, failed, interrupted, successRate, totalCostUsd, averageCostUsd, totalSteps, fastestDurationMs, averageDurationMs}], winners: {fastestModel, cheapestModel, mostReliableModel}}`. Model-swap reruns are available through `POST /api/tasks/:id/rerun` with an optional `{model}` body; the override does not change the task's previous agent.
 
 ## eka mcp
 

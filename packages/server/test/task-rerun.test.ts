@@ -146,6 +146,31 @@ describe("task rerun endpoint", () => {
     expect(JSON.stringify(audit)).not.toContain("secret");
   });
 
+  it("accepts an optional model override for model-swap comparison reruns", async () => {
+    const app = await fixture();
+    const { previousRun } = await seedFailedTask(app, "T-01");
+    const response = await jsonRequest(app.app, "/api/tasks/T-01/rerun", {
+      method: "POST",
+      body: { model: "anthropic/claude-sonnet-4-5" },
+    });
+    expect(response.status).toBe(202);
+    const body = (await response.json()) as { runId: string };
+    const newRun = await getRunById(app.handle.db, body.runId);
+    expect(newRun).toMatchObject({
+      agent: "custom-agent",
+      model: "anthropic/claude-sonnet-4-5",
+      attempt: 3,
+      parentRunId: previousRun.id,
+    });
+
+    const invalid = await jsonRequest(app.app, "/api/tasks/T-01/rerun", {
+      method: "POST",
+      body: { model: "not-a-model" },
+    });
+    expect(invalid.status).toBe(400);
+    expect((await readError(invalid)).error.code).toBe("VALIDATION_ERROR");
+  });
+
   it("rejects non-failed tasks and failed tasks whose latest run is not failed", async () => {
     const app = await fixture();
     for (const status of ["ready", "running", "done"] as const) {

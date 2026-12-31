@@ -17,8 +17,10 @@ import {
 } from "@ekatools/core";
 import {
   EkaError,
+  type RerunTaskRequest,
   type RerunTaskResponse,
   type RunEvent,
+  rerunTaskRequestSchema,
   startRunRequestSchema,
 } from "@ekatools/shared";
 import type { Hono } from "hono";
@@ -232,14 +234,18 @@ export function registerRunRoutes(
 
   app.post("/api/tasks/:id/rerun", async (c) => {
     const { task } = await requireTaskInContext(ctx, c.req.param("id"));
+    const body: RerunTaskRequest = await parseJsonBody(c, rerunTaskRequestSchema, {
+      allowEmpty: true,
+    });
     const { started, plan, execution } = await withTaskStartLock(task.id, async () => {
       await ensureTaskNotRunning(ctx, registry, task.id);
-      const planned = await planTaskRerun(ctx.db, task.id);
+      const planned = await planTaskRerun(ctx.db, task.id, body.model);
       const previousExecution = await getRunExecution(ctx.db, planned.previousRun.id);
+      const selectedModel = body.model ?? planned.previousRun.model;
       const result = await startTaskRunUnlocked(ctx, registry, scheduler, {
         taskId: task.id,
         agent: planned.previousRun.agent,
-        ...(planned.previousRun.model !== null ? { model: planned.previousRun.model } : {}),
+        ...(selectedModel !== null ? { model: selectedModel } : {}),
         ...(previousExecution?.budgetTokens !== null &&
         previousExecution?.budgetTokens !== undefined
           ? { budgetTokens: previousExecution.budgetTokens }
@@ -261,7 +267,7 @@ export function registerRunRoutes(
           parentRunId: plan.previousRun.id,
           attempt: plan.nextAttempt,
           agent: plan.previousRun.agent,
-          model: plan.previousRun.model,
+          model: body.model ?? plan.previousRun.model,
           budgetTokens:
             execution?.budgetTokens !== null && execution?.budgetTokens !== undefined
               ? execution.budgetTokens
