@@ -1,4 +1,5 @@
 import {
+  acquireTaskLock,
   appendRunEvent,
   createRun,
   getProjectById,
@@ -147,6 +148,19 @@ async function startTaskRunUnlocked(
     };
   }
 
+  const task = await getTaskById(ctx.db, input.taskId);
+  if (task) {
+    const project = await getProjectById(ctx.db, task.projectId);
+    if (project) {
+      const config = readProjectConfig(project.rootPath);
+      await acquireTaskLock(ctx.db, {
+        taskId: task.id,
+        owner: run.id,
+        runId: run.id,
+        ttlMinutes: config.execution.lockTtlMinutes,
+      });
+    }
+  }
   await updateRunStatus(ctx.db, run.id, {
     status: "running",
     startedAt: new Date().toISOString(),

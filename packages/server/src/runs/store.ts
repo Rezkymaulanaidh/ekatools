@@ -6,6 +6,7 @@ import {
   listRunEvents,
   type RunEventDto,
   readProjectConfig,
+  releaseTaskLock,
   sendDesktopNotification,
   updateRunStatus,
   updateTask,
@@ -177,6 +178,7 @@ export class RunRegistry {
           );
         }
       } finally {
+        await releaseTaskLock(this.ctx.db, input.taskId, input.runId).catch(() => false);
         this.active.delete(input.runId);
         for (const listener of this.finishListeners) {
           try {

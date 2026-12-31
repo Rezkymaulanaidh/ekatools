@@ -150,6 +150,14 @@ async function recordConflict(
   ctx: ApprovalContext,
   payload: Record<string, unknown>,
 ): Promise<void> {
+  const files = Array.isArray(payload.conflictingFiles)
+    ? (payload.conflictingFiles as string[])
+    : [];
+  const reason = typeof payload.reason === "string" ? payload.reason : "unknown";
+  const conflictSummary =
+    files.length > 0
+      ? `${reason}: ${files.join(", ")}`
+      : `${reason}: target branch ${ctx.project.baseBranch} was left unchanged`;
   await recordAuditEvent(ctx.db, {
     projectId: ctx.project.id,
     taskId: ctx.task.id,
@@ -159,6 +167,9 @@ async function recordConflict(
       strategy: ctx.strategy,
       baseSha: ctx.diff.baseSha,
       targetBranch: ctx.project.baseBranch,
+      conflictSummary,
+      recoveryGuidance:
+        "The target branch was left unchanged. Resolve conflicts or update the task branch, then retry approval; inspect `git status` and run `git merge --abort` or `git rebase --abort` only if a manual merge left state behind.",
       ...payload,
     },
   });

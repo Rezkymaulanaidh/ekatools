@@ -1,6 +1,8 @@
 import {
+  acquireTaskLock,
   appendRunEvent,
   assertSandboxReady,
+  assertWipCapacity,
   cleanupManagedContainers,
   createDockerCli,
   createRun,
@@ -448,6 +450,15 @@ export class ContinuousScheduler {
     if (queued.length === 0) return;
     const taskCache = new Map<string, { task: TaskDto; project: ProjectRow } | null>();
     const pausedCache = new Map<string, boolean>();
+    const activePerProject = new Map<string, number>();
+    for (const activeRun of await listRuns(db, { status: "running" })) {
+      const activeTask = await getTaskById(db, activeRun.taskId);
+      if (!activeTask) continue;
+      activePerProject.set(
+        activeTask.projectId,
+        (activePerProject.get(activeTask.projectId) ?? 0) + 1,
+      );
+    }
 
     for (const run of queued) {
       if (this.registry.activeCount() >= this.maxConcurrentRuns) break;
@@ -472,13 +483,32 @@ export class ContinuousScheduler {
         if (paused) continue;
       }
       if (this.registry.isActiveTask(task.id)) continue;
+      const config = states.get(project.id)?.config ?? readProjectConfig(project.rootPath);
+      if ((activePerProject.get(project.id) ?? 0) >= config.execution.maxConcurrentTasks) {
+        continue;
+      }
+      try {
+        await assertWipCapacity({ db, project, taskId: task.id, config });
+        await acquireTaskLock(db, {
+          taskId: task.id,
+          owner: run.runId,
+          runId: run.runId,
+          ttlMinutes: config.execution.lockTtlMinutes,
+        });
+      } catch {
+        continue;
+      }
 
       const startedAt = new Date().toISOString();
       const updated = await updateRunStatus(db, run.runId, {
         status: "running",
         startedAt,
       });
-      if (!updated) continue;
+      if (!updated) {
+        const { releaseTaskLock } = await import("@ekatools/core");
+        await releaseTaskLock(db, task.id, run.runId).catch(() => false);
+        continue;
+      }
       await updateTask(db, task.id, { status: "running" }).catch(() => undefined);
 
       try {
@@ -500,6 +530,8 @@ export class ContinuousScheduler {
           startedAt,
         }).catch(() => undefined);
         await updateTask(db, task.id, { status: "failed" }).catch(() => undefined);
+        const { releaseTaskLock } = await import("@ekatools/core");
+        await releaseTaskLock(db, task.id, run.runId).catch(() => false);
         await this.recordAudit(
           project.id,
           "continuous.run_start_failed",
@@ -513,6 +545,7 @@ export class ContinuousScheduler {
         );
         this.trigger();
       }
+      activePerProject.set(project.id, (activePerProject.get(project.id) ?? 0) + 1);
     }
   }
 

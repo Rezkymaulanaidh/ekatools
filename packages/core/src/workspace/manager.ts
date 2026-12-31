@@ -21,6 +21,8 @@ import { recordAuditEvent } from "../db/repositories/audit";
 import type { ProjectRow } from "../db/repositories/projects";
 import { getTaskById, listTasks, type UpdateTaskPatch, updateTask } from "../db/repositories/tasks";
 import type { Database } from "../db/schema";
+import { readProjectConfig } from "../projects/config";
+import { detectTaskConflictWarnings } from "./execution";
 import {
   branchExists,
   findWorktree,
@@ -248,6 +250,24 @@ export async function startTaskWorktree(
   const workspace = await prepareWorkspace({ db, project, base: input.base });
   const baseSha = workspace.baseSha;
   const warnings = [...workspace.warnings];
+  try {
+    let config: ReturnType<typeof readProjectConfig> | undefined;
+    try {
+      config = readProjectConfig(root);
+    } catch {
+      config = undefined;
+    }
+    warnings.push(
+      ...(await detectTaskConflictWarnings({
+        db,
+        project,
+        task: current,
+        ...(config !== undefined ? { config } : {}),
+      })),
+    );
+  } catch {
+    // Conflict warnings are advisory; do not block worktree creation.
+  }
   const canonical = worktreePathForTask(root, current.id);
   const registered = findWorktree(root, canonical);
 

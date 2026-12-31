@@ -104,6 +104,16 @@ eka upgrade [--check] [--channel <channel>] [--dry-run]
 
 `--check` only reads GitHub release metadata and never modifies the binary. Output: `{current, latest, updateAvailable, newerInstalled, channel, installCommand}`. Without `--check`, the command performs the same check and then delegates to the official `install.sh` on the selected channel; it refuses to run from a source checkout and never downgrades an installed version that is newer than the channel's latest release. `--dry-run` works from source and returns `{...check, dryRun: true, updated: false}` without running the installer. A real run returns `{current, latest, updateAvailable, newerInstalled, channel, installCommand, dryRun: false, updated, installerOutput?}`; `updated` is `false` when already up to date. The official installer still enforces checksum verification and the downgrade guard. `EKA_REPOSITORY` overrides the default `Rezkymaulanaidh/ekatools` repository.
 
+## eka queue
+
+List, enqueue, or process approved task merges for parallel execution.
+
+```text
+eka queue [taskId] [--run] [--strategy <strategy>] [--json]
+```
+
+With no arguments the merge queue is listed. Passing `taskId` enqueues an active review task (default strategy `squash`). `--run` processes queued merges in order; a failed item records its error and leaves the target branch unchanged. The command reports queued, running, merged, failed, and cancelled items. Task locks are acquired around scheduler and manual runs, with WIP and per-project concurrency limits read from the `execution` block of `.ekatools/project.json`.
+
 ## eka verify
 
 Detect and run the project verification profile for a task, persist evidence, and evaluate the definition of done.
