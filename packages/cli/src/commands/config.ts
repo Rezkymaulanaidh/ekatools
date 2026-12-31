@@ -165,7 +165,7 @@ export function registerConfigCommand(program: Command, ctx: CliContext): void {
 
   config
     .command("set-key <provider> [key]")
-    .description("Store a provider API key in .ekatools/.env.local")
+    .description("Store a provider API key in the OS keychain or .ekatools/.env.local")
     .action(async (providerArg: string, keyArg: string | undefined) => {
       const provider = requireProvider(providerArg, ctx.io.homeDir);
       readProjectConfig(ctx.io.cwd);
@@ -175,15 +175,25 @@ export function registerConfigCommand(program: Command, ctx: CliContext): void {
         homeDir: ctx.io.homeDir,
       });
       if (ctx.json) {
-        writeJson(ctx, { provider, masked: result.masked });
+        writeJson(ctx, {
+          provider,
+          masked: result.masked,
+          storage: result.storage,
+          ...(result.fallbackReason !== undefined ? { fallbackReason: result.fallbackReason } : {}),
+        });
       } else {
-        writeHuman(ctx, `✓ Stored ${provider} API key: ${result.masked}`);
+        const destination = result.storage === "keychain" ? "OS keychain" : ".ekatools/.env.local";
+        const fallback = result.fallbackReason !== undefined ? ` (${result.fallbackReason})` : "";
+        writeHuman(
+          ctx,
+          `✓ Stored ${provider} API key in ${destination}: ${result.masked}${fallback}`,
+        );
       }
     });
 
   config
     .command("remove-key <provider>")
-    .description("Remove a stored provider API key from .ekatools/.env.local")
+    .description("Remove a stored provider API key from the OS keychain and .ekatools/.env.local")
     .action((providerArg: string) => {
       const provider = requireProvider(providerArg, ctx.io.homeDir);
       readProjectConfig(ctx.io.cwd);

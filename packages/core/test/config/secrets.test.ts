@@ -68,7 +68,7 @@ describe("resolveApiKey", () => {
     ).toEqual({ key: null, source: "missing" });
   });
 
-  it("rejects OS keychain references with AUTH_MISSING_KEY", () => {
+  it("reports AUTH_MISSING_KEY when an OS keychain reference cannot be resolved", () => {
     const projectRoot = tempDir();
     writeEnvVars(projectEnvPath(projectRoot), { OPENAI_API_KEY: "EKA_KEYCHAIN:openai" });
 
@@ -87,7 +87,7 @@ describe("setProviderKey / removeProviderKey", () => {
     writeEnvVars(projectEnvPath(projectRoot), { ANTHROPIC_API_KEY: "sk-ant-existing" });
 
     const result = setProviderKey("openai", "sk-abcdef123456", { projectRoot });
-    expect(result).toEqual({ masked: "sk-a…3456 (len 15)" });
+    expect(result).toMatchObject({ masked: "sk-a…3456 (len 15)", storage: "env" });
 
     const file = projectEnvPath(projectRoot);
     expect(statSync(file).mode & 0o777).toBe(0o600);

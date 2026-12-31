@@ -166,7 +166,7 @@ export interface ProviderInfo {
   baseUrl: string | null;
   validatePath: string;
   configured: boolean;
-  source: "env" | "project" | "user" | "missing";
+  source: "env" | "project" | "user" | "keychain" | "missing";
   masked: string | null;
   defaultModels: string[];
 }

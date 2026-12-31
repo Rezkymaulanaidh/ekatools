@@ -64,6 +64,7 @@ export function providerSourceLabel(source: string): string {
   if (source === "env") return "Environment variable";
   if (source === "project") return "This project";
   if (source === "user") return "Your user config";
+  if (source === "keychain") return "OS keychain";
   return "Not set";
 }
 

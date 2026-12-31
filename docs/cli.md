@@ -125,9 +125,9 @@ eka config list-keys
 
 - `get [dotPath]` prints the merged project config or a nested value (e.g. `model.planner`, `budget.tokensPerRun`). `list [dotPath]` is an alias.
 - `set <dotPath> <value>` sets a value (parsed as JSON when possible) and validates the merged config; invalid values exit `1` with `VALIDATION_ERROR`. This includes `continuous.enabled`, `continuous.autoApprove`, `sandbox.mode`, `sandbox.image`, `sandbox.network`, and the `sandbox.envAllowlist` array (for example `eka config set continuous.autoApprove true` or `eka config set sandbox.mode docker`).
-- `set-key <provider> [key]` stores a provider key in `.ekatools/.env.local` (mode `0600`). The key argument is optional: when omitted, the CLI reads `EKA_KEY` from the environment, or prompts (hidden input) in a TTY, or reads the first line of stdin. JSON: `{provider, masked}`.
-- `remove-key <provider>` deletes the stored key. JSON: `{provider, removed}`.
-- `list-keys` shows each provider's status and masked key. JSON: array of `{provider, envKey, configured, source, masked}`.
+- `set-key <provider> [key]` stores a provider key in the OS keychain when one is available (macOS `security`, Linux `secret-tool`) and writes only an `EKA_KEYCHAIN:<provider>` reference to `.ekatools/.env.local` (mode `0600`). If the keychain is unavailable or the write fails, it falls back to storing the key in `.ekatools/.env.local` (mode `0600`). The key argument is optional: when omitted, the CLI reads `EKA_KEY` from the environment, or prompts (hidden input) in a TTY, or reads the first line of stdin. JSON: `{provider, masked, storage}` where `storage` is `keychain` or `env`, plus `fallbackReason` when it fell back.
+- `remove-key <provider>` deletes the stored key, including the keychain secret referenced by `.ekatools/.env.local`. JSON: `{provider, removed}`.
+- `list-keys` shows each provider's status and masked key. JSON: array of `{provider, envKey, configured, source, masked}`; `source` may be `env`, `project`, `user`, `keychain`, or `missing`.
 
 Supported providers: `openai`, `anthropic`, `google`, `openrouter`, `groq`, `mistral`, `ollama`. Unknown providers exit `1` with `VALIDATION_ERROR`.
 

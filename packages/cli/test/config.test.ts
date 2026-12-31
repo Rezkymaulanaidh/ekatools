@@ -35,10 +35,17 @@ describe("cli config commands", () => {
     });
     expect(result.code).toBe(0);
     expect(result.stdout).not.toContain(KEY);
-    const body = parseJsonOutput<{ provider: string; masked: string }>(result.stdout);
+    const body = parseJsonOutput<{
+      provider: string;
+      masked: string;
+      storage: string;
+      fallbackReason?: string;
+    }>(result.stdout);
     expect(body.provider).toBe("openai");
     expect(body.masked).toContain("test");
     expect(body.masked).toContain("(len 19)");
+    expect(body.storage).toBe("env");
+    expect(body.fallbackReason).toContain("unavailable");
 
     const envPath = join(dir, ".ekatools", ".env.local");
     expect(existsSync(envPath)).toBe(true);

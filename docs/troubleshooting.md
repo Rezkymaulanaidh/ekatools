@@ -15,6 +15,16 @@ eka config set-key openai
 eka doctor
 ```
 
+## `AUTH_MISSING_KEY` when a provider key is stored in the OS keychain
+
+`.ekatools/.env.local` contains an `EKA_KEYCHAIN:<provider>` reference, but the
+secret cannot be read: the OS keychain backend (`security` on macOS,
+`secret-tool` on Linux) is unavailable or the secret was deleted. Re-run
+`eka config set-key <provider>` to store it again; if the keychain is still
+unavailable, ekatools falls back to `.ekatools/.env.local` and reports why.
+`eka config list-keys` shows `configured: false` with `source: "keychain"` for a
+broken reference.
+
 ## `AUTH_MISSING_KEY` / `AUTH_INVALID_TOKEN` on the API
 
 The request lacks the session token (`Authorization: Bearer`) or it is stale. The token changes on every server start. Re-run `eka open` (it rewrites `.ekatools/.env.local`) or set `EKA_DAEMON_URL` and `EKA_SESSION_TOKEN` to the current values.

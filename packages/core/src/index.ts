@@ -12,6 +12,7 @@ export * from "./chat/constants";
 export * from "./chat/runner";
 export * from "./chat/tool-broker";
 export * from "./config/env-file";
+export * from "./config/keychain";
 export * from "./config/secrets";
 export * from "./continuous/auto-approve";
 export * from "./continuous/state";
