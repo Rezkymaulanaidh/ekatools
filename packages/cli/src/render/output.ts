@@ -30,6 +30,12 @@ export function formatDoctorHuman(report: DoctorReport): string {
       lines.push(`  Remediation: ${check.remediation}`);
     }
   }
+  if (report.fixes && report.fixes.length > 0) {
+    lines.push("Applied fixes:");
+    for (const fix of report.fixes) {
+      lines.push(`  ✓ ${fix}`);
+    }
+  }
   lines.push(report.ok ? "All required checks passed." : "Doctor found failing checks.");
   return lines.join("\n");
 }

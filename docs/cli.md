@@ -60,13 +60,17 @@ eka projects remove <id> --yes
 
 ## eka doctor
 
-Check runtime, project, plugins, providers, and agent CLIs.
+Check runtime, project, database, permissions, plugins, providers, and agent CLIs.
 
 ```text
-eka doctor
+eka doctor [--fix]
 ```
 
-Prints one line per check with status (`✓`, `!`, `✗`) and a remediation when failing. Checks: Bun >= 1.5, Git >= 2.30, project initialization, loaded user plugins (load/config errors fail the `plugins` check with remediation), each model provider key, Ollama reachability, agent CLIs detected through the active plugin registry (`opencode`, `claude`, `cursor-agent`, `aider`, plus plugin adapters), deploy tokens. Exits `1` when any check fails (warnings do not fail). JSON: `{ok, version, checks: [{id, label, status, detail, remediation?}]}`.
+| Flag | Meaning |
+|---|---|
+| `--fix` | Apply safe local fixes: migrate a pending project database with a pre-migration backup, tighten `.ekatools/.env.local` to `0600`, and add the managed `.ekatools/` `.gitignore` block for initialized Git projects. Never installs tools or initializes a missing project. |
+
+Prints one line per check with status (`✓`, `!`, `✗`) and a remediation when failing. Checks: Bun >= 1.5, Git >= 2.30, project initialization, SQLite database schema (up to date, pending migrations, missing, or `DATABASE_INCOMPATIBLE` for newer databases), `.ekatools/.env.local` permissions (`0600` expected), loaded user plugins (load/config errors fail the `plugins` check with remediation), each model provider key (including OS keychain-backed keys), Ollama reachability, agent CLIs detected through the active plugin registry (`opencode`, `claude`, `cursor-agent`, `aider`, plus plugin adapters), deploy tokens. Exits `1` when any check fails (warnings do not fail). `--fix` reports applied fixes in human output and in JSON; without `--fix` nothing is modified. JSON: `{ok, version, checks: [{id, label, status, detail, remediation?}], fixes?: string[]}` (`fixes` is present when `--fix` is used).
 
 ## eka plan
 

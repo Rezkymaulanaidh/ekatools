@@ -190,6 +190,7 @@ export interface DoctorReport {
   ok: boolean;
   version: string;
   checks: DoctorCheck[];
+  fixes?: string[];
 }
 
 export type MergeStrategy = "squash" | "merge" | "rebase" | "patch-only";
