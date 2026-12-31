@@ -456,6 +456,7 @@ Human output lists task totals, plan completeness, run status counts, token usag
 Inspect and maintain the project SQLite database.
 
 ```text
+eka db migrate [--dry-run]
 eka db vacuum
 eka db export [--out <file>]
 eka db prune
@@ -463,8 +464,9 @@ eka db prune
 
 | Command | Meaning |
 |---|---|
+| `migrate` | Apply pending schema migrations; before changing an existing database, create a `VACUUM INTO` backup under `.ekatools/backups/migrations/` (mode `0600`) |
 | `vacuum` | Checkpoint the WAL and `VACUUM` the database |
 | `export` | Dump every table as JSON (stdout or `--out <file>`) |
 | `prune` | Compact run events older than 30 days into `runs.summary` and prune old deployment/preview logs beyond 200 MB |
 
-`vacuum` JSON: `{bytesBefore, bytesAfter, bytesSaved}`. `export --out` JSON: `{out, tables}`. `prune` JSON: `{compactedRuns, deletedEvents, deletedLogFiles, deletedLogBytes}`.
+`migrate --dry-run` performs no writes and reports `{dryRun: true, currentVersion, targetVersion, upToDate, pending: [{version, name}]}`. A real `migrate` reports `{currentVersion, targetVersion, applied, backupPath, upToDate}` where `backupPath` is `null` when no backup was needed. Databases newer than the app supports fail with `DATABASE_INCOMPATIBLE` (HTTP 409) before any write; a failed backup fails with `DATABASE_BACKUP_FAILED`. `vacuum` JSON: `{bytesBefore, bytesAfter, bytesSaved}`. `export --out` JSON: `{out, tables}`. `prune` JSON: `{compactedRuns, deletedEvents, deletedLogFiles, deletedLogBytes}`.

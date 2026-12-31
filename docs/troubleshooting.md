@@ -120,6 +120,26 @@ The ID does not exist in this project. List tasks with `eka board`, runs with `e
 
 The directory already contains `.ekatools/`. Use a fresh directory or delete `.ekatools/` (removes all local state; nothing is backed up anywhere).
 
+## `DATABASE_INCOMPATIBLE` / failed database migration
+
+Inspect pending schema changes without writing anything:
+
+```bash
+eka db migrate --dry-run
+```
+
+Apply them with `eka db migrate`; existing databases are backed up first to
+`.ekatools/backups/migrations/state-v<from>-to-v<to>-<timestamp>.db` (mode
+`0600`). The command reports `backupPath` when a backup was created. If
+migration fails, keep the original database and the reported backup; fix the
+cause and retry, or restore by copying the backup over `.ekatools/state.db`
+after stopping the server. `DATABASE_INCOMPATIBLE` means the database was
+created by a newer ekatools version (`details.databaseVersion` is greater than
+`details.supportedVersion`): upgrade the CLI/server instead of downgrading the
+database, or restore a pre-upgrade backup. `DATABASE_BACKUP_FAILED` means the
+migration did not run because the pre-migration backup could not be written;
+check free disk space and permissions on `.ekatools/backups`.
+
 ## `CONFLICT_TASK_RUNNING` (409)
 
 The task already has an active or queued run. Check `eka runs <taskId>`; cancel a queued or running run with the API (`POST /api/runs/:id/cancel`), the web **Cancel** action, or wait for it to finish. A task is not queued twice.

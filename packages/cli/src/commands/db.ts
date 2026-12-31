@@ -1,6 +1,16 @@
-import { existsSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { runRetention } from "@ekatools/core";
+import { Database as SqliteDatabase } from "bun:sqlite";
+import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  createDb,
+  type MigrationPlan,
+  planMigrations,
+  readProjectConfig,
+  runMigrations,
+  runRetention,
+} from "@ekatools/core";
+import { EkaError } from "@ekatools/shared";
 import type { Command } from "commander";
 import pc from "picocolors";
 import { type CliContext, writeHuman, writeJson } from "../context";
@@ -10,8 +20,125 @@ interface DbExportOptions {
   out?: string;
 }
 
+interface DbMigrateOptions {
+  dryRun?: boolean;
+}
+
+function stateDbPath(rootPath: string): string {
+  return join(resolve(rootPath), ".ekatools", "state.db");
+}
+
+function inspectDatabase(statePath: string): MigrationPlan {
+  // Inspect a disposable copy so read-only checks never leave SQLite WAL/SHM
+  // sidecars next to the real project database.
+  const scratch = mkdtempSync(join(tmpdir(), "ekatools-db-inspect-"));
+  try {
+    const copyPath = join(scratch, "state.db");
+    copyFileSync(statePath, copyPath);
+    for (const suffix of ["-wal", "-shm"]) {
+      if (existsSync(`${statePath}${suffix}`)) {
+        copyFileSync(`${statePath}${suffix}`, `${copyPath}${suffix}`);
+      }
+    }
+    const raw = new SqliteDatabase(copyPath, { readonly: true });
+    try {
+      return planMigrations(raw);
+    } finally {
+      raw.close();
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 export function registerDbCommand(program: Command, ctx: CliContext): void {
   const db = program.command("db").description("Database maintenance and inspection");
+
+  db.command("migrate")
+    .description("Apply pending project database migrations")
+    .option("--dry-run", "show pending migrations without modifying the database")
+    .action(async (opts: DbMigrateOptions) => {
+      const rootPath = resolve(ctx.io.cwd);
+      readProjectConfig(rootPath);
+      const path = stateDbPath(rootPath);
+      if (!existsSync(path)) {
+        throw new EkaError("NOT_FOUND", `State database not found at ${path}`, {
+          remediation: "Run `eka init` or restore the project database before migrating.",
+        });
+      }
+
+      const plan = inspectDatabase(path);
+      if (opts.dryRun) {
+        const payload = {
+          dryRun: true,
+          currentVersion: plan.currentVersion,
+          targetVersion: plan.targetVersion,
+          upToDate: plan.upToDate,
+          pending: plan.pending,
+        };
+        if (ctx.json) {
+          writeJson(ctx, payload);
+        } else if (plan.upToDate) {
+          writeHuman(
+            ctx,
+            `${pc.green("✓")} Database is up to date at schema v${plan.targetVersion}`,
+          );
+        } else {
+          writeHuman(
+            ctx,
+            `Database schema v${plan.currentVersion} → v${plan.targetVersion} (${plan.pending.length} pending migration(s))`,
+          );
+          for (const migration of plan.pending) {
+            writeHuman(ctx, `  - v${migration.version} ${migration.name}`);
+          }
+        }
+        return;
+      }
+
+      if (plan.upToDate) {
+        const payload = {
+          currentVersion: plan.currentVersion,
+          targetVersion: plan.targetVersion,
+          applied: [] as number[],
+          backupPath: null as string | null,
+          upToDate: true,
+        };
+        if (ctx.json) {
+          writeJson(ctx, payload);
+        } else {
+          writeHuman(
+            ctx,
+            `${pc.green("✓")} Database is up to date at schema v${plan.targetVersion}`,
+          );
+        }
+        return;
+      }
+
+      const handle = createDb(path);
+      try {
+        const result = runMigrations(handle.raw);
+        const payload = {
+          currentVersion: result.currentVersion,
+          targetVersion: plan.targetVersion,
+          applied: result.applied,
+          backupPath: result.backupPath,
+          upToDate: result.currentVersion >= plan.targetVersion,
+        };
+        if (ctx.json) {
+          writeJson(ctx, payload);
+        } else {
+          writeHuman(
+            ctx,
+            `${pc.green("✓")} Migrated database schema v${plan.currentVersion} → v${result.currentVersion} (${result.applied.length} migration(s))`,
+          );
+          if (result.backupPath) {
+            writeHuman(ctx, `  backup: ${result.backupPath}`);
+          }
+        }
+      } finally {
+        handle.close();
+      }
+    });
 
   db.command("vacuum")
     .description("Compact the project SQLite database")
