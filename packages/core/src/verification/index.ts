@@ -484,4 +484,5 @@ export async function runAndEvaluateVerification(
   return { commands, run, evidence, checks, definitionOfDone };
 }
 
+export * from "./post-run";
 export type { TaskVerificationSummary };

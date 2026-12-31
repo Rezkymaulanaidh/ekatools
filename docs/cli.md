@@ -261,6 +261,8 @@ Without a task id, `build` selects the next ready task. `eka build --all --yes` 
 
 The run exit code becomes the command exit code (0 on success, 1 on failure or cancellation). Events print one per line; with `--json` each event is a JSON line matching the `RunEvent` schema. When no daemon is running and no in-process runner is available, exits `1` with `DAEMON_NOT_RUNNING` and a remediation to start `eka open`.
 
+After a successful run, verification runs automatically when `verification.enabled` and `verification.autoRun` are true and commands are configured or detected. A failed check starts up to `verification.autoRepairAttempts` bounded repair runs in the same worktree, feeding the failing checks and DoD reasons back to the agent. Each verification attempt persists evidence in the project database, exposed through `eka verify`, the task board, and `eka review`; audit events `verification.post_run` and `verification.repair_failed` record the outcome.
+
 ## eka runs
 
 List runs, optionally filtered by task.

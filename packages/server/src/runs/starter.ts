@@ -1,6 +1,7 @@
 import {
   assertSandboxReady,
   BUILTIN_ADAPTER_IDS,
+  buildAdapterPrompt,
   createAgentTools,
   createBuiltinRegistry,
   createClaudeCodeAdapter,
@@ -9,6 +10,7 @@ import {
   createOpencodeAdapter,
   createPolicy,
   createProcessExecutor,
+  createRun,
   getProjectById,
   getTaskById,
   type LlmClient,
@@ -19,6 +21,7 @@ import {
   resolveModelName,
   runAdapter,
   runAgentLoop,
+  runPostRunVerification,
   startTaskWorktree,
   updateTask,
 } from "@ekatools/core";
@@ -105,80 +108,93 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
         });
       }
       const agent = input.agent ?? project.agentDefault ?? "builtin";
-      let result: { status: "succeeded" | "failed" | "cancelled"; exitCode: number };
-      if (agent === "builtin") {
-        const modelName = resolveModelName({
-          config,
-          role: "executor",
-          ...(input.model !== undefined ? { override: input.model } : {}),
-          projectRoot: project.rootPath,
-          env: opts.env,
-          homeDir: opts.homeDir,
-        });
-        const llm = makeExecutorLlm(opts, modelName, project.rootPath);
-        const policy = createPolicy({
-          policy: {
-            allow: config.policy.allow,
-            deny: config.policy.deny,
-            requireConfirmation: config.policy.requireConfirmation,
-          },
-          mode: config.policy.mode,
-        });
-        const tools = createAgentTools({
-          worktree,
-          signal: input.signal,
-          ...(executor !== undefined ? { commandRunner: createCommandRunner(executor) } : {}),
-        });
-        const loopResult = await runAgentLoop({
-          db: opts.db,
-          project,
-          task,
-          runId: input.runId,
-          worktree,
-          llm,
-          policy,
-          tools,
-          budget: {
-            tokens: input.budgetTokens ?? config.budget.tokensPerRun,
-            steps: 30,
-          },
-          model: modelName,
-          persistEvents: false,
-          signal: input.signal,
-          onEvent: input.emit,
-        });
-        result = {
-          status: loopResult.status,
-          exitCode: loopResult.status === "succeeded" ? 0 : 1,
-        };
-      } else if (agent === "opencode" || agent === "claude-code") {
-        const adapter = sandboxed
-          ? agent === "opencode"
-            ? createOpencodeAdapter({ binary: "opencode", processExecutor: executor })
-            : createClaudeCodeAdapter({ binary: "claude", processExecutor: executor })
-          : await (async () => {
-              const info = await pluginRegistry.requireAdapter(agent);
-              return agent === "opencode"
-                ? createOpencodeAdapter({ binary: info.binary })
-                : createClaudeCodeAdapter({ binary: info.binary });
-            })();
-        const adapterResult = await runAdapter({
-          db: opts.db,
-          project,
-          task,
-          runId: input.runId,
-          adapter,
-          worktree,
-          persistEvents: false,
-          signal: input.signal,
-          onEvent: input.emit,
-          ...(executor !== undefined ? { processExecutor: executor } : {}),
-        });
-        result = {
-          status: adapterResult.status,
-          exitCode: adapterResult.exitCode,
-        };
-      } else {
+      const executeAgent = async (
+        runId: string,
+        eventSink: ((event: Parameters<RunStarterInput["emit"]>[0]) => void) | undefined,
+        reviewNotes?: string[],
+      ): Promise<{ status: "succeeded" | "failed" | "cancelled"; exitCode: number }> => {
+        if (agent === "builtin") {
+          const modelName = resolveModelName({
+            config,
+            role: "executor",
+            ...(input.model !== undefined ? { override: input.model } : {}),
+            projectRoot: project.rootPath,
+            env: opts.env,
+            homeDir: opts.homeDir,
+          });
+          const llm = makeExecutorLlm(opts, modelName, project.rootPath);
+          const policy = createPolicy({
+            policy: {
+              allow: config.policy.allow,
+              deny: config.policy.deny,
+              requireConfirmation: config.policy.requireConfirmation,
+            },
+            mode: config.policy.mode,
+          });
+          const tools = createAgentTools({
+            worktree,
+            signal: input.signal,
+            ...(executor !== undefined ? { commandRunner: createCommandRunner(executor) } : {}),
+          });
+          const loopResult = await runAgentLoop({
+            db: opts.db,
+            project,
+            task,
+            runId,
+            worktree,
+            llm,
+            policy,
+            tools,
+            budget: {
+              tokens: input.budgetTokens ?? config.budget.tokensPerRun,
+              steps: 30,
+            },
+            model: modelName,
+            persistEvents: false,
+            signal: input.signal,
+            ...(eventSink !== undefined ? { onEvent: eventSink } : {}),
+            ...(reviewNotes !== undefined && reviewNotes.length > 0 ? { reviewNotes } : {}),
+          });
+          return {
+            status: loopResult.status,
+            exitCode: loopResult.status === "succeeded" ? 0 : 1,
+          };
+        }
+        const prompt =
+          reviewNotes !== undefined && reviewNotes.length > 0
+            ? `${buildAdapterPrompt(task)}\n\n## Verification repair notes\n${reviewNotes
+                .map((note) => `- ${note}`)
+                .join("\n")}`
+            : undefined;
+        if (agent === "opencode" || agent === "claude-code") {
+          const adapter = sandboxed
+            ? agent === "opencode"
+              ? createOpencodeAdapter({ binary: "opencode", processExecutor: executor })
+              : createClaudeCodeAdapter({ binary: "claude", processExecutor: executor })
+            : await (async () => {
+                const info = await pluginRegistry.requireAdapter(agent);
+                return agent === "opencode"
+                  ? createOpencodeAdapter({ binary: info.binary })
+                  : createClaudeCodeAdapter({ binary: info.binary });
+              })();
+          const adapterResult = await runAdapter({
+            db: opts.db,
+            project,
+            task,
+            runId,
+            adapter,
+            worktree,
+            persistEvents: false,
+            signal: input.signal,
+            ...(eventSink !== undefined ? { onEvent: eventSink } : {}),
+            ...(prompt !== undefined ? { prompt } : {}),
+            ...(executor !== undefined ? { processExecutor: executor } : {}),
+          });
+          return {
+            status: adapterResult.status,
+            exitCode: adapterResult.exitCode,
+          };
+        }
         const adapter = pluginRegistry.getAdapter(agent);
         if (adapter === undefined || builtinAdapters.has(agent)) {
           throw new EkaError(
@@ -196,18 +212,51 @@ export function createProjectRunStarter(opts: ProjectRunStarterOptions) {
           db: opts.db,
           project,
           task,
-          runId: input.runId,
+          runId,
           adapter,
           worktree,
           persistEvents: false,
           signal: input.signal,
-          onEvent: input.emit,
+          ...(eventSink !== undefined ? { onEvent: eventSink } : {}),
+          ...(prompt !== undefined ? { prompt } : {}),
           ...(executor !== undefined ? { processExecutor: executor } : {}),
         });
-        result = {
+        return {
           status: adapterResult.status,
           exitCode: adapterResult.exitCode,
         };
+      };
+
+      let result = await executeAgent(input.runId, input.emit);
+      if (
+        result.status === "succeeded" &&
+        config.verification.enabled &&
+        config.verification.autoRun
+      ) {
+        const verification = await runPostRunVerification({
+          db: opts.db,
+          projectId: project.id,
+          task,
+          config,
+          worktree,
+          runId: input.runId,
+          repair: async ({ attempt, failureNotes }) => {
+            const repairRun = await createRun(opts.db, {
+              taskId: task.id,
+              agent,
+              ...(input.model !== undefined ? { model: input.model } : {}),
+              ...(input.budgetTokens !== undefined ? { budgetTokens: input.budgetTokens } : {}),
+              queueSource: "manual",
+              parentRunId: input.runId,
+              attempt,
+            });
+            const attemptResult = await executeAgent(repairRun.id, undefined, failureNotes);
+            return { runId: repairRun.id, status: attemptResult.status };
+          },
+        });
+        if (verification.status === "failed") {
+          result = { status: "failed", exitCode: 1 };
+        }
       }
       return result;
     } catch (error) {
