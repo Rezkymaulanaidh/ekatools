@@ -4,7 +4,7 @@
 **Status:** Planning
 **License:** MIT
 **Primary language:** English
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-31
 
 ---
 
@@ -2898,12 +2898,26 @@ Estimates assume one full-time engineer. Phases are sequential; each has an exit
 | Version | Focus |
 |---|---|
 | 0.2 | Web control panel, installer/update script, embedded web UI in release binaries, base-branch preview (shipped as 0.2.x) |
-| 0.3 | PR creation, desktop notifications, real-provider rollback and deploy hardening |
-| 0.3.x | Project templates, multi-project support |
-| 0.4 | Continuous mode (build the queue), Docker sandbox option |
-| 0.5 | Module-map visualization, monorepo multi-app preview, plugin API for adapters and deploy providers |
-| 1.0 | Stable API, migration guarantees, localization (`ekatools-id`) |
+| 0.3 | PR creation, desktop notifications, real-provider rollback and deploy hardening (shipped) |
+| 0.3.1 | Web AI agent chat, project templates/presets, multi-project workspace (shipped) |
+| 0.4 | Continuous mode (build the queue), Docker sandbox option (shipped) |
+| 0.4.1–0.4.4 | Security hardening, provider/lifecycle/analytics/theme/templates, studio refresh, DESIGN.md, live screen, rerun, sidebar/palette (shipped) |
+| 0.5.0 | Visual DESIGN preview, guided custom planning chat, Markdown/long-form PRD digests, `eka mcp` stdio server (shipped prerelease) |
+| 0.6.0 | MCP installer, private-LAN studio access, module-map export/truncation, monorepo multi-app preview, user-level plugin API (shipped prerelease) |
+| 0.7.0 | Reliability: migration backup/dry-run, OS keychain, contract freeze prep, clean-machine doctor, cross-OS CI, upgrade path, diagnostics, docs cleanup (planned) |
+| 0.8.0 | Verification loop, definition of done, acceptance checks, parallel execution with WIP limits/merge queue, conflict assistant, monorepo awareness, planning upgrades, review/git/GitHub upgrades, checkpoints (planned) |
+| 0.9.0 | MCP expansion, plugin dev kit/capability manifest, CLI chat, agent controls/budget guards, deploy/preview upgrades, onboarding/templates, UI/UX/mobile/accessibility/i18n/cost/audit/automation/performance/backup (planned) |
+| 1.0.0 | Stable API/CLI/config/plugin contracts, migration guarantees, full manual matrix, security review, localization (`ekatools-id`) |
 
+#### Pre-1.0 plan (approved scope; work distributed across releases)
+
+Manual, live-provider, real-LAN-phone, real-Docker, real-harness, and clean-install testing is deliberately deferred to the `1.0` release gate. All new work stays local-first, BYOK, and backward-compatible with `schemaVersion: 1` project configs unless the 1.0 contract explicitly says otherwise.
+
+- **0.7 Reliability and trust:** automatic SQLite backup before migration, `eka db migrate --dry-run`, migrations from every historical schema, clear newer-database/incompatible errors; OS keychain for provider/deploy secrets with `.env.local` fallback, key rotation, multiple keys per provider and audit; contract snapshot tests and deprecation policy; clean-machine `eka doctor` + safe `--fix`; macOS binary smoke and Windows WSL coverage; `eka upgrade`/release channel, version UI, downgrade guard, backup/restore verification; opt-in redacted diagnostics bundle (no telemetry); docs cleanup.
+- **0.8 Verification and flow:** per-project verification profiles (lint/typecheck/test/build) with bounded auto-repair before review; definition-of-done checks in approval; acceptance criteria mapped to checks; parallel independent task runs with configurable concurrency, task locks/WIP limits, conflict detection, merge queue and conflict assistant; monorepo affected-package graph and scoped context/tests/previews; planning upgrades (traceability matrix, PRD version diff, multiple plan variants, README/issue/Markdown import, task split/merge/dependency editing, ADR generation, risk/complexity tags); richer diff review (split/unified, syntax highlight, saved inline comments, search/filter, stale-diff detection, hunk compare); GitHub issue import/PR sync/checks/auto-PR/CI template; git branch cleanup/revert/history/compare, model-swap rerun comparison, checkpoints.
+- **0.9 Ecosystem and UX:** MCP HTTP/SSE, scoped tokens, resources/prompts and preview/deploy/review/search/diagnostics tools; plugin dev kit/templates/test harness/examples, plugin config UI, capability manifest, no remote marketplace; CLI chat and slash commands/mentions/project rules file; per-task model routing/fallback, budget/time caps and hard budget alerts, custom prompt profiles, reviewer agent; deploy health checks/auto-rollback, task preview deployments, deploy compare/tags, self-hosted Docker provider, scheduling; preview snapshots/visual diff, simultaneous multi-app preview, console/error/network overlay, device presets, log download; onboarding checklist/demo/custom templates/gallery; UI/UX (health/next-action dashboard, interactive graph/Gantt, shortcuts, global search, notification inbox, pin/favorite, per-step run timeline, virtualized logs, error boundaries, safe Custom UI layout presets, theme accents/density/high contrast, resizable panels); PWA/mobile review/QR pairing/device session revoke/token rotation; WCAG AA and EN/ID localization; cost analytics/forecast; audit viewer, secrets scan/env diff; lifecycle hooks/webhooks/scheduled jobs/CI recipes; web code splitting, incremental scans, SQLite tuning; scheduled backup verification/restore dry-run/workspace export-import/project archive export.
+- **1.0 Stable gate:** freeze CLI/API/config/plugin contracts; prove migrations/backup/restore/upgrades; run the complete deferred manual matrix (live providers, real MCP harnesses, real phone on private LAN, real Docker, clean installs, live deploy/rollback); security review and threat model update; all required release checklist rows PASS; polished onboarding/docs and EN/ID localization before tagging stable `1.0.0`.
+- **Post-1.0 candidates:** team/remote collaboration and multi-user auth, optional cloud sync/hosted workspace, hosted signed plugin marketplace, Windows native support, more deploy/issue-tracker/language integrations.
 ### 25.1 Milestone summary
 
 | Milestone | Scope | Cumulative estimate |
