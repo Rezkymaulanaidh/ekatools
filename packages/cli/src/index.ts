@@ -106,6 +106,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     { registerStatsCommand },
     { registerTaskCommand },
     { registerUpgradeCommand },
+    { registerVerifyCommand },
     { registerWorkspaceCommand },
   ] = await Promise.all([
     import("./commands/adapters"),
@@ -134,6 +135,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     import("./commands/stats"),
     import("./commands/task"),
     import("./commands/upgrade"),
+    import("./commands/verify"),
     import("./commands/workspace"),
   ]);
 
@@ -163,6 +165,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerProjectsCommand(program, ctx);
   registerDeployCommand(program, ctx);
   registerUpgradeCommand(program, ctx);
+  registerVerifyCommand(program, ctx);
   registerEnvCommand(program, ctx);
 
   try {

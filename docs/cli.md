@@ -104,6 +104,20 @@ eka upgrade [--check] [--channel <channel>] [--dry-run]
 
 `--check` only reads GitHub release metadata and never modifies the binary. Output: `{current, latest, updateAvailable, newerInstalled, channel, installCommand}`. Without `--check`, the command performs the same check and then delegates to the official `install.sh` on the selected channel; it refuses to run from a source checkout and never downgrades an installed version that is newer than the channel's latest release. `--dry-run` works from source and returns `{...check, dryRun: true, updated: false}` without running the installer. A real run returns `{current, latest, updateAvailable, newerInstalled, channel, installCommand, dryRun: false, updated, installerOutput?}`; `updated` is `false` when already up to date. The official installer still enforces checksum verification and the downgrade guard. `EKA_REPOSITORY` overrides the default `Rezkymaulanaidh/ekatools` repository.
 
+## eka verify
+
+Detect and run the project verification profile for a task, persist evidence, and evaluate the definition of done.
+
+```text
+eka verify <taskId> [--list] [--json]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--list` | Show the resolved verification commands without running them |
+
+The profile comes from `verification.commands` in `.ekatools/project.json`; when empty, commands are detected from `package.json` scripts, `tsconfig.json`, and the detected test runner. Each command runs in the task worktree (or project root) with its configured timeout, and evidence is recorded in the project database. Acceptance criteria become `task_checks`; matching automated checks are linked and marked passed. The definition-of-done check verifies required check kinds, changed-file limits, and coverage delta against the previous verification run, and reports unmet reasons. JSON output is `{commands, run, evidence, checks, definitionOfDone}`. The command exits `1` after printing results when the verification run fails.
+
 ## eka plan
 
 Generate PRD, stack, and tasks for the project.

@@ -2,6 +2,7 @@ import type { TaskBoard, TaskBoardItem, TaskDto, TaskStatus } from "@ekatools/sh
 import type { Kysely } from "kysely";
 import { recordAuditEvent } from "../db/repositories/audit";
 import { listTasks, updateTask } from "../db/repositories/tasks";
+import { getVerificationSummaries } from "../db/repositories/verification";
 import type { Database } from "../db/schema";
 
 function emptyCounts(): Record<TaskStatus, number> {
@@ -43,6 +44,7 @@ function deriveBoardStatus(task: TaskDto, blocked: boolean): TaskStatus {
 export async function buildTaskBoard(db: Kysely<Database>, projectId: string): Promise<TaskBoard> {
   const tasks = await listTasks(db, projectId);
   const byId = new Map(tasks.map((task) => [task.id, task]));
+  const verificationSummaries = await getVerificationSummaries(db, projectId);
   const counts = emptyCounts();
   const items: TaskBoardItem[] = [];
 
@@ -50,7 +52,12 @@ export async function buildTaskBoard(db: Kysely<Database>, projectId: string): P
     const blockedBy = blockingDependencies(task, byId);
     const boardStatus = deriveBoardStatus(task, blockedBy.length > 0);
     counts[boardStatus] += 1;
-    items.push({ ...task, boardStatus, blockedBy });
+    items.push({
+      ...task,
+      boardStatus,
+      blockedBy,
+      verification: verificationSummaries[task.id] ?? null,
+    });
   }
 
   const total = items.length;

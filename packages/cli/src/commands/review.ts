@@ -1,7 +1,9 @@
 import {
   approveTaskChanges,
   computeTaskDiff,
+  getLatestVerificationRun,
   getTaskById,
+  listVerificationEvidenceByRun,
   rejectTaskChanges,
   requestTaskChanges,
 } from "@ekatools/core";
@@ -90,6 +92,45 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
           });
         }
 
+        const withVerification = async (diff: TaskDiff) => {
+          const run = await getLatestVerificationRun(db, id);
+          if (!run) return diff;
+          const evidence = await listVerificationEvidenceByRun(db, run.id);
+          return {
+            ...diff,
+            verification: {
+              status: run.status,
+              summary: run.summary,
+              passed: evidence.filter((item) => item.status === "passed").length,
+              failed: evidence.filter((item) => item.status === "failed" || item.status === "error")
+                .length,
+              total: evidence.length,
+              evidence: evidence.map((item) => ({
+                kind: item.kind,
+                command: item.command,
+                status: item.status,
+                exitCode: item.exitCode,
+                summary: item.summary,
+              })),
+            },
+          };
+        };
+        const printDiffWithVerification = async (diff: TaskDiff): Promise<void> => {
+          writeHuman(ctx, formatDiffHuman(diff));
+          const run = await getLatestVerificationRun(db, id);
+          if (!run) return;
+          const evidence = await listVerificationEvidenceByRun(db, run.id);
+          writeHuman(ctx, "");
+          writeHuman(ctx, `Verification: ${run.status}${run.summary ? ` (${run.summary})` : ""}`);
+          for (const item of evidence) {
+            const mark = item.status === "passed" ? pc.green("✓") : pc.red("✗");
+            const suffix = item.summary ? ` — ${item.summary}` : "";
+            writeHuman(
+              ctx,
+              `  ${mark} ${item.kind}: ${item.command ?? ""} [${item.status}]${suffix}`,
+            );
+          }
+        };
         const hasAction =
           opts.approve === true || opts.reject === true || opts.requestChanges !== undefined;
         let interactiveDecisions: unknown;
@@ -97,9 +138,9 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
           const diff = await computeTaskDiff({ db, project, task });
           if (ctx.json || !process.stdin.isTTY || !process.stdout.isTTY) {
             if (ctx.json) {
-              writeJson(ctx, diff);
+              writeJson(ctx, await withVerification(diff));
             } else {
-              writeHuman(ctx, formatDiffHuman(diff));
+              await printDiffWithVerification(diff);
               if (!process.stdin.isTTY || !process.stdout.isTTY) {
                 writeHuman(
                   ctx,
@@ -114,21 +155,19 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
           interactiveDecisions = await pickHunksInteractively(ctx, diff);
           if (Array.isArray(interactiveDecisions) && interactiveDecisions.length === 0) {
             throw new EkaError("VALIDATION_ERROR", "No hunks selected", {
-              details: { taskId: id },
               remediation:
-                "Run `eka review <taskId> --interactive` again and select at least one hunk.",
+                "Select at least one hunk or run `eka review <taskId>` without --interactive.",
             });
           }
         } else if (!hasAction) {
           const diff = await computeTaskDiff({ db, project, task });
           if (ctx.json) {
-            writeJson(ctx, diff);
+            writeJson(ctx, await withVerification(diff));
           } else {
-            writeHuman(ctx, formatDiffHuman(diff));
+            await printDiffWithVerification(diff);
           }
           return;
         }
-
         if (opts.approve === true || interactiveDecisions !== undefined) {
           let decisions: unknown;
           if (opts.decisions !== undefined) {

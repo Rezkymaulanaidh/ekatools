@@ -252,9 +252,20 @@ export interface TaskWorktreeInfo {
   created: boolean;
 }
 
+export interface TaskVerificationSummary {
+  runId: string;
+  status: VerificationRunStatus;
+  passed: number;
+  failed: number;
+  total: number;
+  dodOk: boolean;
+  updatedAt: string;
+}
+
 export interface TaskBoardItem extends TaskDto {
   boardStatus: TaskStatus;
   blockedBy: Array<{ id: string; title: string; status: TaskStatus }>;
+  verification?: TaskVerificationSummary | null;
 }
 
 export interface TaskBoard {
