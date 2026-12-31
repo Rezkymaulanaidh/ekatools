@@ -437,6 +437,32 @@ export interface ReviewCommentDto {
   updatedAt: string;
 }
 
+export interface CreateReviewCommentRequest {
+  filePath: string;
+  hunkId?: string | null;
+  line?: number | null;
+  body: string;
+  author?: string;
+}
+
+export interface UpdateReviewCommentRequest {
+  body?: string;
+  resolved?: boolean;
+}
+
+export interface ReviewCommentsResponse {
+  comments: ReviewCommentDto[];
+}
+
+export interface ReviewCommentResponse {
+  comment: ReviewCommentDto;
+}
+
+export interface DeleteReviewCommentResponse {
+  deleted: true;
+  id: string;
+}
+
 export interface TaskLockDto {
   taskId: string;
   owner: string;

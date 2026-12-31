@@ -527,7 +527,12 @@ Show the task diff and approve, reject or request changes.
 
 ```text
 eka review <taskId> [--approve] [--decisions <json>] [--strategy <strategy>] [--create-pr] [--reject]
+eka review <taskId> [--diff-mode <mode>] [--filter <query>] [--wrap <columns>]
 eka review <taskId> --request-changes <note> [--interactive] [--no-delete-worktree] [--keep-branch]
+eka review <taskId> --comments
+eka review <taskId> --comment <body> --file <path> [--hunk <hunkId>] [--line <line>]
+eka review <taskId> --resolve-comment <commentId>
+eka review <taskId> --delete-comment <commentId>
 ```
 
 | Flag | Meaning |
@@ -541,10 +546,22 @@ eka review <taskId> --request-changes <note> [--interactive] [--no-delete-worktr
 | `--interactive` | Interactively pick hunks (TTY only; falls back to summary) |
 | `--no-delete-worktree` | Keep the worktree after approval |
 | `--keep-branch` | Keep the task branch after approval |
+| `--diff-mode <mode>` | Render the diff as `unified` (default) or `split` |
+| `--filter <query>` | Show only diff files matching the query (comma-separated paths, substrings, or `*`/`?` globs) |
+| `--wrap <columns>` | Wrap long diff lines at the given column width |
+| `--comments` | List saved inline review comments for the task |
+| `--comment <body>` | Save an inline comment (requires `--file`, optionally `--hunk` and `--line`) |
+| `--file <path>` | File path for a new review comment (relative to the repo) |
+| `--hunk <hunkId>` | Hunk id for a new review comment (for example `h_0123456789ab`) |
+| `--line <line>` | Line number for a new review comment |
+| `--resolve-comment <commentId>` | Mark a review comment resolved |
+| `--delete-comment <commentId>` | Delete a review comment |
 
 Without action flags the command prints the diff only. Approve JSON: `{taskId, status, mergeSha, rejected, strategy, branchDeleted, worktreeRemoved, patchPath?, pullRequest?, alreadyApproved?}`. Reject JSON: `{taskId, status, worktreeRemoved, branchDeleted}`. Request-changes JSON: `{taskId, iteration, notes}`. Malformed `--decisions` or an empty `--request-changes` note exit `1` with `VALIDATION_ERROR`.
 
 `--create-pr` pushes the task branch to `origin` and creates (or reuses) an open GitHub pull request through `gh`. It requires full approval (not partial `--decisions` or `patch-only`), a GitHub `origin` remote, committed task changes, and an authenticated `gh` CLI. Human approval output prints `Pull request` or `Existing PR` with `#number url`.
+
+Saved review comments can point at a whole file or a `--hunk`/`--line` inside a diff hunk. List JSON: `{comments: [...]}` where each item is a `ReviewCommentDto` (`id`, `taskId`, `filePath`, `hunkId`, `line`, `body`, `author`, `resolved`, `stale`, timestamps). New comment JSON: `{comment}`; resolve JSON: `{comment}`; delete JSON: `{deleted: true, id}`. Comment list/diff output marks comments `stale` when the diff no longer contains the referenced file, hunk, or line. Comment actions exit `1` with `VALIDATION_ERROR` for empty body, missing `--file`, or an invalid hunk id, and `NOT_FOUND` for an unknown comment.
 
 ## eka audit
 

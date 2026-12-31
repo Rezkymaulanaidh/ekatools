@@ -8,7 +8,9 @@ import type {
   AuditEventDto,
   BuiltinProviderOverrideRequest,
   ContinuousActionResponse,
+  CreateReviewCommentRequest,
   CustomProviderInput,
+  DeleteReviewCommentResponse,
   DeploymentDto,
   DeployPreflightDto,
   DeployProvider,
@@ -33,6 +35,8 @@ import type {
   RequestChangesRequest,
   RequestChangesResponse,
   RerunTaskResponse,
+  ReviewCommentResponse,
+  ReviewCommentsResponse,
   RunDto,
   RunEvent,
   ServerNetworkInfo,
@@ -44,6 +48,7 @@ import type {
   TaskDiff,
   TaskDto,
   UpdateConfigRequest,
+  UpdateReviewCommentRequest,
 } from "@ekatools/shared";
 import {
   isProjectCategory,
@@ -830,6 +835,69 @@ export function useTaskAudit(taskId: string | null | undefined) {
     queryKey: ["task-audit", id],
     queryFn: () => apiFetch<AuditResponse>(`/tasks/${encodeURIComponent(id)}/audit`),
     enabled: Boolean(taskId),
+  });
+}
+
+export function useTaskComments(taskId: string | null | undefined, enabled = true) {
+  const id = taskId ?? "";
+  return useQuery({
+    queryKey: ["task-comments", id],
+    queryFn: () => apiFetch<ReviewCommentsResponse>(`/tasks/${encodeURIComponent(id)}/comments`),
+    enabled: Boolean(taskId) && enabled,
+  });
+}
+
+export interface CreateTaskCommentVariables {
+  request: CreateReviewCommentRequest;
+}
+
+export function useCreateTaskComment(taskId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: CreateTaskCommentVariables) =>
+      apiFetch<ReviewCommentResponse>(`/tasks/${encodeURIComponent(taskId)}/comments`, {
+        method: "POST",
+        body: variables.request,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["task-comments", taskId] }),
+        queryClient.invalidateQueries({ queryKey: ["task-audit", taskId] }),
+      ]);
+    },
+  });
+}
+
+export interface UpdateTaskCommentVariables {
+  commentId: string;
+  request: UpdateReviewCommentRequest;
+}
+
+export function useUpdateTaskComment(taskId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: UpdateTaskCommentVariables) =>
+      apiFetch<ReviewCommentResponse>(
+        `/tasks/${encodeURIComponent(taskId)}/comments/${encodeURIComponent(variables.commentId)}`,
+        { method: "PATCH", body: variables.request },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["task-comments", taskId] });
+    },
+  });
+}
+
+export function useDeleteTaskComment(taskId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (commentId: string) =>
+      apiFetch<DeleteReviewCommentResponse>(
+        `/tasks/${encodeURIComponent(taskId)}/comments/${encodeURIComponent(commentId)}`,
+        { method: "DELETE" },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["task-comments", taskId] });
+    },
   });
 }
 

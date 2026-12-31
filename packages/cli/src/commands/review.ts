@@ -1,13 +1,24 @@
 import {
   approveTaskChanges,
   computeTaskDiff,
+  createReviewComment,
+  deleteReviewComment,
   getLatestVerificationRun,
+  getReviewCommentById,
   getTaskById,
+  listReviewComments,
   listVerificationEvidenceByRun,
   rejectTaskChanges,
   requestTaskChanges,
+  syncReviewCommentStaleness,
+  updateReviewComment,
 } from "@ekatools/core";
-import { EkaError, mergeStrategySchema, type TaskDiff } from "@ekatools/shared";
+import {
+  EkaError,
+  mergeStrategySchema,
+  type ReviewCommentDto,
+  type TaskDiff,
+} from "@ekatools/shared";
 import type { Command } from "commander";
 import pc from "picocolors";
 import { type CliContext, writeHuman, writeJson } from "../context";
@@ -24,6 +35,49 @@ interface ReviewOptions {
   interactive?: boolean;
   noDeleteWorktree?: boolean;
   keepBranch?: boolean;
+  diffMode?: string;
+  filter?: string;
+  wrap?: string;
+  comments?: boolean;
+  comment?: string;
+  file?: string;
+  hunk?: string;
+  line?: string;
+  resolveComment?: string;
+  deleteComment?: string;
+}
+
+function parseDiffMode(value: string | undefined): "unified" | "split" {
+  if (value === undefined) return "unified";
+  if (value === "unified" || value === "split") return value;
+  throw new EkaError("VALIDATION_ERROR", `Unknown diff mode "${value}"`, {
+    details: { field: "diffMode", value },
+    remediation: "Use --diff-mode unified or --diff-mode split.",
+  });
+}
+
+function parseWrap(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0 || String(parsed) !== value.trim()) {
+    throw new EkaError("VALIDATION_ERROR", "--wrap must be a positive integer", {
+      details: { field: "wrap", value },
+      remediation: "Pass a column count such as --wrap 80.",
+    });
+  }
+  return parsed;
+}
+
+function parseLineNumber(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed < 0 || String(parsed) !== value.trim()) {
+    throw new EkaError("VALIDATION_ERROR", "--line must be a non-negative integer", {
+      details: { field: "line", value },
+      remediation: "Pass a line number such as --line 2.",
+    });
+  }
+  return parsed;
 }
 
 function resolveTaskId(value: string): string {
@@ -79,6 +133,16 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
     .option("--interactive", "interactively pick hunks (TTY only; falls back to summary)")
     .option("--no-delete-worktree", "keep the worktree after approval")
     .option("--keep-branch", "keep the task branch after approval")
+    .option("--diff-mode <mode>", "diff layout: unified or split")
+    .option("--filter <query>", "filter diff files by path substring or glob (comma-separated)")
+    .option("--wrap <columns>", "wrap diff lines at the given column width")
+    .option("--comments", "list saved inline review comments for the task")
+    .option("--comment <body>", "save an inline review comment (requires --file)")
+    .option("--file <path>", "file path for --comment")
+    .option("--hunk <hunkId>", "hunk id for --comment")
+    .option("--line <line>", "line number for --comment")
+    .option("--resolve-comment <commentId>", "resolve a saved review comment")
+    .option("--delete-comment <commentId>", "delete a saved review comment")
     .action(async (taskId: string, opts: ReviewOptions) => {
       const opened = openProjectContext(ctx);
       try {
@@ -115,8 +179,36 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
             },
           };
         };
+        const diffMode = parseDiffMode(opts.diffMode);
+        const wrapWidth = parseWrap(opts.wrap);
+        const commentsForDiff = async (diff: TaskDiff): Promise<ReviewCommentDto[]> => {
+          try {
+            return await syncReviewCommentStaleness(db, id, diff);
+          } catch {
+            return listReviewComments(db, id, { includeResolved: true });
+          }
+        };
+        const ensureCommentForTask = async (commentId: string): Promise<ReviewCommentDto> => {
+          const comment = await getReviewCommentById(db, commentId);
+          if (!comment || comment.taskId !== id) {
+            throw new EkaError("NOT_FOUND", `Comment ${commentId} not found for task ${id}`, {
+              remediation: "List comments with `eka review <taskId> --comments`.",
+            });
+          }
+          return comment;
+        };
         const printDiffWithVerification = async (diff: TaskDiff): Promise<void> => {
-          writeHuman(ctx, formatDiffHuman(diff));
+          const comments = await commentsForDiff(diff);
+          writeHuman(
+            ctx,
+            formatDiffHuman(diff, {
+              mode: diffMode,
+              ...(opts.filter !== undefined ? { filter: opts.filter } : {}),
+              ...(wrapWidth !== undefined ? { wrapWidth } : {}),
+              comments,
+              stale: diff.targetMoved,
+            }),
+          );
           const run = await getLatestVerificationRun(db, id);
           if (!run) return;
           const evidence = await listVerificationEvidenceByRun(db, run.id);
@@ -131,6 +223,83 @@ export function registerReviewCommand(program: Command, ctx: CliContext): void {
             );
           }
         };
+        if (opts.comments === true) {
+          let diff: TaskDiff | null = null;
+          try {
+            diff = await computeTaskDiff({ db, project, task });
+          } catch {
+            diff = null;
+          }
+          const comments =
+            diff !== null
+              ? await syncReviewCommentStaleness(db, id, diff)
+              : await listReviewComments(db, id, { includeResolved: true });
+          if (ctx.json) {
+            writeJson(ctx, { comments });
+          } else if (comments.length === 0) {
+            writeHuman(ctx, "No review comments.");
+          } else {
+            for (const comment of comments) {
+              const location = `${comment.filePath}${comment.hunkId ? ` ${comment.hunkId}` : ""}${comment.line !== null ? `:${comment.line}` : ""}`;
+              const flags = [
+                comment.resolved ? "resolved" : null,
+                comment.stale ? "stale" : null,
+              ].filter((value): value is string => value !== null);
+              writeHuman(
+                ctx,
+                `${comment.id} ${location} (${comment.author})${flags.length > 0 ? ` [${flags.join(", ")}]` : ""}: ${comment.body}`,
+              );
+            }
+          }
+          return;
+        }
+        if (opts.comment !== undefined) {
+          if (opts.file === undefined || opts.file.trim().length === 0) {
+            throw new EkaError("VALIDATION_ERROR", "--comment requires --file <path>", {
+              details: { field: "file" },
+              remediation: "Pass --file with the path shown in the diff.",
+            });
+          }
+          const hunkId = opts.hunk?.trim();
+          if (hunkId !== undefined && !/^h_[0-9a-f]{12}$/.test(hunkId)) {
+            throw new EkaError(
+              "VALIDATION_ERROR",
+              "--hunk must match h_ followed by 12 hex characters",
+              {
+                details: { field: "hunk", value: opts.hunk },
+                remediation: "Copy the hunk id shown in the diff header.",
+              },
+            );
+          }
+          const line = parseLineNumber(opts.line);
+          const comment = await createReviewComment(db, {
+            taskId: id,
+            filePath: opts.file.trim(),
+            body: opts.comment,
+            ...(hunkId !== undefined ? { hunkId } : {}),
+            ...(line !== undefined ? { line } : {}),
+          });
+          if (ctx.json) writeJson(ctx, { comment });
+          else writeHuman(ctx, `✓ Added comment ${comment.id} on ${comment.filePath}`);
+          return;
+        }
+        if (opts.resolveComment !== undefined) {
+          const existing = await ensureCommentForTask(opts.resolveComment.trim());
+          const comment = await updateReviewComment(db, existing.id, { resolved: true });
+          if (!comment) {
+            throw new EkaError("NOT_FOUND", `Comment ${existing.id} not found`, {});
+          }
+          if (ctx.json) writeJson(ctx, { comment });
+          else writeHuman(ctx, `✓ Resolved comment ${comment.id}`);
+          return;
+        }
+        if (opts.deleteComment !== undefined) {
+          const existing = await ensureCommentForTask(opts.deleteComment.trim());
+          await deleteReviewComment(db, existing.id);
+          if (ctx.json) writeJson(ctx, { deleted: true, id: existing.id });
+          else writeHuman(ctx, `✓ Deleted comment ${existing.id}`);
+          return;
+        }
         const hasAction =
           opts.approve === true || opts.reject === true || opts.requestChanges !== undefined;
         let interactiveDecisions: unknown;

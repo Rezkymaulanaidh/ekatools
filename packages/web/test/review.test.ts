@@ -3,12 +3,16 @@ import { describe, expect, it } from "vitest";
 import {
   buildInitialSelections,
   decisionsFromSelections,
+  filterDiffFiles,
   formatDiffStat,
   mergeStrategyLabel,
+  reviewCommentCounts,
   type Selections,
+  splitHunkLineColumns,
   splitHunkLines,
   toggleFile,
   toggleHunk,
+  wrapDiffText,
 } from "../src/lib/review";
 
 function hunk(id: string, lines: string[]): DiffHunk {
@@ -198,5 +202,67 @@ describe("mergeStrategyLabel", () => {
     expect(mergeStrategyLabel("merge")).toBe("Merge commit (--no-ff)");
     expect(mergeStrategyLabel("rebase")).toBe("Rebase then fast-forward");
     expect(mergeStrategyLabel("patch-only")).toBe("Write patch, keep review");
+  });
+});
+
+describe("filterDiffFiles and wrapping", () => {
+  it("filters files by substring, glob, old path and comma list", () => {
+    expect(filterDiffFiles(sample, "a.ts").map((file) => file.path)).toEqual(["src/a.ts"]);
+    expect(filterDiffFiles(sample, "src/*.ts").map((file) => file.path)).toEqual([
+      "src/a.ts",
+      "src/b.ts",
+    ]);
+    expect(filterDiffFiles(sample, "missing, b.ts").map((file) => file.path)).toEqual(["src/b.ts"]);
+    expect(filterDiffFiles(sample, "")).toHaveLength(2);
+    const renamed = diff([file("src/new.ts", [], { oldPath: "src/old.ts", change: "renamed" })]);
+    expect(filterDiffFiles(renamed, "old.ts")).toHaveLength(1);
+  });
+
+  it("wraps text at width and preserves short lines", () => {
+    expect(wrapDiffText("abcdef", 2)).toEqual(["ab", "cd", "ef"]);
+    expect(wrapDiffText("hello", 20)).toEqual(["hello"]);
+    expect(wrapDiffText("hello")).toEqual(["hello"]);
+  });
+});
+
+describe("splitHunkLineColumns", () => {
+  it("pairs deletions and additions beside context with line numbers", () => {
+    const rows = splitHunkLineColumns(hunk("h_1", ["-old", "+new", "+extra", " ctx"]));
+    expect(rows).toEqual([
+      {
+        left: { kind: "del", lineNumber: 1, text: "-old" },
+        right: { kind: "add", lineNumber: 1, text: "+new" },
+      },
+      {
+        left: null,
+        right: { kind: "add", lineNumber: 2, text: "+extra" },
+      },
+      {
+        left: { kind: "context", lineNumber: 2, text: " ctx" },
+        right: { kind: "context", lineNumber: 3, text: " ctx" },
+      },
+    ]);
+  });
+});
+
+describe("reviewCommentCounts", () => {
+  it("counts total, open, and stale comments", () => {
+    const base = {
+      taskId: "T-01",
+      filePath: "src/a.ts",
+      hunkId: "h_aaa1",
+      line: 1,
+      body: "note",
+      author: "user",
+      createdAt: "2027-01-01T00:00:00.000Z",
+      updatedAt: "2027-01-01T00:00:00.000Z",
+    };
+    expect(
+      reviewCommentCounts([
+        { ...base, id: "c1", resolved: false, stale: false },
+        { ...base, id: "c2", resolved: false, stale: true },
+        { ...base, id: "c3", resolved: true, stale: true },
+      ]),
+    ).toEqual({ total: 3, open: 2, stale: 1 });
   });
 });

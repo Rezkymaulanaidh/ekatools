@@ -2,23 +2,31 @@ import {
   approveTaskChanges,
   buildTaskBoard,
   computeTaskDiff,
+  createReviewComment,
   createTaskPullRequest,
+  deleteReviewComment,
   getProjectById,
+  getReviewCommentById,
   getTaskById,
   listAuditEvents,
+  listReviewComments,
   prepareWorkspace,
   readProjectConfig,
   rejectTaskChanges,
   requestTaskChanges,
   startTaskWorktree,
+  syncReviewCommentStaleness,
+  updateReviewComment,
 } from "@ekatools/core";
 import {
   approveTaskRequestSchema,
   createPullRequestRequestSchema,
+  createReviewCommentRequestSchema,
   EkaError,
   rejectTaskRequestSchema,
   requestChangesRequestSchema,
   startTaskRequestSchema,
+  updateReviewCommentRequestSchema,
   workspacePrepareRequestSchema,
 } from "@ekatools/shared";
 import type { Hono } from "hono";
@@ -179,5 +187,74 @@ export function registerWorkspaceRoutes(app: Hono, ctx: RouteContext): void {
     }
     const events = await listAuditEvents(ctx.db, task.projectId, task.id);
     return c.json({ events });
+  });
+
+  app.get("/api/tasks/:id/comments", async (c) => {
+    const task = await requireTaskInContext(ctx, c.req.param("id"));
+    if (!task) {
+      throw new EkaError("NOT_FOUND", `Task ${c.req.param("id")} not found`);
+    }
+    const project = await getProjectById(ctx.db, task.projectId);
+    if (!project) {
+      throw new EkaError("NOT_FOUND", `Task ${task.id} not found`);
+    }
+    try {
+      const diff = await computeTaskDiff({ db: ctx.db, project, task });
+      const comments = await syncReviewCommentStaleness(ctx.db, task.id, diff);
+      return c.json({ comments });
+    } catch {
+      const comments = await listReviewComments(ctx.db, task.id, { includeResolved: true });
+      return c.json({ comments });
+    }
+  });
+
+  app.post("/api/tasks/:id/comments", async (c) => {
+    const task = await requireTaskInContext(ctx, c.req.param("id"));
+    if (!task) {
+      throw new EkaError("NOT_FOUND", `Task ${c.req.param("id")} not found`);
+    }
+    const body = await parseJsonBody(c, createReviewCommentRequestSchema);
+    const comment = await createReviewComment(ctx.db, {
+      taskId: task.id,
+      filePath: body.filePath,
+      body: body.body,
+      ...(body.hunkId !== undefined ? { hunkId: body.hunkId } : {}),
+      ...(body.line !== undefined ? { line: body.line } : {}),
+      ...(body.author !== undefined ? { author: body.author } : {}),
+    });
+    return c.json({ comment }, 201);
+  });
+
+  app.patch("/api/tasks/:id/comments/:commentId", async (c) => {
+    const task = await requireTaskInContext(ctx, c.req.param("id"));
+    if (!task) {
+      throw new EkaError("NOT_FOUND", `Task ${c.req.param("id")} not found`);
+    }
+    const comment = await getReviewCommentById(ctx.db, c.req.param("commentId"));
+    if (!comment || comment.taskId !== task.id) {
+      throw new EkaError("NOT_FOUND", `Comment ${c.req.param("commentId")} not found`);
+    }
+    const body = await parseJsonBody(c, updateReviewCommentRequestSchema);
+    const updated = await updateReviewComment(ctx.db, comment.id, {
+      ...(body.body !== undefined ? { body: body.body } : {}),
+      ...(body.resolved !== undefined ? { resolved: body.resolved } : {}),
+    });
+    if (!updated) {
+      throw new EkaError("NOT_FOUND", `Comment ${comment.id} not found`);
+    }
+    return c.json({ comment: updated });
+  });
+
+  app.delete("/api/tasks/:id/comments/:commentId", async (c) => {
+    const task = await requireTaskInContext(ctx, c.req.param("id"));
+    if (!task) {
+      throw new EkaError("NOT_FOUND", `Task ${c.req.param("id")} not found`);
+    }
+    const comment = await getReviewCommentById(ctx.db, c.req.param("commentId"));
+    if (!comment || comment.taskId !== task.id) {
+      throw new EkaError("NOT_FOUND", `Comment ${c.req.param("commentId")} not found`);
+    }
+    await deleteReviewComment(ctx.db, comment.id);
+    return c.json({ deleted: true, id: comment.id });
   });
 }

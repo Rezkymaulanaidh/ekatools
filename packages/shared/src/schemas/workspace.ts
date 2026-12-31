@@ -76,6 +76,23 @@ export const startTaskRequestSchema = z.strictObject({
   base: nonEmptyString.optional(),
 });
 
+export const createReviewCommentRequestSchema = z.strictObject({
+  filePath: safeRelativePathSchema,
+  hunkId: hunkIdSchema.nullable().optional(),
+  line: z.number().int().nonnegative().nullable().optional(),
+  body: nonEmptyString.max(4000),
+  author: nonEmptyString.max(120).optional(),
+});
+
+export const updateReviewCommentRequestSchema = z
+  .strictObject({
+    body: nonEmptyString.max(4000).optional(),
+    resolved: z.boolean().optional(),
+  })
+  .refine((value) => value.body !== undefined || value.resolved !== undefined, {
+    message: "At least one of body or resolved is required",
+  });
+
 export const workspacePrepareRequestSchema = z.strictObject({
   base: nonEmptyString.optional(),
 });

@@ -2,9 +2,11 @@ import type {
   ApproveTaskResponse,
   AuditEventDto,
   DiffFile,
+  DiffHunk,
   MergeStrategy,
   RejectTaskResponse,
   RequestChangesResponse,
+  ReviewCommentDto,
   TaskDiff,
   TaskDto,
 } from "@ekatools/shared";
@@ -19,21 +21,29 @@ import {
   useAdapterAck,
   useAdapters,
   useApproveTask,
+  useCreateTaskComment,
+  useDeleteTaskComment,
   useRejectTask,
   useRequestChanges,
   useRerunTaskMutation,
   useStartRun,
   useStartTask,
   useTaskAudit,
+  useTaskComments,
   useTaskDiff,
   useTasks,
+  useUpdateTaskComment,
 } from "../lib/queries";
 import {
   buildInitialSelections,
+  type DiffViewMode,
   decisionsFromSelections,
+  filterDiffFiles,
   formatDiffStat,
   mergeStrategyLabel,
+  reviewCommentCounts,
   type Selections,
+  splitHunkLineColumns,
   splitHunkLines,
   toggleFile,
   toggleHunk,
@@ -110,7 +120,7 @@ function AuditList({ taskId }: { taskId: string }) {
   );
 }
 
-function HunkLines({ lines }: { lines: readonly string[] }) {
+function HunkLines({ lines, wrap = false }: { lines: readonly string[]; wrap?: boolean }) {
   const seen = new Map<string, number>();
   const keyed = splitHunkLines(lines).map((entry) => {
     const occurrence = (seen.get(entry.kind) ?? 0) + 1;
@@ -118,7 +128,9 @@ function HunkLines({ lines }: { lines: readonly string[] }) {
     return { ...entry, key: `${entry.kind}-${occurrence}` };
   });
   return (
-    <pre className="overflow-x-auto px-2 py-1 font-mono text-[11px] leading-relaxed">
+    <pre
+      className={`${wrap ? "whitespace-pre-wrap break-all" : "overflow-x-auto"} px-2 py-1 font-mono text-[11px] leading-relaxed`}
+    >
       {keyed.map((entry) => (
         <span
           key={entry.key}
@@ -137,18 +149,133 @@ function HunkLines({ lines }: { lines: readonly string[] }) {
   );
 }
 
+function splitCellClass(kind: "add" | "del" | "context"): string {
+  if (kind === "add") return "bg-status-ok-bg text-status-ok-text";
+  if (kind === "del") return "bg-status-danger-bg text-status-danger-text";
+  return "text-muted";
+}
+
+function SplitHunkLines({ hunk, wrap = false }: { hunk: DiffHunk; wrap?: boolean }) {
+  const rows = splitHunkLineColumns(hunk);
+  return (
+    <div className={`${wrap ? "" : "overflow-x-auto"} font-mono text-[11px] leading-relaxed`}>
+      {rows.map((row) => (
+        <div
+          key={`split-${hunk.id}-${row.left?.lineNumber ?? "l"}-${row.right?.lineNumber ?? "r"}-${row.left?.text ?? ""}-${row.right?.text ?? ""}`}
+          className="grid grid-cols-2 divide-x divide-line border-b border-line/50 last:border-b-0"
+        >
+          {[row.left, row.right].map((cell, side) => (
+            <div
+              key={side === 0 ? "left" : "right"}
+              className={`flex min-w-0 gap-1 px-1 ${cell ? splitCellClass(cell.kind) : "text-muted"}`}
+            >
+              <span className="w-7 shrink-0 select-none text-right opacity-60">
+                {cell?.lineNumber ?? ""}
+              </span>
+              <span className={wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre"}>
+                {cell ? (cell.text.length > 0 ? cell.text : " ") : ""}
+              </span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CommentItem({
+  comment,
+  onResolve,
+  onDelete,
+}: {
+  comment: ReviewCommentDto;
+  onResolve: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-2 border-t border-line px-2 py-1.5 text-[11px]">
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-1.5 font-mono text-muted">
+          <span>{comment.author}</span>
+          {comment.line !== null ? <span>line {comment.line}</span> : null}
+          {comment.resolved ? (
+            <span className="rounded bg-status-ok-bg px-1 text-status-ok-text">resolved</span>
+          ) : null}
+          {comment.stale ? (
+            <span className="rounded bg-status-warn-bg px-1 text-status-warn-text">stale</span>
+          ) : null}
+        </p>
+        <p className="mt-0.5 break-words text-ink">{comment.body}</p>
+      </div>
+      <div className="flex shrink-0 gap-1">
+        {!comment.resolved ? (
+          <button
+            type="button"
+            onClick={onResolve}
+            className="eka-button eka-button-quiet px-2 py-1 text-[11px]"
+          >
+            Resolve
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={onDelete}
+          className="eka-button eka-button-quiet px-2 py-1 text-[11px]"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function DiffFileSection({
   file,
   selected,
+  mode,
+  wrap,
+  comments,
   onToggleFile,
   onToggleHunk,
+  onAddComment,
+  onResolveComment,
+  onDeleteComment,
 }: {
   file: DiffFile;
   selected: string[];
+  mode: DiffViewMode;
+  wrap: boolean;
+  comments: ReviewCommentDto[];
   onToggleFile: () => void;
   onToggleHunk: (hunkId: string) => void;
+  onAddComment: (body: string, hunkId: string | null, line: number | null) => Promise<void>;
+  onResolveComment: (commentId: string) => void;
+  onDeleteComment: (commentId: string) => void;
 }) {
   const binary = file.binary || file.hunks.length === 0;
+  const [draft, setDraft] = useState("");
+  const [draftHunk, setDraftHunk] = useState("");
+  const [draftLine, setDraftLine] = useState("");
+  const [commentError, setCommentError] = useState<string | null>(null);
+  const fileComments = comments.filter((comment) => comment.hunkId === null);
+  const submitComment = async () => {
+    const body = draft.trim();
+    if (body.length === 0) return;
+    setCommentError(null);
+    const lineText = draftLine.trim();
+    const line = lineText.length > 0 ? Number.parseInt(lineText, 10) : null;
+    if (line !== null && (!Number.isInteger(line) || line < 0)) {
+      setCommentError("Line must be a non-negative integer.");
+      return;
+    }
+    try {
+      await onAddComment(body, draftHunk.length > 0 ? draftHunk : null, line);
+      setDraft("");
+      setDraftLine("");
+    } catch (error) {
+      setCommentError(error instanceof Error ? error.message : "Could not save comment");
+    }
+  };
   return (
     <section className="eka-card p-4">
       <label className="flex items-start gap-2">
@@ -172,6 +299,7 @@ function DiffFileSection({
       </label>
       {file.hunks.map((hunk) => {
         const hunkSelected = selected.includes(hunk.id);
+        const hunkComments = comments.filter((comment) => comment.hunkId === hunk.id);
         return (
           <div
             key={hunk.id}
@@ -189,10 +317,79 @@ function DiffFileSection({
                 {hunk.header} · {hunk.id}
               </span>
             </label>
-            <HunkLines lines={hunk.lines} />
+            {mode === "split" ? (
+              <SplitHunkLines hunk={hunk} wrap={wrap} />
+            ) : (
+              <HunkLines lines={hunk.lines} wrap={wrap} />
+            )}
+            {hunkComments.map((comment) => (
+              <CommentItem
+                key={comment.id}
+                comment={comment}
+                onResolve={() => onResolveComment(comment.id)}
+                onDelete={() => onDeleteComment(comment.id)}
+              />
+            ))}
           </div>
         );
       })}
+      {fileComments.map((comment) => (
+        <div
+          key={comment.id}
+          className="mt-2 overflow-hidden rounded-xl border border-line bg-canvas"
+        >
+          <CommentItem
+            comment={comment}
+            onResolve={() => onResolveComment(comment.id)}
+            onDelete={() => onDeleteComment(comment.id)}
+          />
+        </div>
+      ))}
+      <div className="mt-3 space-y-2 rounded-xl border border-line bg-canvas p-2.5">
+        <p className="eka-kicker">Add inline comment</p>
+        <div className="flex flex-wrap gap-2">
+          <select
+            value={draftHunk}
+            onChange={(event) => setDraftHunk(event.target.value)}
+            className="eka-select font-mono text-[11px]"
+            aria-label={`Hunk for comment on ${file.path}`}
+          >
+            <option value="">Whole file</option>
+            {file.hunks.map((hunk) => (
+              <option key={hunk.id} value={hunk.id}>
+                {hunk.id}
+              </option>
+            ))}
+          </select>
+          <input
+            value={draftLine}
+            onChange={(event) => setDraftLine(event.target.value)}
+            placeholder="Line (optional)"
+            inputMode="numeric"
+            className="eka-input w-32 font-mono text-[11px]"
+            aria-label={`Line number for comment on ${file.path}`}
+          />
+        </div>
+        <textarea
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          rows={2}
+          placeholder="Leave a saved review comment…"
+          className="eka-textarea text-xs"
+          aria-label={`Comment on ${file.path}`}
+        />
+        {commentError ? (
+          <p className="text-[11px] text-status-danger-text">{commentError}</p>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => void submitComment()}
+          disabled={draft.trim().length === 0}
+          className="eka-button eka-button-secondary"
+        >
+          Save comment
+        </button>
+      </div>
     </section>
   );
 }
@@ -229,6 +426,16 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
   const hasWorktree = Boolean(task?.worktreePath);
   const diff = useTaskDiff(taskId, hasWorktree);
   const diffData: TaskDiff | undefined = diff.data;
+  const [diffMode, setDiffMode] = useState<DiffViewMode>("unified");
+  const [filter, setFilter] = useState("");
+  const [wrap, setWrap] = useState(false);
+  const commentsQuery = useTaskComments(taskId, hasWorktree);
+  const createComment = useCreateTaskComment(taskId);
+  const updateComment = useUpdateTaskComment(taskId);
+  const deleteComment = useDeleteTaskComment(taskId);
+  const comments = commentsQuery.data?.comments ?? [];
+  const commentCounts = reviewCommentCounts(comments);
+  const visibleFiles = diffData ? filterDiffFiles(diffData, filter) : [];
 
   const effectiveSelections: Selections =
     diffData && !selectionsReady ? buildInitialSelections(diffData) : selections;
@@ -346,6 +553,30 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
     }
   };
 
+  const addComment = async (
+    filePath: string,
+    body: string,
+    hunkId: string | null,
+    line: number | null,
+  ) => {
+    await createComment.mutateAsync({
+      request: {
+        filePath,
+        body,
+        ...(hunkId !== null ? { hunkId } : {}),
+        ...(line !== null ? { line } : {}),
+      },
+    });
+  };
+
+  const resolveComment = (commentId: string) => {
+    void updateComment.mutateAsync({ commentId, request: { resolved: true } });
+  };
+
+  const removeComment = (commentId: string) => {
+    void deleteComment.mutateAsync(commentId);
+  };
+
   if (!tokenPresent) {
     return (
       <section className="eka-card mx-auto max-w-2xl p-6">
@@ -442,6 +673,9 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
       {rerun.error ? <ErrorBanner error={rerun.error} title="Could not rerun task" /> : null}
       {diff.error && !diff.isLoading ? (
         <ErrorBanner error={diff.error} title="Could not load diff" />
+      ) : null}
+      {commentsQuery.error ? (
+        <ErrorBanner error={commentsQuery.error} title="Could not load review comments" />
       ) : null}
 
       {approved ? (
@@ -601,6 +835,53 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
             </div>
           </section>
 
+          <section className="eka-card flex flex-wrap items-end gap-3 p-4">
+            <label className="block">
+              <span className="eka-label">Diff view</span>
+              <select
+                value={diffMode}
+                onChange={(event) => setDiffMode(event.target.value as DiffViewMode)}
+                className="eka-select mt-1 font-mono text-xs"
+              >
+                <option value="unified">Unified</option>
+                <option value="split">Split</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="eka-label">Filter files</span>
+              <input
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+                placeholder="path, glob, or comma list"
+                className="eka-input mt-1 w-60 font-mono text-xs"
+              />
+            </label>
+            <label className="flex items-center gap-2 pb-1 text-xs text-muted">
+              <input
+                type="checkbox"
+                checked={wrap}
+                onChange={(event) => setWrap(event.target.checked)}
+                className="accent-[var(--eka-accent)]"
+              />
+              Wrap long lines
+            </label>
+            <p className="ml-auto pb-1 font-mono text-[11px] text-muted">
+              Comments: {commentCounts.open} open / {commentCounts.total} total
+              {commentCounts.stale > 0 ? ` · ${commentCounts.stale} stale` : ""}
+            </p>
+          </section>
+
+          {diffData.targetMoved || commentCounts.stale > 0 ? (
+            <p className="rounded-xl border border-status-stale-border bg-status-stale-bg px-3 py-2 text-xs text-status-stale-text">
+              {diffData.targetMoved
+                ? "The target branch moved since this task started; the diff may be stale. "
+                : ""}
+              {commentCounts.stale > 0
+                ? `${commentCounts.stale} saved comment(s) point at diff locations that no longer exist.`
+                : ""}
+            </p>
+          ) : null}
+
           {isPartial && (strategy === "merge" || strategy === "rebase") ? (
             <p className="rounded-xl border border-status-warn-border bg-status-warn-bg px-3 py-2 text-xs text-status-warn-text">
               Partial approval cannot use {strategy}. Use squash or patch-only, or approve all files
@@ -611,18 +892,26 @@ export function TaskReviewView({ projectId, taskId, onNavigate }: TaskReviewView
           <div className="space-y-3">
             {diffData.files.length === 0 ? (
               <p className="text-sm text-muted">No changes to review.</p>
+            ) : visibleFiles.length === 0 ? (
+              <p className="text-sm text-muted">No files match the current filter.</p>
             ) : (
-              diffData.files.map((file) => (
+              visibleFiles.map((file) => (
                 <DiffFileSection
                   key={file.path}
                   file={file}
                   selected={effectiveSelections[file.path] ?? []}
+                  mode={diffMode}
+                  wrap={wrap}
+                  comments={comments.filter((comment) => comment.filePath === file.path)}
                   onToggleFile={() =>
                     updateSelections(toggleFile(diffData, effectiveSelections, file.path))
                   }
                   onToggleHunk={(hunkId) =>
                     updateSelections(toggleHunk(effectiveSelections, file.path, hunkId))
                   }
+                  onAddComment={(body, hunkId, line) => addComment(file.path, body, hunkId, line)}
+                  onResolveComment={resolveComment}
+                  onDeleteComment={removeComment}
                 />
               ))
             )}
