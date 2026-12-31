@@ -1,25 +1,27 @@
-# Release checklist (0.6.0 release preparation, 0.5.0 prerelease, and 0.4.x/0.3.1 history)
+# Release checklist (0.6.0 prerelease, 0.5.0 prerelease, and 0.4.x/0.3.1 history)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
 
-**Status (2026-12-31 UTC):** `0.6.0` is **release preparation; not tagged or
-published** — tagging, publication, and release binaries await **explicit
-approval**. The release commit is rebased onto `origin/main` at `b4a4f6a`
-(dependabot patch group PR #13) and the full gate was rerun after
-`bun install --frozen-lockfile`. It repairs MCP setup with a safe installer for OpenCode, Claude
-Code, Codex, and Cursor; adds opt-in private-LAN studio access with read-only
-Settings status; and delivers module-map export/truncation warnings, monorepo
-multi-app previews, and a user-level plugin API for adapters and deploy
-providers. Version manifests/constants are bumped to `0.6.0`, documentation is
-updated, and the full local automated verification gate plus local smoke checks
-passed on 2026-12-31 after the rebase (evidence below). The release workflow,
-release binaries, and publication have not been run. Manual browser/live-provider/real-LAN-phone
-checks remain deferred to `v1.0` or explicit approval.
+**Status (2026-12-31 UTC):** `0.6.0` is a **pre-release** published on
+2026-12-31 at
+https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.6.0 by release
+workflow run `52867763844` (9 assets; tag `v0.6.0` points to `fb2c07a`). The
+release commit is rebased onto `origin/main` at `b4a4f6a` (dependabot patch
+group PR #13) and the full gate was rerun after `bun install --frozen-lockfile`.
+It repairs MCP setup with a safe installer for OpenCode, Claude Code, Codex, and
+Cursor; adds opt-in private-LAN studio access with read-only Settings status;
+and delivers module-map export/truncation warnings, monorepo multi-app
+previews, and a user-level plugin API for adapters and deploy providers.
+Version manifests/constants are bumped to `0.6.0`, documentation is updated,
+and the full local automated verification gate plus local smoke checks passed
+on 2026-12-31 after the rebase (evidence below). The release workflow verify
+job plus all four platform builds and publication passed. Manual
+browser/live-provider/real-LAN-phone checks remain deferred to `v1.0`.
 
-## 0.6.0 — release preparation (not published)
+## 0.6.0 (prerelease) — automated gates
 
 | Check | Evidence | Status |
 |---|---|---|
@@ -30,9 +32,9 @@ checks remain deferred to `v1.0` or explicit approval.
 | Web production build | `bun run build:web` | PASS (2026-12-31, 0.6.0): Vite v6.4.6 built 1627 modules in 28.89s; `dist/assets/index-B2qaEVog.js` (927.13 kB, gzip 287.58 kB) and `dist/assets/index-Dw4V24aC.css` (42.64 kB, gzip 8.53 kB); known Rollup/chunk-size warnings only |
 | CLI E2E | `bun run test:e2e` | PASS (2026-12-31, 0.6.0): 1 file / 1 test (5.52s) |
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2026-12-31, 0.6.0): 49 eka commands in 16 files |
-| Release binaries | `.github/workflows/release.yml` (tag push `v0.6.0`) | **PENDING explicit approval/tag** — `v0.6.0` has not been tagged, pushed, or published; no release workflow run yet |
-| Installer script | `scripts/install.test.ts` included in full test suite | PASS at test level (2026-12-31, 0.6.0): included in the full suite run; live install of 0.6.0 is `PENDING explicit approval/tag` |
-| AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING explicit approval/tag** — not run for 0.6.0; GitHub AI Scan monthly quota may still apply |
+| Release binaries | `.github/workflows/release.yml` (tag push `v0.6.0`) | PASS (2026-12-31, 0.6.0 prerelease): `v0.6.0` prerelease published by run `52867763844` with 9 assets; verify job passed (tag match, lint, typecheck, full tests, e2e, docs), all four platform builds and Linux x64 smoke test passed, tag `v0.6.0` points to `fb2c07a`; https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.6.0 |
+| Installer script | `scripts/install.test.ts` included in full test suite | PASS at test level (2026-12-31, 0.6.0): included in the full suite run; live install of 0.6.0 not run (manual checks deferred to `v1.0`) |
+| AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING** — not run for 0.6.0; GitHub AI Scan monthly quota may still apply |
 
 ## 0.6.0 — local smoke and manual/live checks
 
@@ -41,10 +43,10 @@ checks remain deferred to `v1.0` or explicit approval.
 | MCP installer dry-run + real install + stdio handshake | Temp-HOME smoke on 2026-12-30 | PASS (2026-12-30): `--dry-run --harness all` wrote no config files; real OpenCode global install wrote V2 `mcp.servers.ekatools` with target `--workspace`/`--project`/`--read-only`; project-scope `--harness all` from a differing cwd wrote only `opencode.json`, `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` inside the target workspace; stdio `initialize` reported version `0.6.0`, read-only `tools/list` exposed `list_projects` and omitted `run_task`, stderr was empty. No real tokens were logged |
 | LAN security unit/matrix checks | `bun --bun vitest run packages/shared/test/host.test.ts packages/server/test/network.test.ts packages/cli/test/open-host.test.ts packages/web/test/network-ui.test.ts` | PASS (2026-12-30, 0.6.0): 4 files / 29 tests passed; also included in the full suite |
 | Plugin compiled-binary smoke | `/tmp/opencode/eka-plugin-smoke` built via `bun run build:binary -- --outfile ...` (2026-12-30) | PASS (2026-12-30): external `.mjs` plugin via `EKA_CONFIG_DIR` + `plugins.json`; `plugins validate --json` valid, `plugins list --json` listed it, `doctor --json` reported `plugins` check ok (`Loaded 1 plugin(s): binary-plugin@3.0.0 (deploy:binary-deploy)`) |
-| Manual MCP harness smoke (real OpenCode/Claude Code/Codex/Cursor) | Manual run with each installed harness | **PENDING explicit approval/tag** — local stdio handshake passed; real harness UI smoke deferred |
-| Real phone on same Wi-Fi/hotspot (private LAN) | Manual run with `eka open --host lan` | **PENDING explicit approval/tag** — unit/matrix tests passed; physical-device smoke deferred |
-| Manual browser walkthrough of Web access status, module-map export/truncation, monorepo preview selector, plugin UI surfaces | Manual run in desktop browser | **PENDING explicit approval/tag** — manual browser smoke deferred to `v1.0` |
-| Live provider planning/task/deploy/rollback and Docker sandbox | Manual run with provider keys / `EKA_DOCKER_TESTS=1` | **PENDING explicit approval/tag** — manual live smoke deferred to `v1.0` |
+| Manual MCP harness smoke (real OpenCode/Claude Code/Codex/Cursor) | Manual run with each installed harness | **PENDING** — manual tests deferred per user; local stdio handshake passed |
+| Real phone on same Wi-Fi/hotspot (private LAN) | Manual run with `eka open --host lan` | **PENDING** — manual tests deferred per user; unit/matrix tests passed |
+| Manual browser walkthrough of Web access status, module-map export/truncation, monorepo preview selector, plugin UI surfaces | Manual run in desktop browser | **PENDING** — manual tests deferred per user |
+| Live provider planning/task/deploy/rollback and Docker sandbox | Manual run with provider keys / `EKA_DOCKER_TESTS=1` | **PENDING** — manual tests deferred per user |
 
 **Status (2026-12-30 UTC):** `0.5.0` is a **pre-release** published on
 2026-12-30 at
