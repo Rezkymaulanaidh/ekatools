@@ -520,6 +520,18 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- downgrade v0.1.1
 ```
 
+Once installed, the binary can check or run the same installer for you:
+
+```bash
+eka upgrade --check                    # compare with the latest pre-release
+eka upgrade --check --channel release  # compare with the latest stable release
+eka upgrade --dry-run                  # print the install.sh command without running it
+eka upgrade --channel release          # delegate the upgrade to install.sh
+```
+
+`eka upgrade` refuses to run from a source checkout and relies on `install.sh`
+for checksum verification and the downgrade guard.
+
 Options: `-c|--channel pre-release|release`, `-t|--tag <tag>` (install only),
 `-d|--dir <path>` (default `~/.local/bin`), `-h|--help`. Environment variables:
 `EKA_CHANNEL`, `EKA_INSTALL_DIR`, `EKA_REPOSITORY`. Updating never silently

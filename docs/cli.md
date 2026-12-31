@@ -88,6 +88,22 @@ eka diagnostics [--out <file>] [--include-logs] [--json]
 
 The bundle file is written with mode `0600` and contains `{generatedAt, toolVersion, platform, node, project?, database?, doctor, logs?}`. It runs the same checks as `eka doctor` (without `--fix`), summarizes project detection and database schema state, and never includes raw `.env` contents or environment variables. Known secret values, token patterns, key-like assignments, URL credentials, and the absolute home directory path are redacted on a best-effort basis; review the file before sharing. JSON output for the command itself is `{path, bytes, generatedAt, toolVersion}`.
 
+## eka upgrade
+
+Check for or install the latest ekatools release.
+
+```text
+eka upgrade [--check] [--channel <channel>] [--dry-run]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--check` | Compare the installed version with the latest GitHub release without installing anything |
+| `--channel <channel>` | `pre-release` (default) or `release` (aliases follow `install.sh`); falls back to `EKA_CHANNEL` |
+| `--dry-run` | Print the official `install.sh` command without executing it |
+
+`--check` only reads GitHub release metadata and never modifies the binary. Output: `{current, latest, updateAvailable, newerInstalled, channel, installCommand}`. Without `--check`, the command performs the same check and then delegates to the official `install.sh` on the selected channel; it refuses to run from a source checkout and never downgrades an installed version that is newer than the channel's latest release. `--dry-run` works from source and returns `{...check, dryRun: true, updated: false}` without running the installer. A real run returns `{current, latest, updateAvailable, newerInstalled, channel, installCommand, dryRun: false, updated, installerOutput?}`; `updated` is `false` when already up to date. The official installer still enforces checksum verification and the downgrade guard. `EKA_REPOSITORY` overrides the default `Rezkymaulanaidh/ekatools` repository.
+
 ## eka plan
 
 Generate PRD, stack, and tasks for the project.

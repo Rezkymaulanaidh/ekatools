@@ -154,6 +154,10 @@ function SettingsContent({ projectId, onNavigate }: SettingsViewProps) {
                 Ekatools turns your idea into a plan, tasks, code changes, and a preview. You stay
                 in control of the AI provider, the budget, and which commands are allowed.
               </p>
+              <p className="mt-2 text-xs text-muted">
+                Running ekatools {health.data?.version ?? "…"}. Check for updates from a terminal
+                with <code className="font-mono text-ink">eka upgrade --check</code>.
+              </p>
             </div>
             <ol className="grid gap-3 md:grid-cols-3">
               {[
