@@ -97,6 +97,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     { registerLogsCommand },
     { registerMcpCommand },
     { registerOpenCommand },
+    { registerPackagesCommand },
     { registerPlanCommand },
     { registerPluginsCommand },
     { registerPreviewCommand },
@@ -127,6 +128,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
     import("./commands/logs"),
     import("./commands/mcp"),
     import("./commands/open"),
+    import("./commands/packages"),
     import("./commands/plan"),
     import("./commands/plugins"),
     import("./commands/preview"),
@@ -144,6 +146,7 @@ export async function runCli(argv: string[], io?: Partial<CliIO>): Promise<numbe
   registerInitCommand(program, ctx);
   registerDoctorCommand(program, ctx);
   registerDiagnosticsCommand(program, ctx);
+  registerPackagesCommand(program, ctx);
   registerPlanCommand(program, ctx);
   registerExportCommand(program, ctx);
   registerConfigCommand(program, ctx);

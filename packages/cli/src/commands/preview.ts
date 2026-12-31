@@ -16,6 +16,7 @@ export interface PreviewStartOptions {
   base?: boolean;
   project?: string;
   install?: boolean;
+  app?: string;
 }
 
 function readProjectId(ctx: CliContext, explicit: string | undefined): string {
@@ -145,6 +146,7 @@ export function registerPreviewCommand(program: Command, ctx: CliContext): void 
     .option("--base", "preview the base branch from the project root", false)
     .option("--project <projectId>", "project id for --base (defaults to .ekatools/project.json)")
     .option("--install", "install dependencies before starting", false)
+    .option("--app <appId>", "preview app id when the worktree has multiple apps")
     .action(async (opts: PreviewStartOptions) => {
       const hasTask = opts.task !== undefined && opts.task.trim().length > 0;
       if (opts.base === true && hasTask) {
@@ -155,6 +157,7 @@ export function registerPreviewCommand(program: Command, ctx: CliContext): void 
       }
       const request = {
         ...(opts.install === true ? { installFirst: true } : {}),
+        ...(opts.app !== undefined && opts.app.trim().length > 0 ? { appId: opts.app.trim() } : {}),
       };
       const client = requireApiClient(ctx);
       const { preview: started } =

@@ -21,6 +21,7 @@ import {
 } from "../db/repositories/verification";
 import type { Database } from "../db/schema";
 import { redactSecrets } from "../export/secret-scan";
+import { detectMonorepo, getAffectedPackages } from "../monorepo";
 import { detectProject } from "../projects/detect";
 
 export const VERIFICATION_KINDS: readonly VerificationCheckKind[] = [
@@ -35,6 +36,7 @@ export interface VerificationCommand {
   kind: VerificationCheckKind;
   command: string;
   timeoutSeconds: number;
+  cwd?: string;
 }
 
 export interface VerificationExecutorOptions {
@@ -78,6 +80,7 @@ export interface RunVerificationInput {
   cwd: string;
   runId?: string | null;
   commands?: VerificationCommand[];
+  changedFiles?: string[];
   executor?: VerificationExecutor;
   now?: () => Date;
 }
@@ -128,9 +131,10 @@ function readScripts(rootPath: string): Record<string, string> {
 export function detectVerificationCommands(
   rootPath: string,
   config?: Pick<ProjectConfig, "verification">,
+  runnerRoot: string = rootPath,
 ): VerificationCommand[] {
   const timeoutSeconds = config?.verification.timeoutSeconds ?? 600;
-  const detection = detectProject(rootPath);
+  const detection = detectProject(runnerRoot);
   const runner = packageRunner(detection.packageManager);
   const scripts = readScripts(rootPath);
   const commands: VerificationCommand[] = [];
@@ -146,7 +150,7 @@ export function detectVerificationCommands(
   }
   if (scripts.test) {
     add("test", `${runner.run} test`);
-  } else if (detection.testRunner !== null) {
+  } else if (rootPath === runnerRoot && detection.testRunner !== null) {
     add(
       "test",
       detection.testRunner === "vitest" ? `${runner.exec} vitest run` : `${runner.run} test`,
@@ -156,9 +160,10 @@ export function detectVerificationCommands(
   return commands;
 }
 
-export function resolveVerificationCommands(
+export function resolvePackageVerificationCommands(
   rootPath: string,
   config: ProjectConfig,
+  changedFiles?: string[],
 ): VerificationCommand[] {
   const verification = config.verification;
   if (!verification.enabled) return [];
@@ -168,6 +173,42 @@ export function resolveVerificationCommands(
       command: entry.command,
       timeoutSeconds: entry.timeoutSeconds ?? verification.timeoutSeconds,
     }));
+  }
+  if (!config.monorepo.enabled) return [];
+  const info = detectMonorepo(rootPath, config.monorepo);
+  if (info.packages.length === 0) return [];
+  const affected =
+    config.monorepo.affectedOnly && changedFiles !== undefined && changedFiles.length > 0
+      ? new Set(getAffectedPackages(info, changedFiles))
+      : null;
+  const selected = info.packages.filter((pkg) => affected === null || affected.has(pkg.id));
+  const commands: VerificationCommand[] = [];
+  for (const pkg of selected) {
+    const pkgDir = join(rootPath, pkg.dir);
+    for (const command of detectVerificationCommands(pkgDir, config, rootPath)) {
+      commands.push({ ...command, cwd: pkg.dir });
+    }
+  }
+  return commands;
+}
+
+export function resolveVerificationCommands(
+  rootPath: string,
+  config: ProjectConfig,
+  changedFiles?: string[],
+): VerificationCommand[] {
+  const verification = config.verification;
+  if (!verification.enabled) return [];
+  if (verification.commands.length > 0) {
+    return verification.commands.map((entry) => ({
+      kind: entry.kind,
+      command: entry.command,
+      timeoutSeconds: entry.timeoutSeconds ?? verification.timeoutSeconds,
+    }));
+  }
+  if (config.monorepo.enabled) {
+    const packageCommands = resolvePackageVerificationCommands(rootPath, config, changedFiles);
+    if (packageCommands.length > 0) return packageCommands;
   }
   return detectVerificationCommands(rootPath, config);
 }
@@ -376,7 +417,8 @@ export async function runAndEvaluateVerification(
 ): Promise<VerificationResult> {
   const now = input.now ?? (() => new Date());
   const executor = input.executor ?? defaultVerificationExecutor;
-  const commands = input.commands ?? resolveVerificationCommands(input.cwd, input.config);
+  const commands =
+    input.commands ?? resolveVerificationCommands(input.cwd, input.config, input.changedFiles);
   const previousRun = (await getLatestVerificationRun(input.db, input.task.id)) ?? null;
   await syncTaskChecks(input.db, input.task, now());
 
@@ -391,7 +433,7 @@ export async function runAndEvaluateVerification(
   const evidence: VerificationEvidenceDto[] = [];
   for (const command of commands) {
     const result = executor(command.command, {
-      cwd: input.cwd,
+      cwd: command.cwd ? join(input.cwd, command.cwd) : input.cwd,
       timeoutMs: command.timeoutSeconds * 1000,
     });
     const status =

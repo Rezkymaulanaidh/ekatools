@@ -6,6 +6,8 @@ import type { ProjectRow } from "../db/repositories/projects";
 import type { Database } from "../db/schema";
 import { redactSecrets } from "../export/secret-scan";
 import type { LlmClient } from "../llm/types";
+import { buildMonorepoContext } from "../monorepo";
+import { readProjectConfig } from "../projects/config";
 import { getGitStatus, runGit, runGitChecked } from "../workspace/git";
 import { evaluateToolCall, type PolicyConfig } from "./policy";
 import type { AgentPolicy, AgentTool, AgentToolResult } from "./runner";
@@ -124,6 +126,7 @@ function buildContext(parts: {
   repoMap: string;
   filesHintContents: string;
   designGuide: string;
+  monorepoContext?: string;
 }): string {
   const sections: string[] = [];
   sections.push(`## Task ${parts.task.id}: ${parts.task.title}\n${parts.task.description}`);
@@ -145,6 +148,9 @@ function buildContext(parts: {
   }
   if (parts.repoMap.length > 0) {
     sections.push(`## Repository map\n${parts.repoMap}`);
+  }
+  if (parts.monorepoContext !== undefined && parts.monorepoContext.length > 0) {
+    sections.push(`## Monorepo context\n${parts.monorepoContext}`);
   }
   if (parts.filesHintContents.length > 0) {
     sections.push(`## Files relevant to this task\n${parts.filesHintContents}`);
@@ -378,6 +384,19 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
   const filesHintContents = readFilesHintContents(input.worktree, input.task, knownSecrets);
   const designGuide = loadDesignGuide(input.worktree, input.project.rootPath, knownSecrets);
   const reviewNotes = input.reviewNotes ?? [];
+  let monorepoContext = "";
+  try {
+    const projectConfig = readProjectConfig(input.project.rootPath);
+    if (projectConfig.monorepo.enabled) {
+      monorepoContext = buildMonorepoContext(
+        input.worktree,
+        projectConfig.monorepo,
+        input.task.filesHint,
+      );
+    }
+  } catch {
+    monorepoContext = "";
+  }
   const context = buildContext({
     task: input.task,
     reviewNotes,
@@ -385,6 +404,7 @@ export async function runAgentLoop(input: RunAgentInput): Promise<RunAgentResult
     repoMap,
     filesHintContents,
     designGuide,
+    monorepoContext,
   });
 
   const recentKeys: string[] = [];

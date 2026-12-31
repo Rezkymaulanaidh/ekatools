@@ -48,6 +48,7 @@ export * from "./llm/providers";
 export * from "./llm/router";
 export * from "./llm/types";
 export * from "./llm/usage";
+export * from "./monorepo";
 export * from "./notifications/desktop";
 export * from "./planning/chat";
 export * from "./planning/graph";

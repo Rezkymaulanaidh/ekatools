@@ -126,7 +126,22 @@ eka verify <taskId> [--list] [--json]
 |---|---|
 | `--list` | Show the resolved verification commands without running them |
 
-The profile comes from `verification.commands` in `.ekatools/project.json`; when empty, commands are detected from `package.json` scripts, `tsconfig.json`, and the detected test runner. Each command runs in the task worktree (or project root) with its configured timeout, and evidence is recorded in the project database. Acceptance criteria become `task_checks`; matching automated checks are linked and marked passed. The definition-of-done check verifies required check kinds, changed-file limits, and coverage delta against the previous verification run, and reports unmet reasons. JSON output is `{commands, run, evidence, checks, definitionOfDone}`. The command exits `1` after printing results when the verification run fails.
+The profile comes from `verification.commands` in `.ekatools/project.json`; when empty, commands are detected from `package.json` scripts, `tsconfig.json`, and the detected test runner. When `monorepo.enabled` is true, detected commands are resolved per affected workspace package (each runs in its package directory), using the task's changed files and `filesHint`; set `monorepo.affectedOnly: false` to run every package. Each command runs in the task worktree (or project root) with its configured timeout, and evidence is recorded in the project database. Acceptance criteria become `task_checks`; matching automated checks are linked and marked passed. The definition-of-done check verifies required check kinds, changed-file limits, and coverage delta against the previous verification run, and reports unmet reasons. JSON output is `{commands, run, evidence, checks, definitionOfDone}`. The command exits `1` after printing results when the verification run fails.
+
+## eka packages
+
+Detect monorepo workspace packages, their dependency graph, and affected packages or tests.
+
+```text
+eka packages [--task <taskId>] [--changed <files>] [--json]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--task <taskId>` | Evaluate affected packages from the task worktree changes and `filesHint` |
+| `--changed <files>` | Comma-separated changed files to evaluate |
+
+Detection uses explicit `monorepo.packages` in `.ekatools/project.json`, then `package.json` workspaces or `pnpm-workspace.yaml`, then a bounded scan of `apps/*`, `packages/*`, and `workspaces/*`. Package roles are `app` (under `apps/` or with `dev`/`start`/`preview` scripts), `package` (under `packages/` or `libs/`), or `workspace`. Dependencies are resolved from `dependencies`, `devDependencies`, `peerDependencies`, and `optionalDependencies`; affected packages propagate through reverse workspace dependencies, and root build/config changes (such as `package.json` or lockfiles) affect every package. JSON output: `{rootPath, detected, source, packages, changedFiles, affected, affectedTests}` where `affectedTests` lists affected packages that define a `test` script. When `monorepo.enabled` is on, `eka verify`, post-run verification, and the agent prompt context use the same graph: prompts include a scoped monorepo context, and packages without a `monorepo.affectedOnly` match are skipped.
 
 ## eka plan
 
@@ -425,8 +440,8 @@ eka plugins validate <path>
 Start, stop and inspect live previews for task worktrees or the base branch.
 
 ```text
-eka preview start --task <taskId> [--install]
-eka preview start --base [--project <projectId>] [--install]
+eka preview start --task <taskId> [--install] [--app <appId>]
+eka preview start --base [--project <projectId>] [--install] [--app <appId>]
 eka preview stop <previewId>
 eka preview status <previewId>
 eka preview list [taskId]
@@ -439,12 +454,13 @@ eka preview log <previewId> [--lines <n>] [--follow]
 | `--base` | (start) Preview the current project checkout, typically the base branch (`main`/`master`) |
 | `--project <projectId>` | (start, `--base`) Project id; defaults to `.ekatools/project.json` |
 | `--install` | (start) Install dependencies before starting |
+| `--app <appId>` | (start) Select a preview app when multiple apps are detected |
 | `--lines <n>` | (log) Number of trailing lines to show |
 | `--follow` | (log) Stream status events as they happen |
 
 `start` waits up to 60 seconds for readiness, then prints the preview URL, framework, and port; a crashed preview exits `1`. `list` JSON: `{previews: [...]}`. `log` JSON: `{previewId, log}`. All preview commands require the studio daemon.
 
-Monorepo projects can declare apps in `preview.apps` (configured apps replace auto-detection) or rely on bounded auto-detection (up to 20 apps, depth 3). The preview API/UI lists apps via `GET /api/projects/:id/preview/apps?taskId=<taskId>` (`{apps}`) and accepts an optional `appId` when starting a preview; sessions and logs are keyed per app. A single app is selected automatically; when multiple apps are detected and no `appId` is supplied, start fails with `409 PREVIEW_APP_REQUIRED` and details `{appIds}`. Choose the app in the preview screen.
+Monorepo projects can declare apps in `preview.apps` (configured apps replace auto-detection) or rely on bounded auto-detection (up to 20 apps, depth 3). The preview API/UI lists apps via `GET /api/projects/:id/preview/apps?taskId=<taskId>` (`{apps}`) and accepts an optional `appId` when starting a preview; sessions and logs are keyed per app. A single app is selected automatically; when multiple apps are detected and no `appId` is supplied, start fails with `409 PREVIEW_APP_REQUIRED` and details `{appIds}`. Choose the app with `eka preview start --app <appId>` or in the preview screen.
 
 ## eka deploy
 

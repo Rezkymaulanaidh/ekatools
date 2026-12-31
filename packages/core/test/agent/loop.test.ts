@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createFakeLlmClient, type FakeLlmClient } from "@ekatools/core";
-import type { RunEvent, TaskDto } from "@ekatools/shared";
+import { defaultProjectConfig, type RunEvent, type TaskDto } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { runAgentLoop } from "../../src/agent/loop";
 import { createPolicy } from "../../src/agent/policy";
@@ -357,5 +357,48 @@ describe("runAgentLoop", () => {
     expect(result.status).toBe("succeeded");
     const denied = parts.events.filter((event) => event.type === "tool.denied");
     expect(denied.length).toBe(1);
+  });
+
+  it("includes scoped monorepo context in the agent prompt", async () => {
+    const parts = await setup();
+    mkdirSync(join(parts.project.rootPath, ".ekatools"), { recursive: true });
+    writeFileSync(
+      join(parts.project.rootPath, ".ekatools", "project.json"),
+      JSON.stringify(
+        defaultProjectConfig({
+          id: "prj_1",
+          name: "Demo",
+          monorepo: { enabled: true, autoDetect: true, affectedOnly: true, packages: [] },
+        }),
+      ),
+    );
+    writeFileSync(
+      join(parts.worktree, "package.json"),
+      JSON.stringify({ name: "mono", private: true, workspaces: ["apps/*", "packages/*"] }),
+    );
+    mkdirSync(join(parts.worktree, "apps", "web"), { recursive: true });
+    writeFileSync(
+      join(parts.worktree, "apps", "web", "package.json"),
+      JSON.stringify({
+        name: "@mono/web",
+        scripts: { test: "vitest run" },
+        dependencies: { "@mono/core": "workspace:*" },
+      }),
+    );
+    mkdirSync(join(parts.worktree, "packages", "core"), { recursive: true });
+    writeFileSync(
+      join(parts.worktree, "packages", "core", "package.json"),
+      JSON.stringify({ name: "@mono/core", scripts: { test: "vitest run" } }),
+    );
+    const llm = createFakeLlmClient([
+      toolCall("write_file", { path: "a.txt", content: "hello\n" }),
+      toolCall("finish", { summary: "created a.txt", testsRun: false, risks: [] }),
+    ]);
+    const result = await runLoop(parts, llm);
+    expect(result.status).toBe("succeeded");
+    const prompt = llm.requests[0]?.prompt ?? "";
+    expect(prompt).toContain("## Monorepo context");
+    expect(prompt).toContain("web [app] apps/web, depends on: core");
+    expect(prompt).toContain("Affected packages:");
   });
 });

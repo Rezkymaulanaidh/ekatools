@@ -2,6 +2,7 @@ import type { ProjectConfig, TaskDto } from "@ekatools/shared";
 import type { Kysely } from "kysely";
 import { recordAuditEvent } from "../db/repositories/audit";
 import type { Database } from "../db/schema";
+import { collectTaskChangedFiles } from "../monorepo";
 import {
   resolveVerificationCommands,
   runAndEvaluateVerification,
@@ -28,6 +29,7 @@ export interface RunPostRunVerificationInput {
   config: ProjectConfig;
   worktree: string;
   runId: string;
+  changedFiles?: string[];
   repair?: PostRunRepairHandler;
   executor?: VerificationExecutor;
   now?: () => Date;
@@ -60,7 +62,12 @@ export async function runPostRunVerification(
   if (!verification.enabled || !verification.autoRun) {
     return { status: "skipped", attempts: 0, verification: null, history: [] };
   }
-  const commands = resolveVerificationCommands(input.worktree, input.config);
+  const changedFiles =
+    input.changedFiles ??
+    (input.config.monorepo.enabled
+      ? collectTaskChangedFiles(input.worktree, input.task)
+      : undefined);
+  const commands = resolveVerificationCommands(input.worktree, input.config, changedFiles);
   if (commands.length === 0) {
     return { status: "skipped", attempts: 0, verification: null, history: [] };
   }
@@ -74,6 +81,7 @@ export async function runPostRunVerification(
     cwd: input.worktree,
     runId: input.runId,
     commands,
+    ...(changedFiles !== undefined ? { changedFiles } : {}),
     ...(input.now !== undefined ? { now: input.now } : {}),
     ...(input.executor !== undefined ? { executor: input.executor } : {}),
   });
@@ -103,6 +111,7 @@ export async function runPostRunVerification(
       cwd: input.worktree,
       runId: repair.runId,
       commands,
+      ...(changedFiles !== undefined ? { changedFiles } : {}),
       ...(input.now !== undefined ? { now: input.now } : {}),
       ...(input.executor !== undefined ? { executor: input.executor } : {}),
     });

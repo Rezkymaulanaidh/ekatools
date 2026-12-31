@@ -4,7 +4,7 @@ import { defaultProjectConfig } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDb, type DbHandle } from "../src/db/client";
 import { runMigrations } from "../src/db/migrations";
-import { createTask, getTaskById } from "../src/db/repositories/tasks";
+import { createTask } from "../src/db/repositories/tasks";
 import {
   getLatestVerificationRun,
   listTaskChecks,
@@ -247,6 +247,46 @@ describe("verification execution and definition of done", () => {
     expect(second.definitionOfDone.ok).toBe(false);
     expect(second.definitionOfDone.unmet.join(" ").toLowerCase()).toContain("coverage");
     expect(second.run.status).toBe("failed");
+  });
+
+  it("runs package-scoped commands in their package directory", async () => {
+    const handle = openDb();
+    const task = await seedTask(handle, ["Works"]);
+    const cwd = temp();
+    mkdirSync(join(cwd, "packages/core"), { recursive: true });
+    const config = defaultProjectConfig({
+      id: "p",
+      name: "P",
+      verification: {
+        enabled: true,
+        commands: [],
+        autoRun: true,
+        autoRepairAttempts: 0,
+        timeoutSeconds: 60,
+      },
+      definitionOfDone: {
+        requiredChecks: ["test"],
+        maxChangedFiles: null,
+        minCoverageDelta: null,
+        requireAcceptanceCriteria: true,
+        enforceOnApproval: true,
+      },
+    });
+    let executedCwd = "";
+    await runAndEvaluateVerification({
+      db: handle.db,
+      projectId: "prj_ver",
+      task,
+      config,
+      cwd,
+      commands: [{ kind: "test", command: "pkg-test", timeoutSeconds: 30, cwd: "packages/core" }],
+      executor: (command, options) => {
+        expect(command).toBe("pkg-test");
+        executedCwd = options.cwd;
+        return { exitCode: 0, stdout: "ok", stderr: "", durationMs: 1 };
+      },
+    });
+    expect(executedCwd).toBe(join(cwd, "packages/core"));
   });
 
   it("parses common coverage outputs", () => {

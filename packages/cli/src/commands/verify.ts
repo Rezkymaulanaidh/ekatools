@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import {
+  collectTaskChangedFiles,
   getTaskById,
   resolveVerificationCommands,
   runAndEvaluateVerification,
@@ -35,8 +36,9 @@ export function registerVerifyCommand(program: Command, ctx: CliContext): void {
             ? task.worktreePath
             : opened.project.rootPath;
 
+        const changedFiles = collectTaskChangedFiles(cwd, task);
         if (opts.list === true) {
-          const commands = resolveVerificationCommands(cwd, opened.project.config);
+          const commands = resolveVerificationCommands(cwd, opened.project.config, changedFiles);
           if (ctx.json) {
             writeJson(ctx, { taskId: task.id, cwd, commands });
           } else if (commands.length === 0) {
@@ -58,6 +60,7 @@ export function registerVerifyCommand(program: Command, ctx: CliContext): void {
           task,
           config: opened.project.config,
           cwd,
+          changedFiles,
         });
 
         if (ctx.json) {

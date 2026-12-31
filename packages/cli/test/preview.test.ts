@@ -154,6 +154,31 @@ describe("eka preview", () => {
     expect(body.installFirst).toBe(true);
   });
 
+  it("passes --app as appId to the preview start API", async () => {
+    const dir = tempDir();
+    const calls: FetchCall[] = [];
+    const dto = previewFixture();
+    const handlers = [
+      jsonHandler(
+        (url, method) => method === "POST" && url.endsWith("/api/tasks/T-01/preview/start"),
+        { preview: dto },
+        201,
+      ),
+      jsonHandler((url, method) => method === "GET" && url.endsWith("/api/previews/pv_T-01_test"), {
+        preview: dto,
+      }),
+    ];
+    const result = await runEka(["preview", "start", "--task", "T-01", "--app", "web"], {
+      cwd: dir,
+      homeDir: dir,
+      env: daemonEnv,
+      fetchImpl: stubFetch(handlers, calls),
+    });
+    expect(result.code).toBe(0);
+    const body = JSON.parse(calls[0]?.body ?? "{}") as { appId?: string };
+    expect(body.appId).toBe("web");
+  });
+
   it("starts a base-branch preview from the local project id", async () => {
     const dir = tempDir();
     mkdirSync(join(dir, ".ekatools"), { recursive: true });
