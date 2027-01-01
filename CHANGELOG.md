@@ -3,6 +3,74 @@
 All notable changes to ekatools are documented here. Versions follow semver;
 `0.x` releases may break with notice.
 
+## 0.8.0 — 2027-01-01 (release preparation; prerelease)
+
+No new runtime dependencies. Verification-flow release: project verification
+profiles with post-run checks and bounded auto-repair, definition-of-done and
+acceptance evidence, parallel execution locks/WIP controls and a merge queue,
+monorepo affected-package awareness, planning and review upgrades, GitHub
+helpers, git safety tools, and checkpoints.
+
+### Added
+
+- **Schema and project config.** Migration 13 adds `verification_runs`,
+  `verification_evidence`, `task_checks`, `review_comments`, `task_locks`,
+  `merge_queue`, `checkpoints`, `plan_variants`, and `adrs`, plus task
+  `risk`/`complexity` tags. New optional/defaulted `schemaVersion: 1` config
+  blocks cover `verification`, `definitionOfDone`, `execution`, `monorepo`,
+  and `github`; older configs keep parsing with defaults.
+- **Verification profiles, DoD, and acceptance checks.** `eka verify <taskId>`
+  resolves configured (`verification.commands`) or detected project checks,
+  runs them in the task worktree with bounded timeouts, persists evidence and
+  output summaries, maps acceptance criteria to `task_checks`, and evaluates
+  `definitionOfDone` (required checks, changed-file limits, coverage delta,
+  acceptance-criteria requirement). Board and review summaries surface the
+  result; `--list` shows resolved commands.
+- **Post-run verification and auto-repair.** Completed task runs can run
+  verification automatically (`verification.autoRun`), persist the evidence,
+  and feed bounded failure summaries back to the agent for up to
+  `verification.autoRepairAttempts` attempts (maximum 5), recording audit
+  events for each attempt/outcome.
+- **Parallel execution, locks, and merge queue.** Runs acquire expiring
+  `task_locks`, enforcement covers `execution.maxWipTasks` and scheduler
+  `maxConcurrentTasks`, tasks warn about overlapping files before start, and
+  approved merges can use `merge_queue` via `eka queue [taskId] [--run]
+  [--strategy]` while failed queue items leave the target branch unchanged.
+- **Monorepo awareness.** Detect packages from `monorepo.packages`,
+  `package.json` workspaces, `pnpm-workspace.yaml`, or bounded `apps/*`,
+  `packages/*`, and `workspaces/*` scans; compute workspace dependencies and
+  affected packages/tests; scope agent prompt context; run verification per
+  affected package; and expose `eka packages [--task <id>|--changed <files>]`.
+  Preview selection also accepts `--app`.
+- **Planning upgrades.** Requirement traceability (`eka plan traceability`),
+  PRD version diff (`eka plan diff`), saved/comparable/selectable plan variants
+  (`eka plan variants`, `variant-save`, `variant-compare`, `variant-pick`),
+  Markdown/JSON import (`eka plan import`), task split/merge/dependency editing
+  (`eka plan split|merge|depends`), risk/complexity tags (`eka plan tag`), and
+  ADR generation/listing/status via `eka plan adr[s]`/`adr-status`.
+- **Review upgrades.** Unified/split diff rendering, path/glob filtering, word
+  wrapping, stale-diff detection, hunk comparison, saved inline review comments
+  (`eka review --comments|--comment|--resolve-comment|--delete-comment` and
+  `/api/tasks/:id/comments`), stale comment flags when referenced diff lines
+  disappear, and an updated web review surface.
+- **GitHub workflow and git safety.** `eka github issue|pr-body|sync-definitions`
+  adds issue import, generated PR descriptions, check/review sync definitions,
+  and optional `github.autoPullRequest` (off by default) on full approval.
+  `eka checkpoint create|list|restore` stores/restores git checkpoints with
+  explicit confirmation. `eka task clean-branches|revert|history|compare` and
+  `eka runs compare` add branch cleanup, confirmed task revert, task history
+  and branch comparison, and model-swap rerun comparison including a `{model}`
+  override on `POST /api/tasks/:id/rerun`.
+
+### Changed
+
+- Version bumped to `0.8.0`.
+- README, CLI/API/concepts/contracts/architecture/security docs, roadmap, and
+  release checklist updated for the verification flow and new commands.
+- Existing `schemaVersion: 1` project configs, `0.7.0` data, and prior commands
+  remain compatible; migrations stay backup-backed. Manual/live checks remain
+  deferred to `v1.0`.
+
 ## 0.7.0 — 2026-12-31 (release preparation; prerelease)
 
 No new runtime dependencies. Reliability and trust release: safer database

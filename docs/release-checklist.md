@@ -1,9 +1,38 @@
-# Release checklist (0.7.0 prerelease, 0.6.0 prerelease, 0.5.0 prerelease, and 0.4.x/0.3.1 history)
+# Release checklist (0.8.0 prerelease, 0.7.0 prerelease, 0.6.0 prerelease, 0.5.0 prerelease, and 0.4.x/0.3.1 history)
 
 Evidence for plan.md §23.6 (manual release checklist) and §26 (Definition of
 Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
+
+**Status (2027-01-01 UTC):** `0.8.0` is prepared as a **pre-release** candidate;
+tag `v0.8.0` and the release workflow had not run at local gate time. It is the
+verification-flow release: verification profiles with post-run checks and
+bounded auto-repair, definition-of-done and acceptance evidence, task
+locks/WIP limits and a merge queue, monorepo affected-package awareness,
+planning traceability/variants/imports/ADRs, richer diff review with saved
+inline comments, GitHub issue/PR helpers, git safety tools, and checkpoints.
+Version manifests/constants are `0.8.0`; the full local automated gate and
+binary smoke passed on 2027-01-01 (evidence below). Manual
+browser/live-provider/real-machine checks remain deferred to `v1.0`. Release
+workflow and macOS CI evidence are recorded after tag push.
+
+## 0.8.0 (prerelease) — automated gates
+
+| Check | Evidence | Status |
+|---|---|---|
+| Version consistency | root `package.json` + `packages/*/package.json` + `packages/shared/src/constants.ts` | PASS (2027-01-01): all seven declarations are `0.8.0` |
+| Lint (Biome) | `bun run lint` | PASS (2027-01-01, 0.8.0): 545 files checked, 0 errors, 37 warnings, 2 infos (known schema-version info and existing non-null warnings) |
+| Typecheck (strict, `noUncheckedIndexedAccess`) | `bun run typecheck` | PASS (2027-01-01, 0.8.0): `tsc --noEmit` exit 0 (53.24s) |
+| Test suite | `bun run test`; `bun run test:e2e` | PASS (2027-01-01, 0.8.0): 214 files passed / 1 skipped (215 total), 1710 tests passed / 2 skipped (1712 total), 238.90s (240.75s wall); `test:e2e` 1 file / 1 test (13.51s). Coverage: statements 87.77%, branches 74.38%, functions 89.72%, lines 90.53%. Default run needs no Docker, network, or live providers |
+| Web production build | `bun run build:web` | PASS (2027-01-01, 0.8.0): Vite built 1627 modules in 41.41s; `dist/assets/index-WIaKYtYz.js` (937.93 kB, gzip 290.43 kB) and `dist/assets/index-C-zbB6mA.css` (43.09 kB, gzip 8.62 kB); known chunk-size warnings only |
+| Docs commands | `bun scripts/verify-docs.ts` | PASS (2027-01-01, 0.8.0): 73 eka commands in 18 files |
+| Binary build + smoke | `bun run build:web`; `bun run build:binary`; `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2027-01-01, 0.8.0): built `dist/eka` 161.00 MB; binary reports `Binary version: 0.8.0`, serves embedded web UI at `/` with asset `/assets/index-WIaKYtYz.js` |
+| Release binaries | `.github/workflows/release.yml` (tag push `v0.8.0`) | **PENDING** — tag `v0.8.0` not pushed at local gate time |
+| macOS CI smoke | `.github/workflows/ci.yml` `macos-smoke` job (`macos-latest`, build + `scripts/smoke-binary.sh ./dist/eka`) | **PENDING** — recorded after `main` CI run |
+| Verification-flow and regression suites | targeted suites included in the full test suite: `verification`, `post-run-verification`, `workspace/execution`, `monorepo`, `planning/upgrades`, `review`, `review-comments`, `github`, `git-safety`, `task-rerun`, `project-config`, `contracts`, CLI `verify`/`queue`/`packages`/`plan-upgrades`/`review-upgrades`/`git-safety`/`github`, web `review`, plus `migrations`/`legacy-migration`/`db-migrate`/`doctor` | PASS (2027-01-01, 0.8.0): included in the 1710 passed tests, including migration 13 schema/config compatibility and updated legacy fixtures |
+| AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING** — not run for 0.8.0 |
+| Manual/live checks | real provider verification/auto-repair run, live GitHub `gh` calls, real browser review walkthrough, real Docker, real-machine checks | **PENDING** — manual tests deferred to `v1.0`; unit/integration coverage passed |
 
 **Status (2026-12-31 UTC):** `0.7.0` is a **pre-release** published on
 2026-12-31 at

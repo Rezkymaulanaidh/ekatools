@@ -6,7 +6,13 @@ import type { DoctorReport } from "@ekatools/shared";
 import { APP_VERSION, MANAGED_GITIGNORE_BLOCK } from "@ekatools/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { runDoctor } from "../src/commands/doctor";
-import { cleanupDirs, parseJsonOutput, runEka, tempDir } from "./helpers";
+import {
+  cleanupDirs,
+  downgradeVerificationWorkflowSchema,
+  parseJsonOutput,
+  runEka,
+  tempDir,
+} from "./helpers";
 
 const LATEST_VERSION = migrations[migrations.length - 1]?.version ?? 0;
 
@@ -209,7 +215,7 @@ describe("doctor", () => {
     const dir = tempDir();
     const home = tempDir();
     await initProject({ rootPath: dir, name: "Doctor App" });
-    setSchemaVersion(dir, LATEST_VERSION - 1);
+    downgradeVerificationWorkflowSchema(dir);
 
     const result = await runEka(["doctor", "--fix", "--json"], {
       cwd: dir,

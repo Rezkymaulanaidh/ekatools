@@ -1,3 +1,4 @@
+import { Database as SqliteDatabase } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +16,32 @@ export function tempDir(prefix = "ekatools-cli-"): string {
 export function cleanupDirs(): void {
   for (const dir of dirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Physically restore a freshly initialized project database to schema version 12. */
+export function downgradeVerificationWorkflowSchema(root: string): void {
+  const raw = new SqliteDatabase(join(root, ".ekatools", "state.db"));
+  try {
+    raw.exec("PRAGMA busy_timeout = 5000;");
+    raw.exec("PRAGMA foreign_keys = OFF;");
+    raw.exec(`
+      DROP TABLE verification_evidence;
+      DROP TABLE task_checks;
+      DROP TABLE verification_runs;
+      DROP TABLE review_comments;
+      DROP TABLE task_locks;
+      DROP TABLE merge_queue;
+      DROP TABLE checkpoints;
+      DROP TABLE plan_variants;
+      DROP TABLE adrs;
+      ALTER TABLE tasks DROP COLUMN risk;
+      ALTER TABLE tasks DROP COLUMN complexity;
+      UPDATE settings SET value = '12' WHERE key = 'schema_version';
+    `);
+    raw.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+  } finally {
+    raw.close();
   }
 }
 

@@ -23,7 +23,9 @@ The SQLite database contains `projects`, `artifacts`, `artifact_versions`, `task
 `task_dependencies`, `runs`, `run_events`, `tool_calls`, `file_changes`,
 `approvals`, `previews`, `deployments`, `env_vars`, `agent_profiles`,
 `audit_events`, `settings`, `chat_sessions`, `chat_messages` (with `usage_json`),
-`chat_tool_calls` (with `risk_warning`), and `analytics_events`.
+`chat_tool_calls` (with `risk_warning`), `analytics_events`,
+`verification_runs`, `verification_evidence`, `task_checks`, `review_comments`,
+`task_locks`, `merge_queue`, `checkpoints`, `plan_variants`, and `adrs`.
 
 All state is local. Nothing is sent anywhere except the model requests you configure (BYOK).
 
@@ -103,6 +105,12 @@ Runs stop deterministically: step limit (default 40, hard cap 100), token budget
 
 Opt-in desktop notifications (`notifications.desktop` in project config, off by default) send a best-effort local notification when a run finishes and awaits review, fails, or is cancelled. They use `notify-send` on Linux and `osascript` on macOS; unsupported systems or missing binaries are skipped silently.
 
+## Verification and parallel execution
+
+Projects can configure or auto-detect lint/typecheck/test/build commands in the `verification` block. Running a task can execute those checks in the task worktree, persist evidence in `verification_runs` / `verification_evidence`, sync acceptance criteria into `task_checks`, and evaluate `definitionOfDone` (required checks, changed-file limits, coverage delta). Post-run verification can feed failures back to the agent for bounded repair attempts (`verification.autoRepairAttempts`, max 5). `eka verify <taskId>` runs the profile on demand and prints the result.
+
+Execution controls live in the `execution` block: `maxWipTasks`, `maxConcurrentTasks`, lock TTL, and `mergeQueue`. Runs acquire `task_locks` around active work, conflict warnings surface likely branch collisions, and approved merges can wait in `merge_queue` and be processed in order with `eka queue --run` (or the API/queue helper). Monorepo projects can enable `monorepo` to detect workspace packages, compute affected packages/tests, scope agent context, and run verification per affected package (`eka packages`).
+
 ## Continuous mode
 
 Continuous mode is an opt-in, persistent server-side scheduler in the running studio (`eka open`). A project has `continuous.enabled` and `continuous.autoApprove` (both default `false`) in `.ekatools/project.json`, plus a paused flag in SQLite. The scheduler promotes ready tasks, queues eligible ready tasks, and dispatches the oldest queued runs while active runs are below `maxConcurrentRuns` (default `2`, configurable with `EKA_MAX_CONCURRENT_RUNS` from `1` to `16`). Manual runs share the same global queue and concurrency cap.
@@ -160,6 +168,10 @@ After a run, the task is in `review`. `eka review <taskId>` computes the diff ag
 - `--reject` cancels the task and cleans up the worktree and branch
 
 Approval is atomic: either the approved patch applies and commits, or nothing changes. Every state change is written to the audit trail (`eka audit <taskId>`).
+
+Review diffs can be rendered unified or split, filtered by path/glob, wrapped to a column width, compared hunk-by-hunk across two task diffs, and annotated with saved inline comments (`review_comments`) that are marked stale when their file/hunk/line disappears from the current diff. The CLI exposes these through `eka review` flags and the web `TaskReviewView` surface.
+
+Tasks can also be snapshotted with `checkpoints`, reverted (`eka task revert --confirm`), inspected for history/branch comparison, and compared across model-swap reruns (`eka runs compare`). `eka plan` upgrades add `plan_variants`, ADRs (`adrs`), traceability, PRD version diff, and task graph edits. `eka github` adds issue import, generated PR bodies, sync definitions, and optional `github.autoPullRequest` on full approval.
 
 Full approval can also open a GitHub pull request with `eka review <taskId> --approve --create-pr`, the review-screen checkbox, or `POST /api/tasks/:id/approve` / `POST /api/tasks/:id/pull-request`. This requires a GitHub `origin` remote, committed task changes, an authenticated `gh` CLI, and full approval (partial `--decisions` and `patch-only` are rejected). The branch is pushed and an existing open PR is reused when present; PR metadata is stored in project settings and `pull_request.created` is written to the audit trail. The PR is created before the local merge, so a failed PR leaves the task unmerged.
 

@@ -4,7 +4,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { initProject, migrations } from "@ekatools/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanupDirs, parseErrorOutput, parseJsonOutput, runEka, tempDir } from "./helpers";
+import {
+  cleanupDirs,
+  downgradeVerificationWorkflowSchema,
+  parseErrorOutput,
+  parseJsonOutput,
+  runEka,
+  tempDir,
+} from "./helpers";
 
 const LATEST_VERSION = migrations[migrations.length - 1]?.version ?? 0;
 
@@ -77,7 +84,7 @@ describe("eka db migrate", () => {
       currentVersion: LATEST_VERSION - 1,
       targetVersion: LATEST_VERSION,
       upToDate: false,
-      pending: [{ version: LATEST_VERSION, name: "deployments_custom_providers" }],
+      pending: [{ version: LATEST_VERSION, name: "verification_workflow" }],
     });
     expect(snapshotFiles(join(dir, ".ekatools"))).toEqual(before);
     expect(readSchemaVersion(dir)).toBe(LATEST_VERSION - 1);
@@ -120,7 +127,7 @@ describe("eka db migrate", () => {
 
   it("migrates pending versions and reports the pre-migration backup", async () => {
     const { dir, home } = await initApp();
-    setSchemaVersion(dir, LATEST_VERSION - 1);
+    downgradeVerificationWorkflowSchema(dir);
 
     const result = await runEka(["db", "migrate", "--json"], {
       cwd: dir,

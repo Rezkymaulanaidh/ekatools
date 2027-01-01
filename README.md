@@ -20,35 +20,26 @@ own keys.
 idea → plan → build → review → preview → deploy → repeat
 ```
 
-The full loop is implemented in the `0.7.0` beta (release preparation; tagging
-and publication await explicit approval). The 0.7.0 reliability release adds
-safe SQLite migrations with dry-run planning and automatic pre-migration
-backups, OS keychain storage for provider keys with `.env.local` fallback,
-`eka doctor --fix` for safe local repairs, redacted local diagnostics bundles,
-`eka upgrade` with installer delegation, and frozen contract documentation plus
-snapshot tests. It retains the `0.6.0` MCP installer for OpenCode, Claude Code,
-Codex, and Cursor, opt-in private-LAN studio access for phones on the same
-Wi-Fi or hotspot, module-map export with truncation warnings, monorepo
-multi-app previews, and a user-level plugin API for adapters and deploy
-providers; the `0.5.0`
-visual `DESIGN.md` preview, guided custom planning chat, canonical Markdown and
-long-form PRDs with compact board digests, and `eka mcp` stdio server; the
-`0.4.4` project categories and tags, optional `DESIGN.md` design guides, live
-browser-tab vision for chat, rerunnable failed tasks, read-only inspection
-tools, a collapsible desktop sidebar, and a `Ctrl/Cmd+K` command palette; and
-the `0.4.x` studio refresh, built-in and external adapters, per-hunk approval,
-optional GitHub pull requests, previews, opt-in desktop notifications, deploys
-to Vercel, Netlify, and Cloudflare Pages plus plugin providers with provider
-API rollback, web AI agent chat with session archive/export/import and message
-deletion, versioned project templates, a multi-project workspace with project
-switching, archive/restore, safe workspace removal, local tar.gz
-backup/recovery, **continuous mode** (durable server-side queue,
-pause/resume/stop, restart recovery, and guarded opt-in auto-approval), an
-opt-in **Docker sandbox** for task commands and external adapters, custom
-OpenAI-compatible and Anthropic-protocol providers with editable built-in
-endpoints, Light/Dark theme, and local-only analytics with local JSON/CSV
-export. The studio stays loopback-only by default; private-LAN access is
-explicit opt-in and never exposed to the public internet. See
+The full loop is implemented in the `0.8.0` beta (release preparation; tagging
+and publication await explicit approval). The 0.8.0 verification-flow release
+adds per-project verification profiles, post-run checks with bounded repair
+attempts, definition-of-done and acceptance-criteria evidence (`eka verify`),
+task locks/WIP limits with a merge queue and conflict warnings (`eka queue`),
+monorepo package detection with affected-package checks and scoped context
+(`eka packages`), planning upgrades, richer diff review with saved inline
+comments, GitHub issue/PR helpers (`eka github`), git safety tools and
+checkpoints, and model-swap rerun comparison. It retains the `0.7.0`
+reliability work (safe SQLite migrations with backups, OS keychain secrets,
+`eka doctor --fix`, redacted diagnostics, `eka upgrade`, and contract tests),
+the `0.6.0` MCP installer, opt-in private-LAN studio access, module-map export,
+monorepo previews, and user-level plugins; the `0.5.0` visual `DESIGN.md`
+preview, guided planning chat, Markdown/long-form PRDs with board digests, and
+`eka mcp` stdio server; and the `0.4.x` project organization, chat tools and
+live screen, built-in/external adapters, per-hunk review, optional GitHub pull
+requests, previews, notifications, deploys with rollback, continuous mode,
+Docker sandbox, custom providers, Light/Dark theme, and local-only analytics.
+The studio stays loopback-only by default; private-LAN access is explicit
+opt-in and never exposed to the public internet. See
 [docs/continuous.md](docs/continuous.md), [docs/sandbox.md](docs/sandbox.md),
 [docs/security.md](docs/security.md), and [docs/plugins.md](docs/plugins.md).
 It preserves the `0.4.1` security hardening for agent policy, path boundaries,
@@ -505,7 +496,7 @@ curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/insta
 
 In an interactive terminal it asks which channel to use:
 
-1. **Pre-release** (default) — newest published beta, currently `v0.7.0`.
+1. **Pre-release** (default) — newest published beta, currently `v0.8.0`.
 2. **Release** — newest stable release; gives a clear error until one exists.
 
 For scripts, pick a channel explicitly. The same script handles install,
@@ -515,7 +506,7 @@ update/upgrade, and downgrade:
 # Install (defaults to pre-release when stdin is not interactive)
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel pre-release
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- --channel release
-curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.7.0
+curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- install --tag v0.8.0
 
 # Update or upgrade (alias) to the latest build on a channel
 curl -fsSL https://raw.githubusercontent.com/Rezkymaulanaidh/ekatools/main/install.sh | bash -s -- update --channel pre-release
@@ -555,13 +546,13 @@ bash install.sh update --channel pre-release
 ### Download a prebuilt release binary manually
 
 No Bun install is needed for the standalone binary either. Grab the build for
-your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.7.0)
-(0.7.0 is a prerelease, so `/releases/latest` will 404), verify it against
+your platform from the [releases page](https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.8.0)
+(0.8.0 is a prerelease, so `/releases/latest` will 404), verify it against
 `SHA256SUMS`, and run it:
 
 ```bash
-curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.7.0/eka-linux-x64
-curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.7.0/SHA256SUMS
+curl -fsSL -o eka https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.8.0/eka-linux-x64
+curl -fsSL -o SHA256SUMS https://github.com/Rezkymaulanaidh/ekatools/releases/download/v0.8.0/SHA256SUMS
 sha256sum --ignore-missing SHA256SUMS
 chmod +x eka
 ./eka --version
@@ -595,6 +586,7 @@ eka build --all --yes            # run every ready task sequentially in this ter
 eka continuous start             # enable the durable queue (requires `eka open` running)
 eka continuous status            # inspect continuous state and queued/active/ready ids
 eka logs T-01 --follow           # stream persisted run events
+eka verify T-01                  # run verification checks and record evidence
 eka export --format markdown     # export the plan as Markdown docs
 eka stats                        # local usage and funnel metrics
 ```
@@ -605,13 +597,16 @@ See [docs/quickstart.md](docs/quickstart.md) for a step-by-step walkthrough.
 
 | Area | Capabilities |
 |---|---|
-| Planning | Versioned PRD, stack decision, and dependency-aware task graph with stable IDs and acceptance criteria; optional project `DESIGN.md` guides UI planning; edit artifacts with `eka plan edit <artifact>` and export them as Markdown or JSON. |
-| Execution | Built-in agent loop or external adapters (`opencode`, `claude`, `cursor-agent`, `aider`); every task runs in its own git worktree and branch; events are persisted and replayable. |
+| Planning | Versioned PRD, stack decision, and dependency-aware task graph with stable IDs and acceptance criteria; optional project `DESIGN.md` guides UI planning; edit artifacts with `eka plan edit <artifact>`, trace requirements (`eka plan traceability`), diff PRD versions (`eka plan diff`), save/compare/pick plan variants, import Markdown/JSON, split/merge tasks, edit dependencies, tag risk/complexity (`eka plan tag`), generate ADRs (`eka plan adr`), and export as Markdown or JSON. |
+| Execution | Built-in agent loop or external adapters (`opencode`, `claude`, `cursor-agent`, `aider`); every task runs in its own git worktree and branch; events are persisted and replayable; parallel tasks use locks, WIP/concurrency limits, conflict warnings, and a merge queue (`eka queue`). |
+| Verification | Per-project verification profiles (configured or detected lint/typecheck/test/build commands), post-run checks with bounded auto-repair, acceptance-criteria checks, definition-of-done evaluation (required checks, changed-file limits, coverage delta), and persisted evidence with board/review summaries (`eka verify`). |
 | Policy | Allow/deny/confirm rules for agent commands, built-in dangerous-pattern denial, path jail, and secret redaction. |
 | Continuous mode | Opt-in durable queue in the local studio: global concurrency cap, dependency-aware auto-enqueue, pause/resume/stop, boot recovery, audit trail, guarded auto-approval for docs/markdown/fixture-only diffs, and web/CLI/API controls. |
 | Docker sandbox | Opt-in per-project container execution for `run_command` and external adapters: local image only, read-only root, dropped capabilities, no Docker socket, network off by default, explicit env allowlist, and managed-container cleanup. Host file tools stay outside the container; see limitations below. |
-| Review | Per-hunk approval (`--decisions` or interactive `--interactive`), request-changes iterations, reject with cleanup, merge strategies, optional GitHub pull requests (`--create-pr` or review checkbox), and an audit trail. |
+| Review | Per-hunk approval (`--decisions` or interactive `--interactive`), request-changes iterations, reject with cleanup, merge strategies, optional GitHub pull requests (`--create-pr` or review checkbox), unified/split diff modes, file filtering, word wrap, stale-diff detection, hunk comparison, saved inline comments, a web review view, and an audit trail. |
+| Monorepo | Workspace package/app detection from config, `package.json` workspaces, `pnpm-workspace.yaml`, or `apps/*`/`packages/*`/`workspaces/*`; dependency graph, affected packages/tests, scoped agent context, package-level verification, and preview app selection (`eka packages`). |
 | Preview | Per-task or base-branch dev servers on a free port, proxied through the studio with HTTP and WebSocket support; monorepo multi-app detection/selection (`preview.apps` or bounded auto-detect) with per-app sessions/logs. |
+| GitHub and git safety | GitHub issue import, generated PR descriptions, check/review sync definitions, optional auto-PR (`github.autoPullRequest`), merged-branch cleanup, task revert, task history/branch comparison, model-swap rerun comparison, and checkpoint create/list/restore (`eka github`, `eka checkpoint`, `eka task`). |
 | Deploy | Built-in Vercel, Netlify, and Cloudflare Pages plus user-level plugin deploy providers, with preflight checks, encrypted env vars, streamed logs, history, and provider API rollback where supported. |
 | Notifications | Opt-in, best-effort desktop notifications when a run finishes awaiting review, fails, or is cancelled. |
 | Chat | Floating, enlarged, and fullscreen web AI agent chat with project/workspace history, streaming text and honest thinking/activity, eleven tools with explicit per-call approval (including read-only `git_diff`, `git_log`, `project_summary`, `read_artifact`, and `task_details`), policy hard-deny floor, cancellation, recovery, secret redaction, and opt-in live browser-tab still-frame vision; not a sandbox. |
@@ -664,6 +659,49 @@ eka upgrade --check              # compare with the latest pre-release (or --cha
 - **Windows** users should follow [docs/wsl.md](docs/wsl.md) (WSL 2, Linux
   filesystem, keychain/Docker caveats, and Windows browser access).
 
+## Verification, review, and git safety
+
+0.8.0 adds a verification loop and safer day-to-day task handling:
+
+```bash
+eka verify T-01                  # run the verification profile and evaluate DoD
+eka verify T-01 --list           # show resolved commands without running them
+eka packages --task T-01         # affected monorepo packages and tests
+eka queue                        # inspect the merge queue
+eka queue T-01                   # enqueue an approved task merge
+eka review T-01 --diff-mode split --filter src/ --wrap 120
+eka review T-01 --comment "Check this edge case" --file src/app.ts --line 42
+eka github issue 123 --repo owner/repo
+eka checkpoint create --label before-approval
+eka task revert T-01 --confirm
+```
+
+- **Verification and definition of done.** Profiles come from
+  `verification.commands` or are detected from the project. Commands run in the
+  task worktree with bounded timeouts; evidence, acceptance checks, changed-file
+  limits, and coverage delta are stored in SQLite and surfaced on the board and
+  review view. Optional post-run verification (`verification.autoRun`) can feed
+  failures back to the agent for up to configured
+  `verification.autoRepairAttempts` repair attempts (maximum 5).
+- **Parallel execution and merge queue.** Task locks, `execution.maxWipTasks`,
+  and `execution.maxConcurrentTasks` bound parallel work; starting a task warns
+  about likely branch conflicts; approved merges can wait in `eka queue` when
+  `execution.mergeQueue` is enabled.
+- **Monorepo awareness.** Enable `monorepo.enabled` to scope prompts,
+  verification commands, and affected tests to packages touched by the task
+  (`monorepo.affectedOnly`, default true).
+- **Planning and review upgrades.** Trace requirements, compare PRD versions,
+  pick between plan variants, import planning documents, split/merge tasks, tag
+  risk/complexity, and record ADRs. Review diffs in unified or split mode with
+  filtering, wrapping, stale detection, hunk comparison, and saved inline
+  comments in the CLI and web.
+- **GitHub and git safety.** Import issues, generate PR bodies, inspect
+  check/review sync definitions, enable `github.autoPullRequest` for full
+  approvals, clean merged branches, revert approved merges, inspect history and
+  branch comparisons, compare model-swap reruns, and create/restore confirmed
+  checkpoints (`checkpoint restore` requires `--confirm` and refuses dirty
+  worktrees unless `--force`).
+
 ## GitHub Actions and automation
 
 The repository ships with GitHub Actions workflows and bot configuration. No
@@ -692,9 +730,9 @@ Releases are tag-driven and automatic:
 
 ```bash
 # 1. Bump the version in package.json and add a CHANGELOG entry
-# 2. Commit, then tag and push (example: next version v0.7.0)
-git tag v0.7.0
-git push origin v0.7.0
+# 2. Commit, then tag and push (example: next version v0.8.0)
+git tag v0.8.0
+git push origin v0.8.0
 ```
 
 The tag must equal `v` plus the root `package.json` version. `0.x` tags are
@@ -749,9 +787,18 @@ policy allowing the `pull_request_target` event.
   default and limited to the guarded docs/markdown/fixture allowlist, and
   failed/interrupted runs are never retried silently
   ([docs/continuous.md](docs/continuous.md)).
-- GitHub pull request creation requires a GitHub `origin` remote and an
-  authenticated `gh` CLI; it only runs after full approval with committed
-  changes and is not available for partial or `patch-only` approvals.
+- GitHub pull request creation and issue import require a GitHub `origin`
+  remote (or `github.repository`) and an authenticated `gh` CLI; PR creation
+  only runs after full approval with committed changes and is not available for
+  partial or `patch-only` approvals. Live GitHub calls are not exercised in CI.
+- Verification commands run through `/bin/sh -c` in the task worktree with the
+  server user's privileges, not through the Docker sandbox or agent policy;
+  auto-repair stops after the configured attempt cap (maximum 5). Checkpoint
+  restore is destructive and requires `--confirm`; dirty worktrees require
+  `--force`.
+- The web review surface supports unified/split diffs, filtering, wrapping,
+  stale detection, hunk comparison, and saved inline comments; syntax
+  highlighting is not included yet.
 - Rollback calls provider restore APIs, but live provider accounts are not
   exercised in CI (HTTP APIs are tested with stubs); Cloudflare Pages is less
   tested than Vercel/Netlify.
@@ -822,7 +869,7 @@ Run a single suite with
 `bun --bun vitest run packages/core/test/<file>.test.ts`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and
-[ROADMAP.md](ROADMAP.md) for the `0.7.0` release plan and later milestones. The product plan lives
+[ROADMAP.md](ROADMAP.md) for the `0.8.0` release plan and later milestones. The product plan lives
 in [plan.md](plan.md).
 
 ## Documentation

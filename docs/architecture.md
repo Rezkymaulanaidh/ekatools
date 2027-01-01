@@ -26,7 +26,7 @@ idea ──> plan (PRD, stack, tasks) ──> task worktree ──> run (agent l
 All state lives under `.ekatools/` in the project root:
 
 - `project.json` — project identity and configuration.
-- `state.db` — SQLite database (WAL mode) holding projects, artifacts, tasks, runs, events, approvals, previews, deployments, env vars and usage.
+- `state.db` — SQLite database (WAL mode) holding projects, artifacts, tasks, runs, events, approvals, previews, deployments, env vars, usage, verification evidence/checks, review comments, locks/merge queue, checkpoints, plan variants, and ADRs.
 - `workspace/` — exported Markdown docs and managed blocks.
 - `worktrees/` — one git worktree per active task.
 - `previews/` and `deployments/` — preview state and deployment logs.

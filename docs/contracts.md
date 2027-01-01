@@ -91,6 +91,11 @@ existing file:
 - `continuous`: `{ "enabled": false, "autoApprove": false }`
 - `liveScreen`: `{ "visionOverride": "auto" }`
 - `sandbox`: `{ "mode": "none", "image": "", "network": "none", "envAllowlist": [] }`
+- `verification`: `{ "enabled": true, "commands": [], "autoRun": true, "autoRepairAttempts": 0, "timeoutSeconds": 600 }`
+- `definitionOfDone`: `{ "requiredChecks": ["lint", "typecheck", "test"], "maxChangedFiles": null, "minCoverageDelta": null, "requireAcceptanceCriteria": true, "enforceOnApproval": true }`
+- `execution`: `{ "maxConcurrentTasks": 2, "maxWipTasks": 3, "lockTtlMinutes": 120, "mergeQueue": true }`
+- `monorepo`: `{ "enabled": false, "autoDetect": true, "affectedOnly": true, "packages": [] }`
+- `github`: `{ "repository": null, "autoPullRequest": false, "syncChecks": true, "syncReviewComments": true, "issueImport": true }`
 
 `notifications` and `adapterIsolationAck` are optional. `defaultProjectConfig`
 supplies the baseline values used for new projects: `baseBranch: "main"`,

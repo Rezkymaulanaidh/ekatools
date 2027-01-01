@@ -137,6 +137,12 @@ Continuous mode is opt-in (`continuous.enabled` default `false`) and only runs i
 
 Stopping continuous mode cancels only queued `continuous` runs with reason `continuous_stop`; active runs keep running until finished or individually cancelled, and manual queued runs are unaffected. Server boot marks any persisted `running` run `interrupted` and its task `failed` rather than silently retrying. Continuous actions, queue cancellations, boot reconciliation, auto-approval outcomes, and sandbox preflight/cleanup failures write project audit events with task/run ids where applicable. See [docs/continuous.md](continuous.md).
 
+## Verification and destructive actions
+
+Verification profiles run configured (`verification.commands`) or auto-detected project commands through `/bin/sh -c` in the task worktree with the server user's privileges and bounded timeouts. They are not filtered by the agent command policy and do not enter the optional Docker sandbox. Post-run auto-repair sends bounded failure summaries back to the same agent loop for at most the configured attempts (maximum 5). Only enable verification for repositories whose configured or detected scripts you trust.
+
+Offsetting those powers are explicit confirmations and local-only scope: `checkpoint create` records git metadata without changing the working tree, while `checkpoint restore` (`git reset --hard`) and `task revert` require `--confirm`; restore refuses dirty worktrees unless `--force`. `github.autoPullRequest` defaults to `false`, and issue import/PR creation shell out to the authenticated `gh` CLI only when explicitly invoked. Branch cleanup deletes only merged `eka/*` branches for `done` tasks and skips active, unmerged, or checked-out branches.
+
 ## Docker sandbox boundary
 
 The Docker sandbox is opt-in per project (`sandbox.mode` default `"none"`). When enabled, **only** built-in `run_command` tool calls and external adapter CLI processes execute inside ephemeral containers; built-in file tools (`read_file`, `list_dir`, `search_files`, `write_file`, `edit_file`), the host agent loop, model API calls, previews, deploys, web chat, and the studio server remain on the host. It reduces command/process access to the host but is **not** a whole-agent or multi-tenant security boundary.
