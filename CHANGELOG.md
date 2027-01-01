@@ -65,6 +65,10 @@ helpers, git safety tools, and checkpoints.
 ### Changed
 
 - Version bumped to `0.8.0`.
+- Dependency updates merged via Dependabot PR #13: `@biomejs/biome` 2.6.12,
+  `@ai-sdk/anthropic` 4.0.129, `@ai-sdk/google` 4.0.149,
+  `@ai-sdk/openai` 4.0.145, `@ai-sdk/openai-compatible` 3.0.112,
+  `ai` 7.1.21, `hono` 5.0.6, and `@tanstack/react-query` 5.108.11.
 - README, CLI/API/concepts/contracts/architecture/security docs, roadmap, and
   release checklist updated for the verification flow and new commands.
 - Existing `schemaVersion: 1` project configs, `0.7.0` data, and prior commands
