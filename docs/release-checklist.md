@@ -15,11 +15,11 @@ locks/WIP limits and a merge queue, monorepo affected-package awareness,
 planning traceability/variants/imports/ADRs, richer diff review with saved
 inline comments, GitHub issue/PR helpers, git safety tools, and checkpoints.
 Version manifests/constants are `0.8.0`; the full local automated gate and
-binary smoke passed on 2027-01-01 (evidence below), and the release workflow
-verify job plus all four platform builds and publication passed. Main CI run
-`53061359283` has lint/types/tests/docs, CLI E2E, performance budgets, and
-auto build passing; its native macOS smoke job is pending. Manual
-browser/live-provider/real-machine checks remain deferred to `v1.0`.
+binary smoke passed on 2027-01-01 (evidence below), the release workflow
+verify job plus all four platform builds and publication passed, and main CI
+run `53061359283` at `e093869` passed all jobs, including the native `macOS
+smoke` job. Manual browser/live-provider/real-machine checks remain deferred
+to `v1.0`.
 
 ## 0.8.0 (prerelease) — automated gates
 
@@ -33,7 +33,7 @@ browser/live-provider/real-machine checks remain deferred to `v1.0`.
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2027-01-01, 0.8.0): 73 eka commands in 18 files |
 | Binary build + smoke | `bun run build:web`; `bun run build:binary`; `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2027-01-01, 0.8.0): built `dist/eka` 161.00 MB; binary reports `Binary version: 0.8.0`, serves embedded web UI at `/` with asset `/assets/index-WIaKYtYz.js` |
 | Release binaries | `.github/workflows/release.yml` (tag push `v0.8.0`) | PASS (2027-01-01, 0.8.0 prerelease): `v0.8.0` prerelease published by run `53061506323` with 9 assets; verify job passed (tag match, lint, typecheck, full tests, e2e, docs), all four platform builds and Linux x64 smoke test passed, tag `v0.8.0` points to `e093869`; https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.8.0 |
-| macOS CI smoke | `.github/workflows/ci.yml` `macos-smoke` job (`macos-latest`, build + `scripts/smoke-binary.sh ./dist/eka`) | **PENDING** — recorded after `main` CI run |
+| macOS CI smoke | `.github/workflows/ci.yml` `macos-smoke` job (`macos-latest`, build + `scripts/smoke-binary.sh ./dist/eka`) | PASS (2027-01-01, 0.8.0): main CI run `53061359283` at `e093869` passed all jobs; `macOS smoke` built web + native binary and smoke-tested it in 26s |
 | Verification-flow and regression suites | targeted suites included in the full test suite: `verification`, `post-run-verification`, `workspace/execution`, `monorepo`, `planning/upgrades`, `review`, `review-comments`, `github`, `git-safety`, `task-rerun`, `project-config`, `contracts`, CLI `verify`/`queue`/`packages`/`plan-upgrades`/`review-upgrades`/`git-safety`/`github`, web `review`, plus `migrations`/`legacy-migration`/`db-migrate`/`doctor` | PASS (2027-01-01, 0.8.0): included in the 1710 passed tests, including migration 13 schema/config compatibility and updated legacy fixtures |
 | AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING** — not run for 0.8.0 |
 | Manual/live checks | real provider verification/auto-repair run, live GitHub `gh` calls, real browser review walkthrough, real Docker, real-machine checks | **PENDING** — manual tests deferred to `v1.0`; unit/integration coverage passed |
