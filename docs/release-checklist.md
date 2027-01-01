@@ -5,17 +5,21 @@ Done). Every row either names the command, test file, or doc link that proves
 it, or is marked **PENDING** with the reason. Re-run the listed commands from
 the repo root before tagging any release.
 
-**Status (2027-01-01 UTC):** `0.8.0` is prepared as a **pre-release** candidate;
-tag `v0.8.0` and the release workflow had not run at local gate time. It is the
-verification-flow release: verification profiles with post-run checks and
+**Status (2027-01-01 UTC):** `0.8.0` is a **pre-release** published on
+2027-01-01 at
+https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.8.0 by release
+workflow run `53061506323` (9 assets; tag `v0.8.0` points to `e093869`). It is
+the verification-flow release: verification profiles with post-run checks and
 bounded auto-repair, definition-of-done and acceptance evidence, task
 locks/WIP limits and a merge queue, monorepo affected-package awareness,
 planning traceability/variants/imports/ADRs, richer diff review with saved
 inline comments, GitHub issue/PR helpers, git safety tools, and checkpoints.
 Version manifests/constants are `0.8.0`; the full local automated gate and
-binary smoke passed on 2027-01-01 (evidence below). Manual
-browser/live-provider/real-machine checks remain deferred to `v1.0`. Release
-workflow and macOS CI evidence are recorded after tag push.
+binary smoke passed on 2027-01-01 (evidence below), and the release workflow
+verify job plus all four platform builds and publication passed. Main CI run
+`53061359283` has lint/types/tests/docs, CLI E2E, performance budgets, and
+auto build passing; its native macOS smoke job is pending. Manual
+browser/live-provider/real-machine checks remain deferred to `v1.0`.
 
 ## 0.8.0 (prerelease) — automated gates
 
@@ -28,7 +32,7 @@ workflow and macOS CI evidence are recorded after tag push.
 | Web production build | `bun run build:web` | PASS (2027-01-01, 0.8.0): Vite built 1627 modules in 41.41s; `dist/assets/index-WIaKYtYz.js` (937.93 kB, gzip 290.43 kB) and `dist/assets/index-C-zbB6mA.css` (43.09 kB, gzip 8.62 kB); known chunk-size warnings only |
 | Docs commands | `bun scripts/verify-docs.ts` | PASS (2027-01-01, 0.8.0): 73 eka commands in 18 files |
 | Binary build + smoke | `bun run build:web`; `bun run build:binary`; `bash scripts/smoke-binary.sh ./dist/eka` | PASS (2027-01-01, 0.8.0): built `dist/eka` 161.00 MB; binary reports `Binary version: 0.8.0`, serves embedded web UI at `/` with asset `/assets/index-WIaKYtYz.js` |
-| Release binaries | `.github/workflows/release.yml` (tag push `v0.8.0`) | **PENDING** — tag `v0.8.0` not pushed at local gate time |
+| Release binaries | `.github/workflows/release.yml` (tag push `v0.8.0`) | PASS (2027-01-01, 0.8.0 prerelease): `v0.8.0` prerelease published by run `53061506323` with 9 assets; verify job passed (tag match, lint, typecheck, full tests, e2e, docs), all four platform builds and Linux x64 smoke test passed, tag `v0.8.0` points to `e093869`; https://github.com/Rezkymaulanaidh/ekatools/releases/tag/v0.8.0 |
 | macOS CI smoke | `.github/workflows/ci.yml` `macos-smoke` job (`macos-latest`, build + `scripts/smoke-binary.sh ./dist/eka`) | **PENDING** — recorded after `main` CI run |
 | Verification-flow and regression suites | targeted suites included in the full test suite: `verification`, `post-run-verification`, `workspace/execution`, `monorepo`, `planning/upgrades`, `review`, `review-comments`, `github`, `git-safety`, `task-rerun`, `project-config`, `contracts`, CLI `verify`/`queue`/`packages`/`plan-upgrades`/`review-upgrades`/`git-safety`/`github`, web `review`, plus `migrations`/`legacy-migration`/`db-migrate`/`doctor` | PASS (2027-01-01, 0.8.0): included in the 1710 passed tests, including migration 13 schema/config compatibility and updated legacy fixtures |
 | AI Scan re-run | GitHub Security → Code scanning → AI Scan → Start scan | **PENDING** — not run for 0.8.0 |
